@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-23 (session paused; spec v3.0 reviewed and adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
+**Last updated:** 2026-11-23 (TSD importer and ESP-code parser added; before that: spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
 **Current phase:** Phase 1 – Feasibility prototype (in progress)
-**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): template `esp.hopper` 0.6.0, steps 1–5 done, 77 checks pass, 12-variant sweep passes. On 23 Nov no production code changed: the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP. Testing uses the local Ollama model; the Anthropic account still has no credit.
+**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): template `esp.hopper` 0.6.0, steps 1–5 done, 77 checks pass, 12-variant sweep passes. On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`). Testing uses the local Ollama model; the Anthropic account still has no credit.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -10,22 +10,19 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 ## Where we left off (session 2026-11-23)
 
-**Paused after:** the TSD analysis. Nothing is half-done in code. Commit `3c529f5` (spec v3.0) is pushed; the rest of the session's work is **not committed yet** (see below).
+**Paused after:** the TSD importer and ESP-code parser (option 1 of the previous handoff). Nothing is half-done in code. All work up to `1a44080` is pushed; the importer is in the commit after it.
 
-### Uncommitted work (commit first when resuming)
+Before every commit: scan the staged diff for customer names, project names and real values (D-15). On 23 Nov two confidential TSD spreadsheets were removed from the then-unpushed commits before anything was pushed; GitHub never received them. Never use `git push --mirror` (old local agent checkpoints under `refs/agents/` still contain them).
 
-| Path | Content |
-|:---|:---|
-| `doc/IAIEP_Comprehensive_Specification_v3.0.md` | Edits after commit `3c529f5`: ADR-0005 wording in §3.5/§12.1, planned skill catalogue, phase-plan changes |
-| `doc/PROJECT_STATUS.md` | This file |
-| `doc/adr/0001-freecad-headless-execution.md` | Notes 13–16 from the freecad-ai review |
-| `doc/adr/0005-weldment-operations-and-editable-model.md` | New, accepted |
-| `skills/engineering/requirement-analysis/`, `skills/esp/hopper-design/` | Draft platform skills 0.1.0 |
-| `.github/skills/freecad-worker/SKILL.md` | Coding-assistant skill: FreeCAD worker rules and commands |
-| `spikes/freecad-varset/` | VarSet/expression spike (evidence for ADR-0005) |
-| `.gitignore` | Adds `doc/spec/` |
+### TSD importer and ESP-code parser (done 23 Nov)
 
-Before committing: scan the staged diff for customer names, project names and real values (D-15). On 23 Nov two confidential TSD spreadsheets were removed from the then-unpushed commits before anything was pushed; GitHub never received them. Never use `git push --mirror` (old local agent checkpoints under `refs/agents/` still contain them).
+- `domains/esp/src/iaiep_esp/tsd/`: `esp_code.py` (parser), `importer.py` (`read_tsd` → `TsdDesignBasis`), `cli.py` (`uv run iaiep-tsd TSD.xlsx --out basis.json`; exit 0 no errors, 1 errors, 2 unreadable or unsupported template). New dependency `openpyxl` (and `types-openpyxl` for mypy).
+- Every value is a `Sourced` value with its cell reference and raw cell content; free text where a number is expected stays raw, is not interpreted and gives a warning.
+- **Finding:** even within template v2.0, project managers insert and delete rows and columns (PDD differs between the two TSDs: shifted rows, loads in another column, project-specific case names, pressure in different units). The importer therefore locates every value by its row label (must occur exactly once) and checks column headings and unit cells; only the formula-driven sheet 'ESP Code' is read by fixed cell. Mismatches are error findings and the value is not read.
+- Checks: ESP code against the fields the template expanded on sheet 'ESP Code', chambers against 'No. of Chambers', hopper type against the MD1 hopper rows (assumed mapping, warning only), code values not in the template tables.
+- The template's own decoder has two faults the parser does not copy: duct-spacing letter X is read as a count separator, and the fifth field is shown in dm instead of mm.
+- Both sanitized TSDs and both originals read without errors (one warning: a free-text wind load). Tests use a synthetic TSD built in the test (`domains/esp/tests/test_tsd.py`).
+- [tsd-hopper-mapping.md](tsd-hopper-mapping.md): every hopper input → TSD / rule / missing, and nine concrete E-02 questions for the engineering owner.
 
 ### What was decided on 23 Nov
 
@@ -44,12 +41,12 @@ The TSD is the company's one-stop input document for a whole ESP, filled in by t
 - **Weaknesses as machine input:** free text in numeric fields, decimal commas, mixed units, project-specific case names, a mix of design and procurement data.
 - **Fabric filter:** out of scope (separate project).
 
-### Next step when resuming: choose one
+### Next step when resuming
 
-1. **TSD importer + ESP-code parser** (recommended first; deterministic, no AI): a module in the ESP domain package that reads a TSD of template v2.0 into a structured design basis with a cell reference as the source of every value, and checks the code against the expanded fields. Tests with a small synthetic TSD fixture only. Then a mapping table *TSD field → hopper input / rule / missing* to turn the E-02 questions into a concrete list for the engineering owner.
-2. **ADR-0005 migration steps 1–3** (plan schema and generic executor, plan generator in `iaiep_esp.hopper.plan`, parity with the template), then step 6 accessories.
+1. **ADR-0005 migration steps 1–3** (plan schema and generic executor, plan generator in `iaiep_esp.hopper.plan`, parity with the template), then step 6 accessories (the TSD gives which accessories are included, see the mapping).
+2. **TSD follow-ups** (smaller, independent): read sheet 'Support' and MD1 'Any special material used'; once the engineering owner answers the questions in [tsd-hopper-mapping.md](tsd-hopper-mapping.md), a function *design basis → hopper case* with the answered rules.
 
-Both are independent. Later: retarget the F-3 test to *customer documents → TSD fields* (the requirement-analysis skill's target becomes the TSD), and after the hopper build an ESP envelope (GA) generator from the ESP code as the backbone for all sub-deliveries.
+Later: retarget the F-3 test to *customer documents → TSD fields* (the requirement-analysis skill's target becomes the TSD), and after the hopper build an ESP envelope (GA) generator from the ESP code as the backbone for all sub-deliveries.
 
 ### Earlier hopper plan (still valid, after ADR-0005 migration)
 
@@ -83,7 +80,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 **Open items waiting for people:**
 
 - Product owner: open both TSDs in `doc/spec/` in Excel once to confirm they are intact after the cleanup, and ask the engineers what the ESP code's U-code means.
-- Engineering owner: the questions in section 4 (joint allowances, height reference, profile standard, steel density, approval of the derived stiffener rules).
+- Engineering owner: the questions in section 4 (joint allowances, height reference, profile standard, steel density, approval of the derived stiffener rules), and the nine TSD → hopper questions in [tsd-hopper-mapping.md](tsd-hopper-mapping.md).
 - Product owner: the reference input documents (customer specification, meeting notes) for the AI extraction test (F-3); then decide whether Ollama runs on the laptop GPU or a secured server (the current server is open on the LAN and holds an unsuitable model).
 - **Decided 2026-11-23:** [ADR-0005](adr/0005-weldment-operations-and-editable-model.md) accepted. The hopper template becomes a plan generator in the ESP domain package, and a generic worker executes plans of general weldment operations (GE-04). The native FCStd file is a regenerated, inspectable output (spec §3.5/§12.1 updated). Step 6 waits for migration steps 1–3, so accessories are not written twice.
 
@@ -100,6 +97,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 | [adr/0003-repository-conventions.md](adr/0003-repository-conventions.md) | Layout, tooling, coding, testing and schema conventions. |
 | [adr/0004-hopper-template-wall-panels.md](adr/0004-hopper-template-wall-panels.md) | Hopper template from wall panels; comparison with the reference delivery. |
 | [adr/0005-weldment-operations-and-editable-model.md](adr/0005-weldment-operations-and-editable-model.md) | Accepted: template → plan of general weldment operations; regenerated native model. |
+| [tsd-hopper-mapping.md](tsd-hopper-mapping.md) | TSD (template v2.0) → hopper inputs: what the TSD gives, what needs a rule, what is missing; E-02 questions. |
 | [../workers/freecad/README.md](../workers/freecad/README.md) | FreeCAD worker: build, run, layout. |
 | [../skills/](../skills/) | Draft platform skills: `engineering.requirement-analysis`, `esp.hopper-design` (spec §6.8). |
 | [../.github/skills/freecad-worker/SKILL.md](../.github/skills/freecad-worker/SKILL.md) | Coding-assistant skill: FreeCAD worker rules and commands. |
@@ -111,7 +109,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 
 ### Session of 23 Nov 2026
 
-Specification v3.0 reviewed and edited; skill catalogue and two draft skills; FreeCAD worker image rebuilt on this host; VarSet spike; ADR-0005 accepted; two external FreeCAD AI projects reviewed; coding-assistant skill; TSD analysed; confidential spreadsheets removed from unpushed history and sanitized TSDs cleaned. Details in "Where we left off".
+Specification v3.0 reviewed and edited; skill catalogue and two draft skills; TSD importer and ESP-code parser (`iaiep-tsd`) with the TSD → hopper mapping; FreeCAD worker image rebuilt on this host; VarSet spike; ADR-0005 accepted; two external FreeCAD AI projects reviewed; coding-assistant skill; TSD analysed; confidential spreadsheets removed from unpushed history and sanitized TSDs cleaned. Details in "Where we left off".
 
 ### Sessions of 18–19 Nov 2026
 
