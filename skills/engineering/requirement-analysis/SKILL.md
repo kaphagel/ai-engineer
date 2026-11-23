@@ -60,8 +60,9 @@ Plus `open_issues` (questions for the engineering owner) and a summary with coun
    - no statement → `missing`;
    - a statement that can be read in more than one way (unclear reference conditions, unclear unit, unclear which equipment it applies to) → `ambiguous`;
    - statements that disagree → `conflicting`. Do not choose between them, even if one source looks newer or more authoritative; report the authority information in the candidates.
-5. Record the verbatim quote and exact location for every source used.
-6. Convert units only with the platform unit library. Keep reference conditions (actual vs. normal flow, wet vs. dry basis, gauge vs. absolute pressure) explicit; if they are not stated, the item is `ambiguous`.
+   - For `ambiguous` and `conflicting`, list every candidate value with its own source.
+5. Record the verbatim quote and exact location for every source used. A quote is one contiguous passage, copied character for character, that contains the value and, where the source writes one, its unit.
+6. Report each value and unit exactly as the source writes them; never add a unit the source does not write. Units are converted only by the platform unit library, which the runtime applies and records. Keep reference conditions (actual vs. normal flow, wet vs. dry basis, gauge vs. absolute pressure) explicit; if they are not stated, the item is `ambiguous`.
 7. Write open issues for every critical field that is not `found` and for every engineering decision encountered.
 8. Validate the output against the output schema and run the checks in section 9.
 
@@ -75,6 +76,8 @@ Plus `open_issues` (questions for the engineering owner) and a summary with coun
 
 No other tools. No network access.
 
+**Phase 1 runtime** (`iaiep.extraction.requirement_analysis`): the runtime performs `document.read` and gives the agent the documents with numbered pages; the agent submits its result through one tool, `submit_extraction`; the runtime performs `source.cite` (checks each quote), unit conversion and the summary, and writes the result and an execution record (`artifact.create_draft`).
+
 ## 8. Engineering boundaries
 
 - The authority for the target fields (their meaning, units and criticality) is the target input-set schema in its domain package, for example `iaiep_esp.hopper.inputs.HopperCase` for the hopper. This skill does not redefine them.
@@ -84,7 +87,8 @@ No other tools. No network access.
 ## 9. Validation
 
 - The output is valid against `schemas/output.schema.json`.
-- Every `found` item has at least one source with a verbatim quote that occurs in the cited location.
+- Every `found` item has at least one source with a verbatim quote that occurs in the cited location. A genuine quote on another page is accepted with the page corrected and the citation error recorded.
+- The value and the unit of every `found` item occur in its quote. Otherwise the item is `ambiguous`: the value or unit may have been calculated or assumed.
 - Every `found` item has a value and unit; no other item has a value.
 - Every target field appears exactly once.
 - F-3 targets (spec §1.2): critical fields 100 % correct or flagged; non-critical fields at least 95 % correct; zero invented values.
@@ -109,4 +113,4 @@ Missing, ambiguous and conflicting values are not failures; they are normal resu
 
 - Phase 1 reads text and tables extracted by the lightweight pipeline. Values shown only graphically (in drawings or images) are not extracted reliably and are reported as `missing` if no text source exists.
 - Scanned documents depend on OCR quality.
-- No evaluation results yet; the first are the F-3 reference cases.
+- Evaluation so far: one synthetic case (`tests/cases/tsd-synthetic-1`) with the development model; see the CHANGELOG. The F-3 reference cases are still to come.

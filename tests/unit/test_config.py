@@ -19,3 +19,13 @@ def test_api_key_is_optional_and_never_shown() -> None:
     settings = LLMSettings.from_env({"LLM_BASE_URL": "http://llm/v1", "LLM_MODEL": "m"})
     assert settings.api_key == "not-set"
     assert "secret" not in repr(LLMSettings("u", "m", "secret"))
+
+
+def test_model_route_classification_and_context() -> None:
+    env = {"LLM_BASE_URL": "http://llm/v1", "LLM_MODEL": "m"}
+    default = LLMSettings.from_env(env)
+    assert (default.permits("public"), default.permits("internal")) == (True, False)
+    route = LLMSettings.from_env(env | {"LLM_ROUTE_CLASSIFICATION": "confidential", "LLM_CONTEXT_TOKENS": "16384"})
+    assert (route.permits("confidential"), route.permits("restricted"), route.context_tokens) == (True, False, 16384)
+    with pytest.raises(ConfigError, match="LLM_ROUTE_CLASSIFICATION"):
+        LLMSettings.from_env(env | {"LLM_ROUTE_CLASSIFICATION": "restricted"})

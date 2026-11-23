@@ -1,0 +1,384 @@
+{
+  "fields": [
+    {
+      "field": "project.chambers",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 2,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 2,
+      "detail": ""
+    },
+    {
+      "field": "process.gas_temperature_c",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 165,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 165.0,
+      "detail": ""
+    },
+    {
+      "field": "process.collected_dust_t_h",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 2.4,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 2.4,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.ambient_temperature_min_c",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": -25,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": -25.0,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.ambient_temperature_max_c",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 32,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 32.0,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.altitude_m",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 350,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 350.0,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.sticky_dust",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "ambiguous"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "ambiguous",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.abrasive_dust",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": "yes",
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": "yes",
+      "detail": ""
+    },
+    {
+      "field": "mechanical.live_load_roof_kn_m2",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 2.5,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 2.5,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.live_load_access_kn_m2",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "conflicting"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "conflicting",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.snow_load_kn_m2",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 1.8,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 1.8,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.wind_load_kn_m2",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "missing",
+          "ambiguous"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "missing",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.design_temperature_operating_c",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 180,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 180.0,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.design_temperature_maximum_c",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 230,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 230.0,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.design_pressure_operating_kpa",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "ambiguous"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "ambiguous",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.design_pressure_maximum_kpa",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "ambiguous"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "ambiguous",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.dust_density_hopper_t_m3",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 0.8,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 0.8,
+      "detail": ""
+    },
+    {
+      "field": "mechanical.dust_density_transport_t_m3",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "missing"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "missing",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "casing.hopper_plate_thickness_mm",
+      "criticality": "critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": 6,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": 6.0,
+      "detail": ""
+    },
+    {
+      "field": "casing.profile_standard",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "missing"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "missing",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "casing.hopper_heating.included",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": "yes",
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": "yes",
+      "detail": ""
+    },
+    {
+      "field": "casing.inspection_door.included",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "missing"
+        ],
+        "value": null,
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "missing",
+      "extracted_value": null,
+      "detail": ""
+    },
+    {
+      "field": "hopper_accessories.level_indicator.included",
+      "criticality": "non_critical",
+      "outcome": "correct",
+      "expected": {
+        "status": [
+          "found"
+        ],
+        "value": "yes",
+        "relative_tolerance": 1e-6,
+        "source": ""
+      },
+      "extracted_status": "found",
+      "extracted_value": "yes",
+      "detail": ""
+    }
+  ],
+  "counts": {
+    "correct": 23,
+    "flagged": 0,
+    "wrong": 0,
+    "invented": 0,
+    "needs_review": 0
+  },
+  "critical_correct_or_flagged": 1.0,
+  "non_critical_correct": 1.0,
+  "invented": 0,
+  "passed": true
+}

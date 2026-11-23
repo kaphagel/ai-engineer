@@ -279,3 +279,18 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main([str(write_tsd(tmp_path / "old.xlsx", version="1.0"))]) == 2
     with pytest.raises(UnsupportedTemplateError, match=r"1\.0 is not supported"):
         read_tsd(tmp_path / "old.xlsx")
+
+
+def test_tsd_values_become_expectations_for_the_extraction(tmp_path: Path) -> None:
+    from iaiep_esp.tsd.target import TARGET, expectations_from_tsd
+
+    empty_altitude: dict[tuple[str, str], object] = {("PDD", "F22"): None}
+    expectations = expectations_from_tsd(read_tsd(write_tsd(tmp_path / "tsd.xlsx", edits=empty_altitude)))
+    assert set(expectations) == {f.field for f in TARGET.fields}
+    density = expectations["mechanical.dust_density_hopper_t_m3"]
+    assert (density.status, density.value, density.source) == (["found"], 0.8, "PDD!F32")
+    assert expectations["mechanical.abrasive_dust"].value == "yes"
+    assert expectations["hopper_accessories.level_indicator.included"].value == "yes"
+    # Free text in the TSD, design pressures and empty cells have no ground truth.
+    for name in ("mechanical.wind_load_kn_m2", "mechanical.design_pressure_operating_kpa", "mechanical.altitude_m"):
+        assert expectations[name].status == ["unknown"], name

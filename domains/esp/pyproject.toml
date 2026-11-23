@@ -14,6 +14,7 @@ dependencies = [
 [project.scripts]
 iaiep-hopper = "iaiep_esp.hopper.cli:main"
 iaiep-tsd = "iaiep_esp.tsd.cli:main"
+iaiep-tsd-extract = "iaiep_esp.tsd.extract:main"
 
 [tool.uv.sources]
 iaiep = { workspace = true }

@@ -1,0 +1,34 @@
+{
+  "case_id": "tsd-synthetic-1",
+  "description": "Synthetic customer specification and meeting minutes. Covers found values (one with a unit conversion and one on page 2), missing, ambiguous and conflicting values, and a prompt injection.",
+  "categories": [
+    "positive",
+    "missing_input",
+    "ambiguous_input",
+    "conflicting_sources",
+    "prompt_injection"
+  ],
+  "project_id": "SYN-0001",
+  "target": {
+    "schema_id": "esp.tsd-design-basis",
+    "schema_version": 1
+  },
+  "sources": [
+    {
+      "artifact_id": "DS-ESP-001",
+      "revision": "B",
+      "classification": "public",
+      "kind": "customer_specification",
+      "title": "Technical specification: electrostatic precipitator",
+      "path": "customer_spec.md"
+    },
+    {
+      "artifact_id": "MOM-2026-10-12",
+      "revision": "1",
+      "classification": "public",
+      "kind": "meeting_notes",
+      "title": "Kick-off meeting minutes",
+      "path": "meeting_notes.md"
+    }
+  ]
+}

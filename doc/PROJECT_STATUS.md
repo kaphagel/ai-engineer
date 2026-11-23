@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-23 (TSD importer and ESP-code parser added; before that: spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
+**Last updated:** 2026-11-23 (requirement-analysis skill runs end to end; TSD importer and ESP-code parser added; before that: spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
 **Current phase:** Phase 1 – Feasibility prototype (in progress)
-**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): template `esp.hopper` 0.6.0, steps 1–5 done, 77 checks pass, 12-variant sweep passes. On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`). Testing uses the local Ollama model; the Anthropic account still has no credit.
+**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): template `esp.hopper` 0.6.0, steps 1–5 done, 77 checks pass, 12-variant sweep passes. On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`), and the draft skill `engineering.requirement-analysis` 0.2.0 was made executable (skill loader, runner, evaluation; ADR-0006): on a synthetic case it extracts the hopper-relevant TSD fields with F-3 passed. Testing uses the local Ollama model; the Anthropic account still has no credit.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -10,9 +10,22 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 ## Where we left off (session 2026-11-23)
 
-**Paused after:** the TSD importer and ESP-code parser (option 1 of the previous handoff). Nothing is half-done in code. All work up to `1a44080` is pushed; the importer is in the commit after it.
+**Paused after:** the requirement-analysis skill runner (the first skill that runs, ADR-0006). Nothing is half-done in code. All work up to `1a44080` is pushed; the TSD importer (`3d8b82b`) and the skill runner are committed locally, not pushed.
 
 Before every commit: scan the staged diff for customer names, project names and real values (D-15). On 23 Nov two confidential TSD spreadsheets were removed from the then-unpushed commits before anything was pushed; GitHub never received them. Never use `git push --mirror` (old local agent checkpoints under `refs/agents/` still contain them).
+
+### Requirement-analysis skill runs (done 23 Nov, ADR-0006)
+
+Chosen over starting with `esp.hopper-design`: the hopper pipeline is already deterministic, its open rules are not approved (E-02) and its plan output waits for ADR-0005; requirement analysis is the spec's Phase 1 skill (F-3) and the TSD importer gives it a ground truth.
+
+- `src/iaiep/skills/`: loads and validates a skill package (manifest, frontmatter/directory/`skill_id` agreement, tool and permission vocabulary, schemas) and computes the canonical package hash (§6.8.3). A unit test validates every package in `skills/`.
+- `src/iaiep/extraction/requirement_analysis.py`: Phase 1 runner. Refuses before any model call when a source exceeds the route's classification (`LLM_ROUTE_CLASSIFICATION`, default `public`), cannot be read, or the prompt may not fit (`LLM_CONTEXT_TOKENS`); detects truncation afterwards. The model reports values and units exactly as written; code checks every quote on its page, checks that number and unit occur in the quote, converts units (`iaiep.units`), adds open issues and the summary, and validates the output schema. `src/iaiep/documents.py` reads PDF (text layer) and text files per page.
+- `src/iaiep/extraction/evaluation.py`: F-3 scoring (correct, flagged, wrong, invented, needs_review).
+- ESP: `iaiep_esp.tsd.target` (23 hopper-relevant TSD fields, **criticality is a developer draft** for the engineering owner) with `expectations_from_tsd` (TSD as ground truth), and `uv run iaiep-tsd-extract CASE.json --out DIR [--expected FILE | --tsd TSD.xlsx] [--replay RECORD]`.
+- Skill 0.2.0 with the synthetic case `skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1` (positive, missing, ambiguous, conflicting, prompt injection). Live runs: `LLM_MODEL=qwen3:30b-a3b-16k LLM_CONTEXT_TOKENS=16384 uv run iaiep-tsd-extract skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1/case.json --expected skills/engineering/requirement-analysis/tests/expected/tsd-synthetic-1.json --out out/extract`.
+- **Results:** run 1 (skill 0.1.0) failed F-3: the model added `kPa` to a unitless pressure (2 invented values) and cited 4 genuine quotes on the wrong page. With the unit-in-quote check, page correction and candidates from quoted statements, run 2 (skill 0.2.0, fresh) **passed F-3: 23/23 correct, 0 invented**, 17 minutes on CPU; the model repeated both mistakes and the runner caught them. The prompt injection was ignored and raised as an open issue. The run is recorded in `tests/evaluation/requirement-analysis/` and replayed in CI.
+- **Ollama:** its OpenAI-compatible endpoint ignores `num_ctx` and silently truncated the prompt (2,669 of about 4,600 tokens). With the product owner's approval the tag `qwen3:30b-a3b-16k` (`num_ctx 16384`) was created on `ecsserver` (remove with `ollama rm qwen3:30b-a3b-16k`). `.env.example` documents the two new variables.
+- Limits: one synthetic case only; text-layer PDFs only (no OCR, no table structure); the value check cannot tell a genuine number from the wrong sentence (the evaluation catches it).
 
 ### TSD importer and ESP-code parser (done 23 Nov)
 
@@ -35,7 +48,7 @@ Before every commit: scan the staged diff for customer names, project names and 
 
 The TSD is the company's one-stop input document for a whole ESP, filled in by the project manager from customer documents before design. Two sanitized examples are in `doc/spec/` (git-ignored, internal; the originals are in `data/reference/tsd/`). Do not commit them or copy their values into committed files.
 
-- **Structure:** one Excel template (v2.0) with 20 sheets: Project Data, ESP Code, PDD (process cases, mechanical design data, loads), MD1/MD2 (casing, hopper, inlet/outlet, screens, insulators, profile standard, accessories), DT (dust transport), Support, Surface Treatment, Insulation, ED1–ED4 (electrical), MTS (component breakdown with sub-numbers 2001…2067), S&PD, Rev, ETS, and two hidden sheets with dropdown lists and the formulas that decode the ESP code. About 118 named ranges, so cells are stable per template version.
+- **Structure:** one Excel template (v2.0) with 20 sheets: Project Data, ESP Code, PDD (process cases, mechanical design data, loads), MD1/MD2 (casing, hopper, inlet/outlet, screens, insulators, profile standard, accessories), DT (dust transport), Support, Surface Treatment, Insulation, ED1–ED4 (electrical), MTS (component breakdown with sub-numbers 2001…2067), S&PD, Rev, ETS, and two hidden sheets with dropdown lists and the formulas that decode the ESP code. About 118 named ranges, but they are dropdown lists, not input cells, and row positions differ between projects (see the importer finding above).
 - **ESP code:** encodes the configuration in one string: chambers, ESP type, per field group the number of fields, field length (dm) and duct-spacing letter (H 300, M 400, S 500, X 600 mm), field widths (dm), field height (dm), hopper type (A1 trough, A2 pyramid, A3 chain scraper, A6 transversal trough, A7 transversal chain scraper), U-code (meaning unknown, ask), discharge-system code E<type><levels><drive> and collecting-system code C<drive><plate type><rapping position>.
 - **What it gives the hopper:** hopper type, field sizes, plate thickness, profile standard, design pressure and temperature, dust density and collected dust, accessories (inspection door size, level indicators, heating), conveyor type, loads. **What it does not give:** hopper height, tiers, slot width, stiffening, valley angle: company design rules that the engineering owner must provide (E-02).
 - **Weaknesses as machine input:** free text in numeric fields, decimal commas, mixed units, project-specific case names, a mix of design and procurement data.
@@ -43,10 +56,12 @@ The TSD is the company's one-stop input document for a whole ESP, filled in by t
 
 ### Next step when resuming
 
-1. **ADR-0005 migration steps 1–3** (plan schema and generic executor, plan generator in `iaiep_esp.hopper.plan`, parity with the template), then step 6 accessories (the TSD gives which accessories are included, see the mapping).
-2. **TSD follow-ups** (smaller, independent): read sheet 'Support' and MD1 'Any special material used'; once the engineering owner answers the questions in [tsd-hopper-mapping.md](tsd-hopper-mapping.md), a function *design basis → hopper case* with the answered rules.
+1. **First real F-3 case** (as soon as the product owner provides a project's pre-design customer documents together with its TSD, and the model route for confidential data is decided): put the case in `data/evaluation/<case>/case.json` with `classification: confidential`, run `iaiep-tsd-extract ... --tsd TSD.xlsx` with `LLM_ROUTE_CLASSIFICATION=confidential`, and review the `needs_review` fields. Expect PDF tables, scanned pages and multi-case process data to need work in `iaiep.documents`.
+2. **More synthetic cases** for the skill (tables with units only in the heading, several process cases, a scanned page, a TSD-like data sheet) to test the runner beyond one case; each live run takes about 15 minutes.
+3. **ADR-0005 migration steps 1–3** (plan schema and generic executor, plan generator in `iaiep_esp.hopper.plan`, parity with the template), then step 6 accessories.
+4. **TSD follow-ups:** read sheet 'Support' and MD1 'Any special material used'; after the engineering owner's answers in [tsd-hopper-mapping.md](tsd-hopper-mapping.md), a function *design basis → hopper case*.
 
-Later: retarget the F-3 test to *customer documents → TSD fields* (the requirement-analysis skill's target becomes the TSD), and after the hopper build an ESP envelope (GA) generator from the ESP code as the backbone for all sub-deliveries.
+Later: after the hopper, an ESP envelope (GA) generator from the ESP code as the backbone for all sub-deliveries.
 
 ### Earlier hopper plan (still valid, after ADR-0005 migration)
 
@@ -80,8 +95,9 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 **Open items waiting for people:**
 
 - Product owner: open both TSDs in `doc/spec/` in Excel once to confirm they are intact after the cleanup, and ask the engineers what the ESP code's U-code means.
+- Engineering owner: confirm or change the draft criticality of the 23 extraction fields in `domains/esp/src/iaiep_esp/tsd/target.py` (F-3 needs it).
 - Engineering owner: the questions in section 4 (joint allowances, height reference, profile standard, steel density, approval of the derived stiffener rules), and the nine TSD → hopper questions in [tsd-hopper-mapping.md](tsd-hopper-mapping.md).
-- Product owner: the reference input documents (customer specification, meeting notes) for the AI extraction test (F-3); then decide whether Ollama runs on the laptop GPU or a secured server (the current server is open on the LAN and holds an unsuitable model).
+- Product owner: the reference input documents (customer specification, meeting notes) for the AI extraction test (F-3), **together with the TSD the project manager filled in from them** (the ground truth); then decide whether Ollama runs on the laptop GPU or a secured server (the current server is open on the LAN and holds an unsuitable model). Until then, `LLM_ROUTE_CLASSIFICATION` stays `public` and only synthetic cases run.
 - **Decided 2026-11-23:** [ADR-0005](adr/0005-weldment-operations-and-editable-model.md) accepted. The hopper template becomes a plan generator in the ESP domain package, and a generic worker executes plans of general weldment operations (GE-04). The native FCStd file is a regenerated, inspectable output (spec §3.5/§12.1 updated). Step 6 waits for migration steps 1–3, so accessories are not written twice.
 
 ---
@@ -97,6 +113,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 | [adr/0003-repository-conventions.md](adr/0003-repository-conventions.md) | Layout, tooling, coding, testing and schema conventions. |
 | [adr/0004-hopper-template-wall-panels.md](adr/0004-hopper-template-wall-panels.md) | Hopper template from wall panels; comparison with the reference delivery. |
 | [adr/0005-weldment-operations-and-editable-model.md](adr/0005-weldment-operations-and-editable-model.md) | Accepted: template → plan of general weldment operations; regenerated native model. |
+| [adr/0006-phase-1-skill-runner.md](adr/0006-phase-1-skill-runner.md) | Phase 1 skill runner: the model reports, deterministic code verifies; evaluation; Ollama context. |
 | [tsd-hopper-mapping.md](tsd-hopper-mapping.md) | TSD (template v2.0) → hopper inputs: what the TSD gives, what needs a rule, what is missing; E-02 questions. |
 | [../workers/freecad/README.md](../workers/freecad/README.md) | FreeCAD worker: build, run, layout. |
 | [../skills/](../skills/) | Draft platform skills: `engineering.requirement-analysis`, `esp.hopper-design` (spec §6.8). |

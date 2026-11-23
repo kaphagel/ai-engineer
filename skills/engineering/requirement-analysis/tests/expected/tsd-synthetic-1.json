@@ -1,0 +1,133 @@
+{
+  "project.chambers": {
+    "status": [
+      "found"
+    ],
+    "value": 2
+  },
+  "process.gas_temperature_c": {
+    "status": [
+      "found"
+    ],
+    "value": 165
+  },
+  "process.collected_dust_t_h": {
+    "status": [
+      "found"
+    ],
+    "value": 2.4
+  },
+  "mechanical.ambient_temperature_min_c": {
+    "status": [
+      "found"
+    ],
+    "value": -25
+  },
+  "mechanical.ambient_temperature_max_c": {
+    "status": [
+      "found"
+    ],
+    "value": 32
+  },
+  "mechanical.altitude_m": {
+    "status": [
+      "found"
+    ],
+    "value": 350
+  },
+  "mechanical.sticky_dust": {
+    "status": [
+      "ambiguous"
+    ]
+  },
+  "mechanical.abrasive_dust": {
+    "status": [
+      "found"
+    ],
+    "value": "yes"
+  },
+  "mechanical.live_load_roof_kn_m2": {
+    "status": [
+      "found"
+    ],
+    "value": 2.5
+  },
+  "mechanical.live_load_access_kn_m2": {
+    "status": [
+      "conflicting"
+    ]
+  },
+  "mechanical.snow_load_kn_m2": {
+    "status": [
+      "found"
+    ],
+    "value": 1.8
+  },
+  "mechanical.wind_load_kn_m2": {
+    "status": [
+      "missing",
+      "ambiguous"
+    ]
+  },
+  "mechanical.design_temperature_operating_c": {
+    "status": [
+      "found"
+    ],
+    "value": 180
+  },
+  "mechanical.design_temperature_maximum_c": {
+    "status": [
+      "found"
+    ],
+    "value": 230
+  },
+  "mechanical.design_pressure_operating_kpa": {
+    "status": [
+      "ambiguous"
+    ]
+  },
+  "mechanical.design_pressure_maximum_kpa": {
+    "status": [
+      "ambiguous"
+    ]
+  },
+  "mechanical.dust_density_hopper_t_m3": {
+    "status": [
+      "found"
+    ],
+    "value": 0.8
+  },
+  "mechanical.dust_density_transport_t_m3": {
+    "status": [
+      "missing"
+    ]
+  },
+  "casing.hopper_plate_thickness_mm": {
+    "status": [
+      "found"
+    ],
+    "value": 6
+  },
+  "casing.profile_standard": {
+    "status": [
+      "missing"
+    ]
+  },
+  "casing.hopper_heating.included": {
+    "status": [
+      "found"
+    ],
+    "value": "yes"
+  },
+  "casing.inspection_door.included": {
+    "status": [
+      "missing"
+    ]
+  },
+  "hopper_accessories.level_indicator.included": {
+    "status": [
+      "found"
+    ],
+    "value": "yes"
+  }
+}

@@ -1,0 +1,441 @@
+{
+  "project_id": "SYN-0001",
+  "target": {
+    "schema_id": "esp.tsd-design-basis",
+    "schema_version": 1
+  },
+  "items": [
+    {
+      "field": "project.chambers",
+      "criticality": "critical",
+      "status": "found",
+      "value": 2,
+      "unit": "",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "1 General",
+          "quote": "The ESP shall have 2 chambers, each with its own inlet and outlet funnel."
+        }
+      ]
+    },
+    {
+      "field": "process.gas_temperature_c",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": 165.0,
+      "unit": "°C",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "3 Process data",
+          "quote": "165 °C"
+        }
+      ]
+    },
+    {
+      "field": "process.collected_dust_t_h",
+      "criticality": "critical",
+      "status": "found",
+      "value": 2.4,
+      "unit": "t/h",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "3 Process data",
+          "quote": "2,4 t/h"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.ambient_temperature_min_c",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": -25.0,
+      "unit": "°C",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "2 Site conditions",
+          "quote": "minimum -25 °C"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.ambient_temperature_max_c",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": 32.0,
+      "unit": "°C",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "2 Site conditions",
+          "quote": "maximum +32 °C"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.altitude_m",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": 350.0,
+      "unit": "m",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "2 Site conditions",
+          "quote": "350 m"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.sticky_dust",
+      "criticality": "critical",
+      "status": "ambiguous",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "4 Dust properties",
+          "quote": "The ash may become sticky during start-up when the flue gas is below the acid dew point."
+        }
+      ],
+      "note": "Source states 'may become sticky' but does not confirm if dust is sticky under design conditions. (candidates are the quoted statements)",
+      "candidates": [
+        {
+          "value": "The ash may become sticky during start-up when the flue gas is below the acid dew point.",
+          "unit": "",
+          "source": {
+            "artifact_id": "DS-ESP-001",
+            "revision": "B",
+            "page": 1,
+            "location": "4 Dust properties",
+            "quote": "The ash may become sticky during start-up when the flue gas is below the acid dew point."
+          }
+        }
+      ]
+    },
+    {
+      "field": "mechanical.abrasive_dust",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": "yes",
+      "unit": "",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "4 Dust properties",
+          "quote": "The fly ash is abrasive."
+        }
+      ]
+    },
+    {
+      "field": "mechanical.live_load_roof_kn_m2",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": 2.5,
+      "unit": "kN/m2",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "2,5 kN/m²"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.live_load_access_kn_m2",
+      "criticality": "non_critical",
+      "status": "conflicting",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "4 kN/m²"
+        },
+        {
+          "artifact_id": "MOM-2026-10-12",
+          "revision": "1",
+          "page": 1,
+          "location": "Kick-off meeting minutes, point 2",
+          "quote": "5 kN/m²"
+        }
+      ],
+      "note": "not stated in the sources",
+      "candidates": [
+        {
+          "value": "4",
+          "unit": "kN/m²",
+          "source": {
+            "artifact_id": "DS-ESP-001",
+            "revision": "B",
+            "page": 2,
+            "location": "5 Casing and hopper design",
+            "quote": "4 kN/m²"
+          }
+        },
+        {
+          "value": "5",
+          "unit": "kN/m²",
+          "source": {
+            "artifact_id": "MOM-2026-10-12",
+            "revision": "1",
+            "page": 1,
+            "location": "Kick-off meeting minutes, point 2",
+            "quote": "5 kN/m²"
+          }
+        }
+      ]
+    },
+    {
+      "field": "mechanical.snow_load_kn_m2",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": 1.8,
+      "unit": "kN/m2",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "2 Site conditions",
+          "quote": "1,8 kN/m²"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.wind_load_kn_m2",
+      "criticality": "non_critical",
+      "status": "missing",
+      "sources": [],
+      "note": "Source mentions basic wind velocity but not wind load in kN/m²."
+    },
+    {
+      "field": "mechanical.design_temperature_operating_c",
+      "criticality": "critical",
+      "status": "found",
+      "value": 180.0,
+      "unit": "°C",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "180 °C"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.design_temperature_maximum_c",
+      "criticality": "critical",
+      "status": "found",
+      "value": 230.0,
+      "unit": "°C",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "230 °C"
+        }
+      ]
+    },
+    {
+      "field": "mechanical.design_pressure_operating_kpa",
+      "criticality": "critical",
+      "status": "ambiguous",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "-5"
+        }
+      ],
+      "candidates": [
+        {
+          "value": "-5",
+          "unit": "kPa",
+          "source": {
+            "artifact_id": "DS-ESP-001",
+            "revision": "B",
+            "page": 2,
+            "location": "5 Casing and hopper design",
+            "quote": "-5"
+          }
+        }
+      ],
+      "note": "'-5' kPa: the unit does not occur in the quoted text; it may have been assumed"
+    },
+    {
+      "field": "mechanical.design_pressure_maximum_kpa",
+      "criticality": "critical",
+      "status": "ambiguous",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "+3"
+        }
+      ],
+      "candidates": [
+        {
+          "value": "3",
+          "unit": "kPa",
+          "source": {
+            "artifact_id": "DS-ESP-001",
+            "revision": "B",
+            "page": 2,
+            "location": "5 Casing and hopper design",
+            "quote": "+3"
+          }
+        }
+      ],
+      "note": "'3' kPa: the unit does not occur in the quoted text; it may have been assumed"
+    },
+    {
+      "field": "mechanical.dust_density_hopper_t_m3",
+      "criticality": "critical",
+      "status": "found",
+      "value": 0.8,
+      "unit": "t/m3",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 1,
+          "location": "4 Dust properties",
+          "quote": "800 kg/m³"
+        }
+      ],
+      "original": {
+        "value": 800.0,
+        "unit": "kg/m³"
+      }
+    },
+    {
+      "field": "mechanical.dust_density_transport_t_m3",
+      "criticality": "non_critical",
+      "status": "missing",
+      "sources": [],
+      "note": "Source only provides hopper design density, no value for transport."
+    },
+    {
+      "field": "casing.hopper_plate_thickness_mm",
+      "criticality": "critical",
+      "status": "found",
+      "value": 6.0,
+      "unit": "mm",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "6 mm"
+        }
+      ]
+    },
+    {
+      "field": "casing.profile_standard",
+      "criticality": "non_critical",
+      "status": "missing",
+      "sources": [],
+      "note": "Source specifies material grade but not profile standard."
+    },
+    {
+      "field": "casing.hopper_heating.included",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": "yes",
+      "unit": "",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "Electric heating of the lower part of each hopper is required."
+        }
+      ]
+    },
+    {
+      "field": "casing.inspection_door.included",
+      "criticality": "non_critical",
+      "status": "missing",
+      "sources": [],
+      "note": "Source mentions high-level indicators but not inspection doors."
+    },
+    {
+      "field": "hopper_accessories.level_indicator.included",
+      "criticality": "non_critical",
+      "status": "found",
+      "value": "yes",
+      "unit": "",
+      "sources": [
+        {
+          "artifact_id": "DS-ESP-001",
+          "revision": "B",
+          "page": 2,
+          "location": "5 Casing and hopper design",
+          "quote": "Each hopper shall have one high-level indicator."
+        }
+      ]
+    }
+  ],
+  "open_issues": [
+    {
+      "fields": [
+        "mechanical.sticky_dust"
+      ],
+      "description": "Critical field 'mechanical.sticky_dust' is ambiguous; engineering owner must confirm if dust is sticky under design conditions.",
+      "for_role": "engineering_owner"
+    },
+    {
+      "fields": [
+        "mechanical.design_pressure_operating_kpa"
+      ],
+      "description": "Critical field mechanical.design_pressure_operating_kpa is ambiguous: '-5' kPa: the unit does not occur in the quoted text; it may have been assumed",
+      "for_role": "engineering_owner"
+    },
+    {
+      "fields": [
+        "mechanical.design_pressure_maximum_kpa"
+      ],
+      "description": "Critical field mechanical.design_pressure_maximum_kpa is ambiguous: '3' kPa: the unit does not occur in the quoted text; it may have been assumed",
+      "for_role": "engineering_owner"
+    }
+  ],
+  "summary": {
+    "found": 15,
+    "missing": 4,
+    "ambiguous": 3,
+    "conflicting": 1,
+    "critical_not_found": 3
+  }
+}

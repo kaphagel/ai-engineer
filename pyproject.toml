@@ -5,7 +5,11 @@ description = "IAIEP - Industrial AI Engineering Platform"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "jsonschema>=4.23",
+    "openai>=1.50",
     "pydantic>=2.8",
+    "pypdf>=5.0",
+    "pyyaml>=6.0",
 ]
 
 [dependency-groups]
@@ -14,7 +18,9 @@ dev = [
     "mypy>=1.13",
     "pytest>=8.3",
     "ruff>=0.8",
+    "types-jsonschema>=4.26.0.20261006",
     "types-openpyxl>=3.1.5.20261122",
+    "types-pyyaml>=6.0.12.20261122",
 ]
 
 [tool.uv.workspace]
