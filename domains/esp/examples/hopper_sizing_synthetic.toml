@@ -1,0 +1,33 @@
+# Hopper sizing for the requirement-analysis demo: SYNTHETIC example data (spec D-16).
+# Used with the synthetic case skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1.
+#   uv run iaiep-hopper-size EXTRACTION_DIR --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out DIR
+schema_version = 1
+data_classification = "public"
+base_case = "hopper_synthetic.toml"  # material, profiles, stiffening, supports, drawing standard
+
+# ESP sizing results. Customer documents do not give them; in a real project they follow from the ESP code
+# in the TSD and the ESP GA (doc/tsd-hopper-mapping.md Q1, Q2, Q4).
+[esp]
+top_length_outside_mm = { value = 7600, source = "synthetic ESP sizing: field length plus casing allowance (Q2)" }
+top_width_outside_mm = { value = 3800, source = "synthetic ESP sizing: hopper width (Q2)" }
+slot_width_inside_mm = { value = 400, source = "synthetic: drag chain conveyor slot (Q4)" }
+
+# A person's decisions for critical fields the extraction could not settle (ambiguous, conflicting, missing).
+# Never filled in automatically; a decision for a field found in the documents is refused.
+[decisions]
+"mechanical.sticky_dust" = { value = true, by = "engineering owner (synthetic)", reason = "the specification says the ash may become sticky at start-up; design for sticky dust" }
+
+# Sizing rules: ASSUMED for the demo, not approved (spec §30.2, E-02; doc/tsd-hopper-mapping.md Q1-Q5).
+[rules]
+approved = false
+source = "assumed for the demo"
+dust_share = 0.8                   # the inlet-field hopper collects this share of the chamber's dust
+storage_time_h = 8
+end_wall_offset_mm = 750           # slot length = top length - 2 x offset
+end_wall_vertical_height_mm = 1200
+min_valley_angle_deg = 55
+min_valley_angle_sticky_deg = 60
+max_tier_height_mm = 1500
+min_height_mm = 2500
+max_height_mm = 6000
+height_step_mm = 100

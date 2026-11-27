@@ -437,5 +437,8 @@ class HopperCase(_Model):
 
     @classmethod
     def load(cls, path: Path) -> "HopperCase":
+        """TOML (written by a person) or JSON (generated, for example by ``iaiep-hopper-size``)."""
+        if path.suffix == ".json":
+            return cls.model_validate_json(path.read_bytes())
         with path.open("rb") as fh:
             return cls.model_validate(tomllib.load(fh))

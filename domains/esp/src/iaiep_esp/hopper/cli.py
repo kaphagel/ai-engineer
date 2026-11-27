@@ -75,7 +75,7 @@ def _stiffening_job(case: HopperCase) -> dict[str, Any] | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="iaiep-hopper", description="Generate and check an ESP hopper.")
-    parser.add_argument("case", type=Path, help="hopper input set (TOML)")
+    parser.add_argument("case", type=Path, help="hopper input set (TOML, or JSON from iaiep-hopper-size)")
     parser.add_argument("--out", type=Path, required=True, help="output directory (replaced)")
     parser.add_argument("--reference", type=Path, help="issued reference design to compare with (TOML)")
     args = parser.parse_args(argv)

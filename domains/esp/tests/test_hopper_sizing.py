@@ -1,0 +1,69 @@
+"""Hopper sizing from the requirement-analysis result (synthetic data only, D-15)."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from iaiep_esp.hopper.inputs import HopperCase
+from iaiep_esp.hopper.sizing import HopperSizing, SizingError, size_hopper
+
+ROOT = Path(__file__).parents[3]
+RUN = ROOT / "tests" / "evaluation" / "requirement-analysis" / "tsd-synthetic-1" / "run-2026-11-23"
+SIZING = ROOT / "domains" / "esp" / "examples" / "hopper_sizing_synthetic.toml"
+
+
+@pytest.fixture
+def run() -> tuple[dict[str, Any], dict[str, Any]]:
+    result = json.loads(RUN.with_suffix(".result.json").read_text(encoding="utf-8"))
+    record = json.loads(RUN.with_suffix(".record.json").read_text(encoding="utf-8"))
+    return result, record
+
+
+@pytest.fixture
+def sizing() -> HopperSizing:
+    return HopperSizing.load(SIZING)
+
+
+def _size(run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing) -> HopperCase:
+    base = HopperCase.load(SIZING.parent / sizing.base_case)
+    return size_hopper(run[0], run[1], sizing, base).case
+
+
+def test_extracted_values_and_decisions_drive_the_hopper(
+    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
+) -> None:
+    case = _size(run, sizing)
+    p = case.parameters
+    assert p.plate_thickness_mm.value == 6
+    assert p.plate_thickness_mm.source.startswith("extraction: casing.hopper_plate_thickness_mm found, DS-ESP-001")
+    assert (p.height_mm.value, p.tier_heights_mm.value) == (3600, [1200, 1200, 1200])
+    assert "NOT APPROVED" in p.height_mm.source
+    criterion = case.design_basis.min_valley_angle_deg
+    assert (criterion.value, criterion.approved) == (60, False)
+
+    not_sticky = sizing.model_copy(
+        update={
+            "decisions": {
+                "mechanical.sticky_dust": sizing.decisions["mechanical.sticky_dust"].model_copy(update={"value": False})
+            }
+        }
+    )
+    assert _size(run, not_sticky).parameters.height_mm.value < p.height_mm.value
+
+
+def test_an_unsettled_critical_field_needs_a_decision(
+    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
+) -> None:
+    with pytest.raises(SizingError, match=r"mechanical\.sticky_dust is ambiguous .* no decision"):
+        _size(run, sizing.model_copy(update={"decisions": {}}))
+
+
+def test_a_decision_cannot_override_a_found_value(
+    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
+) -> None:
+    decision = sizing.decisions["mechanical.sticky_dust"].model_copy(update={"value": 8.0})
+    decisions = sizing.decisions | {"casing.hopper_plate_thickness_mm": decision}
+    with pytest.raises(SizingError, match="found in the documents"):
+        _size(run, sizing.model_copy(update={"decisions": decisions}))

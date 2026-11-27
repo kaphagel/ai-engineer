@@ -1,6 +1,6 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-23 (requirement-analysis skill runs end to end; TSD importer and ESP-code parser added; before that: spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
+**Last updated:** 2026-11-27 (first end-to-end demo: documents → requirement-analysis skill → hopper input set → drawing; before that: requirement-analysis skill runs end to end; TSD importer and ESP-code parser added; spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
 **Current phase:** Phase 1 – Feasibility prototype (in progress)
 **State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): template `esp.hopper` 0.6.0, steps 1–5 done, 77 checks pass, 12-variant sweep passes. On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`), and the draft skill `engineering.requirement-analysis` 0.2.0 was made executable (skill loader, runner, evaluation; ADR-0006): on a synthetic case it extracts the hopper-relevant TSD fields with F-3 passed. Testing uses the local Ollama model; the Anthropic account still has no credit.
 
@@ -8,7 +8,27 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 > Read `doc/PROJECT_STATUS.md` and `doc/IAIEP_Comprehensive_Specification_v3.0.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-23)
+## Where we left off (session 2026-11-27)
+
+**Paused after:** the first end-to-end demo *customer documents → requirement-analysis skill → hopper input set → drawing* (synthetic case). Not pushed. Uncommitted and not part of that commit: streaming model output and a readable transcript of the execution record (`src/iaiep/extraction/requirement_analysis.py`, `src/iaiep/extraction/transcript.py`), from an unrecorded session: finish (wire `on_text` and `transcript` into `iaiep-tsd-extract`, add tests) or drop.
+
+### Hopper from the requirement analysis (done 27 Nov)
+
+- `iaiep_esp.hopper.sizing` (`uv run iaiep-hopper-size EXTRACTION_DIR --sizing SIZING.toml --out DIR`) joins the skill output (`found` values only), a sizing file and a base case into `case.json` plus `sizing.md`, a table of where every value comes from. The sizing file holds the ESP sizing results customer documents do not give (top size, conveyor slot), a person's **decisions** for critical fields the extraction left ambiguous/conflicting/missing (a decision for a found field is refused), and the sizing **rules** (dust share, storage time, end wall offset and vertical part, valley angle for sticky/non-sticky dust, tier height). The rules are **assumed, not approved** (E-02, Q1–Q5 in [tsd-hopper-mapping.md](tsd-hopper-mapping.md)); their sources say so. The height is the lowest that meets the valley angle and the storage volume, found with the independent calculation. `iaiep-hopper` now also reads JSON cases.
+- Demo (about 1.5 minutes; replace `--replay ...` by nothing for a live model run, about 15 minutes):
+
+```bash
+C=skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1
+uv run iaiep-tsd-extract $C/case.json --out out/demo/extract \
+    --replay tests/evaluation/requirement-analysis/tsd-synthetic-1/run-2026-11-23.record.json
+uv run iaiep-hopper-size out/demo/extract --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out out/demo/case
+uv run iaiep-hopper out/demo/case/case.json --out out/demo/hopper
+```
+
+- Result: 7600 × 3800 × 3600 mm, 3 tiers of 1200 mm, 6 mm plate from the specification; the engineer's "sticky dust" decision raises the valley angle to 60° and the height from 3000 to 3600 mm. 77 checks, 0 failed (2 against unapproved criteria).
+- Gaps shown as open issues in `sizing.md`: the steel grade is not an extraction target (the base case's S235JR is used, the synthetic specification asks for S355J2+N); no strength check (design pressure is ambiguous anyway); heating and level indicators are required but not modelled (step 6); material, profiles and stiffening come from the base case.
+
+## Session 2026-11-23
 
 **Paused after:** the requirement-analysis skill runner (the first skill that runs, ADR-0006). Nothing is half-done in code. All work up to `1a44080` is pushed; the TSD importer (`3d8b82b`) and the skill runner are committed locally, not pushed.
 
