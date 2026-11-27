@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-27 (first end-to-end demo: documents → requirement-analysis skill → hopper input set → drawing; before that: requirement-analysis skill runs end to end; TSD importer and ESP-code parser added; spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
+**Last updated:** 2026-11-27 (ADR-0005 steps 1–3: hopper as an operation plan, generic worker template; first end-to-end demo: documents → requirement-analysis skill → hopper input set → drawing; before that: requirement-analysis skill runs end to end; TSD importer and ESP-code parser added; spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
 **Current phase:** Phase 1 – Feasibility prototype (in progress)
-**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): template `esp.hopper` 0.6.0, steps 1–5 done, 77 checks pass, 12-variant sweep passes. On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`), and the draft skill `engineering.requirement-analysis` 0.2.0 was made executable (skill loader, runner, evaluation; ADR-0006): on a synthetic case it extracts the hopper-relevant TSD fields with F-3 passed. Testing uses the local Ollama model; the Anthropic account still has no credit.
+**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): steps 1–5 done, 77 checks pass, sweep passes. Since 27 Nov the hopper is an operation plan (generator `esp.hopper` 0.7.0) executed by the generic worker template `weldment` 0.1.0 (ADR-0005). On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`), and the draft skill `engineering.requirement-analysis` 0.2.0 was made executable (skill loader, runner, evaluation; ADR-0006): on a synthetic case it extracts the hopper-relevant TSD fields with F-3 passed. Testing uses the local Ollama model; the Anthropic account still has no credit.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -10,7 +10,22 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 ## Where we left off (session 2026-11-27)
 
-**Paused after:** the first end-to-end demo *customer documents → requirement-analysis skill → hopper input set → drawing* (synthetic case). Not pushed. Uncommitted and not part of that commit: streaming model output and a readable transcript of the execution record (`src/iaiep/extraction/requirement_analysis.py`, `src/iaiep/extraction/transcript.py`), from an unrecorded session: finish (wire `on_text` and `transcript` into `iaiep-tsd-extract`, add tests) or drop.
+**Paused after:** ADR-0005 migration steps 1–3 (below), after the first end-to-end demo *customer documents → requirement-analysis skill → hopper input set → drawing* (synthetic case). Not pushed. Uncommitted and not part of that commit: streaming model output and a readable transcript of the execution record (`src/iaiep/extraction/requirement_analysis.py`, `src/iaiep/extraction/transcript.py`), from an unrecorded session: finish (wire `on_text` and `transcript` into `iaiep-tsd-extract`, add tests) or drop.
+
+### Hopper as an operation plan (done 27 Nov, ADR-0005 steps 1–3)
+
+- Plan schema v1 `iaiep.cad.plan` (plates, profiles, tubes, half-space cuts, keep-out regions, drawing definition); generator `iaiep_esp.hopper.plan` (`build_plan`); the geometry rules moved unchanged from the worker into `iaiep_esp.hopper.geometry` and `iaiep_esp.hopper.parts`. Worker: executor `iaiep_worker/operations.py` and generic template `weldment` 0.1.0; the template `esp_hopper.py` and all hopper geometry are gone from the worker. Skill `esp.hopper-design` 0.2.0 follows.
+- **Parity** with template 0.6.0 on 14 cases (synthetic, reference, sizing demo, 11 variants: shorter, longer, narrower, wider, taller, lower, pyramidal, 2 and 4 tiers, thicker plate, end wall bend inside a tier): identical geometry signatures, BOM, flat patterns, measurements and drawing checks; only the title block line and PDF size differ. The pyramidal variant (slot 400 × 400) fails the placeholder valley criterion on both paths, as a design result. The sweep scripts were temporary (`/tmp`); recreate from ADR-0005 notes if needed.
+- Valley angle and capacity are no longer "measured" by the worker (they were computed from parameters); checks take them from the plan geometry and say so; wall slopes are now measured on the model's plates.
+
+### Gaps against the reference overview drawing (reviewed 27 Nov)
+
+The generated hopper has the structural skeleton (panels, stiffeners, tier and top beams, supports, simplified brackets, bracing). Missing, in the planned order:
+
+1. **Step 6 accessories** as plan operations: inspection doors (bought-in, framed openings in the lower end and side panels, about two per hopper), level indicator sockets, protective covers inside over the level indicators, corner plates at the plate joints. A `cut` with a prism (openings) is the first new operation.
+2. **Conveyor** under the slot (the largest single missing part), with its flange connection to the hopper lower part.
+3. **Drawing set**: the reference has two A1 sheets with four elevations, top view, about 8 sections and 10 details (1:5–1:50), weld symbols, general requirements and a parts list **by sub-assembly** (top panels, mid wall panels, lower part, bracing, covers, conveyor, bought-in parts), each pointing to its own part drawing. Ours: one overview sheet with a flat list of every piece. Needs `group` operations (sub-assemblies) and the rest of ADR-0005 step 4.
+4. Fabrication details (plate corner joints, top panel joints, stiffener end welds, copes): later.
 
 ### Hopper from the requirement analysis (done 27 Nov)
 
@@ -78,7 +93,7 @@ The TSD is the company's one-stop input document for a whole ESP, filled in by t
 
 1. **First real F-3 case** (as soon as the product owner provides a project's pre-design customer documents together with its TSD, and the model route for confidential data is decided): put the case in `data/evaluation/<case>/case.json` with `classification: confidential`, run `iaiep-tsd-extract ... --tsd TSD.xlsx` with `LLM_ROUTE_CLASSIFICATION=confidential`, and review the `needs_review` fields. Expect PDF tables, scanned pages and multi-case process data to need work in `iaiep.documents`.
 2. **More synthetic cases** for the skill (tables with units only in the heading, several process cases, a scanned page, a TSD-like data sheet) to test the runner beyond one case; each live run takes about 15 minutes.
-3. **ADR-0005 migration steps 1–3** (plan schema and generic executor, plan generator in `iaiep_esp.hopper.plan`, parity with the template), then step 6 accessories.
+3. **Step 6 accessories** as plan operations, then the conveyor, then the drawing set (see "Gaps against the reference overview drawing" above). ADR-0005 steps 1–3 are done.
 4. **TSD follow-ups:** read sheet 'Support' and MD1 'Any special material used'; after the engineering owner's answers in [tsd-hopper-mapping.md](tsd-hopper-mapping.md), a function *design basis → hopper case*.
 
 Later: after the hopper, an ESP envelope (GA) generator from the ESP code as the backbone for all sub-deliveries.
@@ -216,7 +231,7 @@ Company data is **confidential (D-15)** and lives only in git-ignored folders: `
 ### Phase 1: hopper pipeline and template — steps 1 to 5 done
 
 - **FreeCAD worker** (`workers/freecad/`, ADR-0001 amended): two phases (headless build, then GUI offscreen PDF export). A deadlock of the FreeCAD GUI in offscreen mode was found and fixed (notification area; finding 9), verified with 60 of 60 export runs.
-- **Template `esp.hopper` 0.6.0** (ADR-0004): trough or pyramidal hopper from flat wall panels in tiers, with panel and top gaps, tier beams and split top beams (channels), vertical stiffeners (angles), support column stubs (H sections) with column and base plates at the support grid, simplified support brackets and the internal bracing (tubes), from a profile catalogue and bracket plate lists in the input set. Outputs: native model, STEP AP242, drawing PDF (sheet and scale chosen automatically, title block, dimensions, parts list, notes, DRAFT marking), one DXF flat pattern per distinct panel, BOM.
+- **Hopper generator `esp.hopper` 0.7.0** (ADR-0004; an operation plan since ADR-0005, executed by the worker template `weldment`; until 27 Nov the worker template `esp.hopper` 0.6.0): trough or pyramidal hopper from flat wall panels in tiers, with panel and top gaps, tier beams and split top beams (channels), vertical stiffeners (angles), support column stubs (H sections) with column and base plates at the support grid, simplified support brackets and the internal bracing (tubes), from a profile catalogue and bracket plate lists in the input set. Outputs: native model, STEP AP242, drawing PDF (sheet and scale chosen automatically, title block, dimensions, parts list, notes, DRAFT marking), one DXF flat pattern per distinct panel, BOM.
 - **Platform**: `iaiep.cad.worker` (runs a job in the worker container), `iaiep.checks`, and the ESP domain package `domains/esp` (`iaiep_esp.hopper`: input set with a source per value, independent calculation, checks, reference comparison, command `iaiep-hopper`).
 - **Rules with overrides** (ADR-0004): stiffener spacing, support grid, beam extensions and top beam splits follow rules unless given explicitly; unapproved rules are reported as such.
 - **Checks** (77 on the reference case, including that no part reaches inside the hopper): worker drawing checks; model against the independent calculation (panel sizes, slopes, valley angle, capacity, interferences, beams, stiffeners, column stubs and support plates); design criterion (reported as unapproved while it is a placeholder); BOM counts and masses of plates, profiles and support plates; each DXF read back; PDF text (status marking, main dimensions); native model opens with all parts visible.
@@ -235,7 +250,7 @@ uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
 
 ### Roadmap (agreed 2026-11-23, spec §25)
 
-1. **Prove the engineering process with a real hopper** (Phase 1: F-1, F-2, F-5, F-6, GE-01 to GE-08). First migration steps 1–3 of ADR-0005, then only the hopper scope that F-1, F-2 and F-5 need.
+1. **Prove the engineering process with a real hopper** (Phase 1: F-1, F-2, F-5, F-6, GE-01 to GE-08). Migration steps 1–3 of ADR-0005 are done; next only the hopper scope that F-1, F-2 and F-5 need.
 2. **Prove the requirement-analysis skill** (Phase 1: F-3), in parallel with 1, as soon as the pre-design input documents arrive.
 3. **Go/no-go decision** on F-1 to F-7, recorded in an ADR. Nothing below starts before it.
 4. **Walking skeleton with the minimal skill registry and controlled execution** (Phase 2): tasks and executions in PostgreSQL, the hopper pipeline wrapped as tasks, the draft skill registered as the first skill.
@@ -244,7 +259,7 @@ uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
 
 ### Phase 1 (developer / coding agent)
 
-1. ADR-0005 migration steps 1–3 (plan schema and generic executor, plan generator in `iaiep_esp.hopper.plan`, parity with the template) before step 6.
+1. ~~ADR-0005 migration steps 1–3~~ done 27 Nov.
 2. **Step 6**, limited to what F-1, F-2 and F-5 need: inspection door openings, level studs, protective covers; then the conveyor template and a drawing set closer to the reference (sections, details).
 3. Document extraction and AI extraction (Ollama) of the hopper input set, once the reference input documents are available (F-3). The draft skill package exists: `skills/engineering/requirement-analysis/` (spec §6.8.8, Appendix B); confidential evaluation cases go in the git-ignored `data/evaluation/`. The draft `skills/esp/hopper-design/` records the procedure of the `iaiep-hopper` pipeline; keep it in step with pipeline changes. All other skills are planned only (catalogue in spec §6.8.8); create a package when its work starts.
 4. Store runs, inputs and check results in PostgreSQL with internal versions (spec §25 Phase 1).

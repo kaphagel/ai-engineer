@@ -33,7 +33,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from iaiep_worker.hopper_geometry import HopperSpec, Panel, Vec, inner_shape
+from iaiep_esp.hopper.geometry import HopperSpec, Panel, Vec, inner_shape
 
 TOL = 1e-6
 
@@ -750,7 +750,7 @@ def mass_kg(section: Section, length: float) -> float:
 
 
 def _panel_axes(panel: Panel) -> tuple[Vec, Vec]:
-    """(up the panel square to the top edge, along the top edge), as in hopper_geometry.flat_contour."""
+    """(up the panel square to the top edge, along the top edge), as in geometry.flat_contour."""
     across = _unit(_cross((0.0, 0.0, 1.0), panel.normal))
     along = _cross(panel.normal, across)
     if along[2] < 0:

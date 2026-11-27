@@ -1,0 +1,427 @@
+"""Template: generic weldment from an operation plan (ADR-0005; spec §12.1, GE-04).
+
+Executes the plan (iaiep_worker.operations), measures the model, and produces the BOM, flat patterns, drawing
+and exports. Everything equipment-specific (geometry, part descriptions, dimensions, notes) comes from the plan;
+this module contains no equipment geometry.
+"""
+
+import hashlib
+import math
+import os
+
+import FreeCAD as App
+import Part
+
+from iaiep_worker import drawing as dw
+from iaiep_worker import dxf, flat
+from iaiep_worker import layout as lay
+from iaiep_worker import operations as ops
+from iaiep_worker import panel as pnl
+
+TEMPLATE_ID = "weldment"
+VERSION = "0.1.0"
+
+V = App.Vector
+
+
+def run(job, out_dir):
+    plan = job["plan"]
+    title_block = plan["drawing"]["title_block"]
+
+    doc = App.newDocument("Weldment")
+    dw.use_millimetres(doc)
+    dw.disable_face_detection()
+    _store_record(doc, plan.get("record", {}))
+    objects = ops.execute(doc, plan)
+    doc.recompute()
+    parts = [{"name": p["name"], "obj": objects[p["name"]], "spec": p} for p in plan["parts"]]
+    plates = [p for p in parts if p["spec"]["op"] == "plate" and p["spec"]["flat_pattern"]]
+    profiles = [p for p in parts if p["spec"]["op"] in ("profile", "tube")]
+    fittings = [p for p in parts if p["spec"]["op"] == "plate" and not p["spec"]["flat_pattern"]]
+    ordered = plates + profiles + fittings
+
+    measurements = _measure(plates, profiles, fittings, plan.get("regions", []))
+    plate_bom = _plate_bom(plates)
+    bom = plate_bom + _profile_bom(profiles, start=len(plate_bom))
+    bom += _fitting_bom(fittings, start=len(bom))
+    flat_patterns = _write_flat_patterns(plate_bom, title_block["drawing_number"], out_dir)
+    dw.log("model, measurements and flat patterns done")
+    drawing_result = _make_drawing(doc, ordered, plan["drawing"], bom, measurements)
+
+    name = plan["name"]
+    step_path = os.path.join(out_dir, f"{name}.step")
+    Part.setStaticValue("write.step.schema", "AP242DIS")
+    import Import
+
+    Import.export([part["obj"] for part in ordered], step_path)
+    doc.saveAs(os.path.join(out_dir, f"{name}.FCStd"))
+
+    return {
+        "plan_generator": plan["generator"],
+        "measurements": measurements,
+        "bom": bom,
+        "flat_patterns": flat_patterns,
+        "drawing": drawing_result,
+        "files": {
+            "model": f"{name}.FCStd",
+            "step": f"{name}.step",
+            "drawing_pdf": "drawing.pdf",
+            "flat_patterns": [fp["file"] for fp in flat_patterns],
+        },
+        "geometry_signature": _signature(ordered),
+    }
+
+
+def _store_record(doc, record):
+    """Readable copy of the inputs inside the native model (the job file is the source)."""
+    sheet = doc.addObject("Spreadsheet::Sheet", "Parameters")
+    for row, name in enumerate(sorted(record), start=1):
+        sheet.set(f"A{row}", name)
+        sheet.set(f"B{row}", "'" + str(record[name]))
+
+
+# --- measurements (taken from the model; the platform compares them with its own calculation) ----
+
+
+def _normal(spec):
+    return flat.unit(tuple(spec["extrude"]))
+
+
+def _inner_face(plate):
+    """The face the plate outline lies on (the flat pattern is measured on it)."""
+    spec = plate["spec"]
+    n, p0 = V(*_normal(spec)), V(*spec["outline"][0])
+    for face in plate["obj"].Shape.Faces:
+        if abs(abs(face.normalAt(0, 0).dot(n)) - 1) < 1e-9 and abs((face.Vertexes[0].Point - p0).dot(n)) < 1e-6:
+            return face
+    raise RuntimeError(f"{plate['name']}: outline face not found")
+
+
+def _model_flat_contour(plate):
+    face = _inner_face(plate)
+    points = [(v.Point.x, v.Point.y, v.Point.z) for v in face.OuterWire.OrderedVertexes]
+    return flat.flat_contour(points, _normal(plate["spec"]))
+
+
+def _measure(plates, profiles, fittings, regions):
+    attached = profiles + fittings
+    owner = {p["name"]: p["spec"]["zone"] for p in attached}
+    # Plates other than profiles do not stand on their zone's plate: overlaps there are cut-outs (connections).
+    standing = {p["name"] for p in profiles}
+    plate_profile = [
+        {**o, "own_plate": o["parts"][1] in standing and o["parts"][0] == owner[o["parts"][1]]}
+        for o in _overlaps(plates, attached)
+    ]
+    panels = {}
+    for pl in plates:
+        contour = _model_flat_contour(pl)
+        width, height = flat.flat_size(contour)
+        n = _inner_face(pl).normalAt(0, 0)
+        panels[pl["name"]] = {
+            "flat_size_mm": [round(width, 2), round(height, 2)],
+            "flat_area_m2": round(flat.polygon_area(contour) / 1e6, 6),
+            "slope_to_horizontal_deg": round(math.degrees(math.acos(min(1.0, abs(n.z)))), 4),
+            "volume_m3": round(pl["obj"].Shape.Volume * 1e-9, 9),
+        }
+    compound = Part.makeCompound([pl["obj"].Shape for pl in plates])
+    bb = compound.optimalBoundingBox()
+    keep_out = [ops.region(r["sections"]) for r in regions if r["purpose"] == "keep_out"]
+    checked = [a for a in attached if not a["spec"]["inside_allowed"]]
+    return {
+        "panels": panels,
+        "overall_mm": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)],
+        "profiles": {pr["name"]: _measure_profile(pr) for pr in profiles},
+        "fittings": {f["name"]: _measure_fitting(f) for f in fittings},
+        "solids_valid": all(part["obj"].Shape.isValid() for part in plates + attached),
+        # A profile must not cut into the plate it stands on, nor plates into each other.
+        "interferences": _overlaps(plates, plates) + [o for o in plate_profile if o["own_plate"]],
+        # Copes, cut-outs and corner connections are not modelled: overlaps there are expected.
+        "connection_overlaps": [o for o in plate_profile if not o["own_plate"]] + _overlaps(attached, attached),
+        # Nothing outside the plates may reach into a keep-out region (for a hopper: the bulk material).
+        "inside_hopper": [found for region in keep_out for found in _inside(checked, region)],
+    }
+
+
+def _inside(parts, region):
+    found = []
+    for part in parts:
+        solid = part["obj"].Shape
+        if not solid.BoundBox.intersect(region.BoundBox):
+            continue
+        volume = solid.common(region).Volume
+        if volume > 1.0:
+            found.append({"part": part["name"], "volume_mm3": round(volume, 1)})
+    return found
+
+
+def _measure_profile(profile):
+    """Length of the solid measured along its axis, its section area and its position, from the model."""
+    spec = profile["spec"]
+    along = V(*spec["direction"])
+    shape = profile["obj"].Shape
+    positions = [v.Point.dot(along) for v in shape.Vertexes]
+    bb = shape.optimalBoundingBox()
+    return {
+        "kind": spec["role"],
+        "panel": spec["zone"],
+        "profile": spec["section"]["name"],
+        "length_mm": round(max(positions) - min(positions), 2),
+        "section_area_mm2": round(shape.Volume / spec["length_mm"], 2),
+        "position_mm": [round(bb.Center.x, 2), round(bb.Center.y, 2)],
+        "top_z_mm": round(bb.ZMax, 2),
+    }
+
+
+def _measure_fitting(fitting):
+    bb = fitting["obj"].Shape.BoundBox
+    return {
+        "kind": fitting["spec"]["role"],
+        "panel": fitting["spec"]["zone"],
+        "size_mm": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)],
+        "position_mm": [round(bb.Center.x, 2), round(bb.Center.y, 2)],
+        "z_mm": [round(bb.ZMin, 2), round(bb.ZMax, 2)],
+        "volume_mm3": round(fitting["obj"].Shape.Volume, 1),
+    }
+
+
+def _overlaps(group_a, group_b):
+    """Pairs of solids that overlap by more than 1 mm³ (they should at most touch)."""
+    found = []
+    same = group_a is group_b
+    for i, a in enumerate(group_a):
+        for b in group_a[i + 1 :] if same else group_b:
+            sa, sb = a["obj"].Shape, b["obj"].Shape
+            if not sa.BoundBox.intersect(sb.BoundBox):
+                continue
+            volume = sa.common(sb).Volume
+            if volume > 1.0:
+                found.append({"parts": [a["name"], b["name"]], "volume_mm3": round(volume, 1)})
+    return found
+
+
+# --- BOM and flat patterns ---------------------------------------------------------------------
+
+
+def _plate_bom(plates):
+    """One BOM item per distinct flat pattern (mirror-identical plates share an item)."""
+    groups = {}
+    for pl in plates:
+        contour = _model_flat_contour(pl)
+        width, height = flat.flat_size(contour)
+        key = (round(width, 1), round(height, 1), round(flat.polygon_area(contour), -2))
+        groups.setdefault(key, []).append((pl, contour))
+    items = []
+    for (width, height, _), members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
+        first = members[0][0]["spec"]
+        descriptions = {m[0]["spec"]["description"] for m in members}
+        description = first["description"] if len(descriptions) == 1 else first["description_mixed"]
+        unit_mass = members[0][0]["obj"].Shape.Volume * 1e-9 * first["density_kg_m3"]
+        items.append(
+            {
+                "item": len(items) + 1,
+                "kind": "plate",
+                "mark": f"P{len(items) + 1}",
+                "description": description or first["description"],
+                "panels": [m[0]["name"] for m in members],
+                "quantity": len(members),
+                "thickness_mm": first["thickness_mm"],
+                "flat_size_mm": [round(width, 1), round(height, 1)],
+                "material": first["material"],
+                "unit_mass_kg": round(unit_mass, 2),
+                "total_mass_kg": round(unit_mass * len(members), 2),
+                "contour": members[0][1],
+            }
+        )
+    return items
+
+
+def _profile_bom(profiles, start):
+    """One BOM item per role, section and cut length. Mass from the catalogue mass per metre. Roles are listed
+    in the order they first appear in the plan."""
+    roles = list(dict.fromkeys(p["spec"]["role"] for p in profiles))
+    groups = {}
+    for pr in profiles:
+        spec = pr["spec"]
+        groups.setdefault((spec["role"], spec["section"]["name"], round(spec["length_mm"])), []).append(pr)
+    items = []
+    counters = dict.fromkeys(roles, 0)
+    for (role, _, _length), members in sorted(groups.items(), key=lambda kv: (roles.index(kv[0][0]), kv[0][1:])):
+        counters[role] += 1
+        spec = members[0]["spec"]
+        section = spec["section"]
+        zones = {m["spec"]["zone"] for m in members}
+        where = f", {spec['zone_label']}" if len(zones) == 1 and spec.get("zone_label") else ""
+        unit_mass = section["mass_per_m_kg"] * spec["length_mm"] / 1000
+        items.append(
+            {
+                "item": start + len(items) + 1,
+                "kind": role,
+                "mark": f"{spec['mark_prefix']}{counters[role]}",
+                "description": f"{spec['description']}{where}",
+                "parts": [m["name"] for m in members],
+                "quantity": len(members),
+                "profile": section["name"],
+                "section": section["designation"],
+                "length_mm": round(spec["length_mm"], 1),
+                "material": section["material"],
+                "unit_mass_kg": round(unit_mass, 2),
+                "total_mass_kg": round(unit_mass * len(members), 2),
+            }
+        )
+    return items
+
+
+def _fitting_bom(fittings, start):
+    """Plates that are not flat-pattern plates: one item per role and plate size; mass from the volume."""
+    groups = {}
+    for f in fittings:
+        spec = f["spec"]
+        groups.setdefault((spec["role"], tuple(spec["bom_size_mm"])), []).append(f)
+    items = []
+    for (_role, size), members in sorted(groups.items()):
+        spec = members[0]["spec"]
+        unit_mass = members[0]["obj"].Shape.Volume * 1e-9 * spec["density_kg_m3"]
+        items.append(
+            {
+                "item": start + len(items) + 1,
+                "kind": "fitting",
+                "mark": f"F{len(items) + 1}",
+                "description": spec["description"],
+                "parts": [m["name"] for m in members],
+                "quantity": len(members),
+                "section": f"PL {size[2]:g}x{size[0]:g}x{size[1]:g}",
+                "size_mm": list(size),
+                "material": spec["material"],
+                "unit_mass_kg": round(unit_mass, 2),
+                "total_mass_kg": round(unit_mass * len(members), 2),
+            }
+        )
+    return items
+
+
+def _write_flat_patterns(bom, drawing_number, out_dir):
+    results = []
+    for item in bom:
+        contour = item.pop("contour")
+        file_name = f"flat_{item['mark']}.dxf"
+        label = f"{drawing_number} {item['mark']} QTY {item['quantity']} T={item['thickness_mm']:g} {item['material']}"
+        dxf.write_flat_pattern(os.path.join(out_dir, file_name), [contour], [((10.0, -40.0), 25.0, label)])
+        results.append(
+            {"mark": item["mark"], "file": file_name, "contour": [[round(u, 3), round(v, 3)] for u, v in contour]}
+        )
+    return results
+
+
+# --- drawing ---------------------------------------------------------------------------------
+
+DIM_ROW = 10.0  # paper mm between dimension rows
+DIM_FIRST = 8.0  # first dimension row beyond the view
+DIM_TEXT = 7.0  # room for the text beyond the outermost row
+
+PARTS_LIST_HEADER = ["Item", "Mark", "Qty", "Description", "Section", "Mass kg"]
+PARTS_LIST_COLUMNS = [12.0, 14.0, 10.0, 62.0, 42.0, 22.0]
+VIEW_OBJECTS = {"front": "ViewFront", "top": "ViewTop", "side": "ViewLeft", "iso": "ViewIso"}
+
+
+def _make_drawing(doc, parts, definition, bom, m):
+    sources = [part["obj"] for part in parts]
+    ex, ey, ez = m["overall_mm"]
+    views_def = {v["name"]: v for v in definition["views"]}
+    iso = views_def["iso"]
+    rows = [
+        [
+            str(i["item"]),
+            i["mark"],
+            str(i["quantity"]),
+            i["description"],
+            f"PL {i['thickness_mm']:g}"
+            if i["kind"] == "plate"
+            else i["section"]
+            if i["kind"] == "fitting"
+            else f"{i['section']} L={i['length_mm']:.0f}",
+            f"{i['total_mass_kg']:.1f}",
+        ]
+        for i in bom
+    ]
+    panel_svg, panel_w, panel_h = pnl.side_panel_svg(PARTS_LIST_HEADER, rows, PARTS_LIST_COLUMNS, definition["notes"])
+    dims = definition["dimensions"]
+    layout = lay.plan_layout(
+        front=(ex, ez),
+        top=(ex, ey),
+        side=(ey, ez),
+        iso=lay.projected_size((ex, ey, ez), tuple(iso["direction"]), tuple(iso["x_direction"])),
+        side_panel=(panel_w, panel_h),
+        margins={
+            view: DIM_FIRST + DIM_ROW * max((d["row"] for d in dims if d["view"] == view), default=0) + DIM_TEXT
+            for view in ("front", "top", "side")
+        },
+    )
+    scale = 1.0 / layout.scale_denominator
+    dw.log(f"layout {layout.sheet} {layout.scale_label}")
+    page, template = dw.create_page(doc, layout.sheet)
+    checks = dw.fill_title_block(template, {**definition["title_block"], "scale": layout.scale_label})
+
+    pv = layout.views
+    views = {
+        name: dw.add_view(
+            doc,
+            page,
+            VIEW_OBJECTS[name],
+            sources,
+            tuple(views_def[name]["direction"]),
+            tuple(views_def[name]["x_direction"]),
+            scale,
+            pv[name].x,
+            pv[name].y,
+        )
+        for name in ("front", "top", "side", "iso")
+    }
+    if not dw.wait_for_views(doc, list(views.values())):
+        raise RuntimeError("TechDraw views were not computed in time")
+    dw.log("views computed")
+
+    for d in dims:
+        placed = pv[d["view"]]
+        extent = placed.height if d["kind"] == "DistanceX" else placed.width
+        offset = d["side"] * (extent / 2 + DIM_FIRST + d["row"] * DIM_ROW)
+        a, b = tuple(d["a"]), tuple(d["b"])
+        checks.append(
+            dw.add_distance(doc, page, views[d["view"]], d["name"], d["kind"], a, b, d["expected_mm"], offset)
+        )
+    dw.log("dimensions added")
+
+    panel = layout.side_panel
+    symbol = doc.addObject("TechDraw::DrawViewSymbol", "PartsListAndNotes")
+    symbol.Symbol = panel_svg
+    page.addView(symbol)
+    symbol.X, symbol.Y = (panel.x0 + panel.x1) / 2, (panel.y0 + panel.y1) / 2
+    frame = lay.frame(layout.sheet)
+    dw.add_text(doc, page, "StatusMark", [definition["status"]], (frame.x0 + frame.x1) / 2, frame.y1 - 7, 7.0)
+    doc.recompute()
+
+    checks += dw.view_checks(list(views.values()), layout.sheet, [lay.title_block(layout.sheet), panel])
+    return {
+        "sheet": layout.sheet,
+        "scale": layout.scale_label,
+        "projection": "first angle",
+        "standard_profile": "ISO (EN ISO)",
+        "notes": definition["notes"],
+        "checks": checks,
+    }
+
+
+def _signature(parts):
+    """Geometry summary for repeatability comparison (F-6)."""
+    data = []
+    for pl in parts:
+        s = pl["obj"].Shape
+        bb = s.optimalBoundingBox()
+        data.append(
+            [
+                pl["name"],
+                round(s.Volume, 3),
+                round(s.Area, 3),
+                [round(x, 3) for x in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
+            ]
+        )
+    return {"plates": data, "sha256": hashlib.sha256(repr(data).encode()).hexdigest()}

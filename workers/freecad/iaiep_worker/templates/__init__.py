@@ -1,3 +1,3 @@
-from iaiep_worker.templates import esp_hopper
+from iaiep_worker.templates import weldment
 
-TEMPLATES = {esp_hopper.TEMPLATE_ID: esp_hopper}
+TEMPLATES = {weldment.TEMPLATE_ID: weldment}

@@ -1,7 +1,7 @@
 import pytest
 
-from iaiep_worker import hopper_geometry as geo
-from iaiep_worker import hopper_profiles as hp
+from iaiep_esp.hopper import geometry as geo
+from iaiep_esp.hopper import parts as hp
 
 PARAMS = {
     "top_length_outside_mm": 8000,

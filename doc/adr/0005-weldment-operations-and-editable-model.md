@@ -93,3 +93,18 @@ Each step keeps the reference case and the 12-variant sweep at "all checks pass"
 
 - Product owner accepted 1B and 2A and the spec wording change on 2026-11-23 (spec §3.5, §12.1).
 - No engineering-owner decision is needed; engineering rules and criteria are unaffected.
+
+## Progress
+
+**2026-11-27: steps 1–3 done, step 4 partly** (generator `esp.hopper` 0.7.0, worker template `weldment` 0.1.0):
+
+- Plan schema v1: `iaiep.cad.plan` (platform, Pydantic). Executor: `iaiep_worker/operations.py`; generic template `iaiep_worker/templates/weldment.py` (measurements, BOM, flat patterns, drawing, exports). The old template `esp_hopper.py` is removed.
+- Plan generator: `iaiep_esp.hopper.plan`. The geometry rules moved unchanged from the worker to `iaiep_esp.hopper.geometry` (was `hopper_geometry.py`) and `iaiep_esp.hopper.parts` (was `hopper_profiles.py`), with their tests.
+- Parity with template 0.6.0, compared on the synthetic case, the reference case, the sizing demo and the 11-variant sweep: identical geometry signatures, BOM, flat patterns, measurements and drawing checks. Only the title block line (now "Generator esp.hopper 0.7.0") and the PDF size differ.
+- Deviations from the table above, all general capabilities:
+  - `profile` takes the section outline in a local frame (origin, x and y axes) instead of a catalogue reference and a roll angle; the catalogue stays on the platform, and the part carries the section's BOM data.
+  - Plates carry their BOM data (description, material, density, size for fittings, flat-pattern flag), so the worker never interprets part names.
+  - `regions` (keep-out volumes lofted through planar sections) replace the worker's hopper inner volume for the "nothing reaches inside the hopper" check.
+  - `group` is not implemented yet (no drawing needs it so far; it comes with the drawing set).
+- Step 4 partly: views, dimensions, notes and title block now come from the plan's drawing definition; the worker's drawing code is generic. Still open: sections, details and several sheets (the drawing set).
+- Measurements that the old worker computed from parameters (valley angle, capacity) are no longer reported by the worker; the platform takes them from the plan geometry and labels them "plan". Wall slopes are now measured on the model's plates.

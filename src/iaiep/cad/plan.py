@@ -1,0 +1,163 @@
+"""Operation plan for the CAD worker, version 1 (ADR-0005; spec §12.1, GE-04).
+
+A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
+tubes and half-space cuts, plus keep-out regions for checks and a drawing definition. The plan generator of an
+equipment type (for example ``iaiep_esp.hopper.plan``) produces it; the worker's generic template ``weldment``
+executes it and contains no equipment geometry. Each part carries the metadata the BOM, flat patterns and checks
+need, so the worker never interprets part names.
+"""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+PLAN_SCHEMA_VERSION = 1
+
+Vec3 = tuple[float, float, float]
+Vec2 = tuple[float, float]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Section(_Model):
+    """Rolled section as it appears in the BOM. The shape itself is given by the part (outline or tube size)."""
+
+    name: str = Field(min_length=1)
+    designation: str = Field(min_length=1)
+    material: str = Field(min_length=1)
+    mass_per_m_kg: float = Field(gt=0)
+
+
+class _Part(_Model):
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    role: str = Field(min_length=1)  # BOM grouping and checks, for example "panel", "stiffener", "base plate"
+    zone: str = Field(min_length=1)  # where the part sits, for example the panel it stands on
+    # A part may reach into keep-out regions (for example bracing inside a hopper).
+    inside_allowed: bool = False
+
+
+class Plate(_Part):
+    """Planar outline swept along ``extrude`` (the thickness direction and amount)."""
+
+    op: Literal["plate"] = "plate"
+    outline: list[Vec3] = Field(min_length=3)
+    extrude: Vec3
+    thickness_mm: float = Field(gt=0)
+    material: str = Field(min_length=1)
+    density_kg_m3: float = Field(gt=0)  # plate masses come from the solid volume
+    # Flat-pattern plates (category "plate" in the BOM, one DXF per distinct contour); others are fittings.
+    flat_pattern: bool = False
+    # The face the flat pattern is measured on is ``outline`` (not the face moved by ``extrude``).
+    description: str = Field(min_length=1)
+    description_mixed: str | None = None  # flat-pattern items whose parts have different descriptions
+    sort_key: tuple[int, str] = (0, "")
+    bom_size_mm: Vec3 | None = None  # fittings: size in the parts list (length, width, thickness)
+
+    @model_validator(mode="after")
+    def _fitting_size(self) -> Self:
+        if not self.flat_pattern and self.bom_size_mm is None:
+            raise ValueError(f"{self.name}: a fitting plate needs bom_size_mm")
+        return self
+
+
+class Profile(_Part):
+    """Section ``outline`` in the plane (origin, x_axis, y_axis), extruded along ``direction`` by ``length_mm``."""
+
+    op: Literal["profile"] = "profile"
+    section: Section
+    mark_prefix: str = Field(pattern="^[A-Z]$")
+    description: str = Field(min_length=1)
+    zone_label: str | None = None  # appended to the BOM description when all parts of an item share one zone
+    outline: list[Vec2] = Field(min_length=3)
+    origin: Vec3
+    x_axis: Vec3
+    y_axis: Vec3
+    direction: Vec3
+    length_mm: float = Field(gt=0)
+
+
+class Tube(_Part):
+    op: Literal["tube"] = "tube"
+    section: Section
+    mark_prefix: str = Field(pattern="^[A-Z]$")
+    description: str = Field(min_length=1)
+    zone_label: str | None = None
+    origin: Vec3  # centre of the start face
+    direction: Vec3
+    length_mm: float = Field(gt=0)
+    outer_diameter_mm: float = Field(gt=0)
+    wall_thickness_mm: float = Field(gt=0)
+
+
+Part = Annotated[Plate | Profile | Tube, Field(discriminator="op")]
+
+
+class Cut(_Model):
+    """Removes from ``target`` the half-space on the side ``normal`` points to, from the plane through ``point``."""
+
+    op: Literal["cut"] = "cut"
+    target: str
+    point: Vec3
+    normal: Vec3
+
+
+class Region(_Model):
+    """Closed volume lofted (ruled) through planar sections, bottom to top. Parts not marked ``inside_allowed``
+    must not reach into a ``keep_out`` region by more than 1 mm³."""
+
+    id: str = Field(min_length=1)
+    purpose: Literal["keep_out"]
+    sections: list[list[Vec3]] = Field(min_length=2)
+
+
+class View(_Model):
+    name: Literal["front", "top", "side", "iso"]
+    direction: Vec3
+    x_direction: Vec3
+
+
+class Dimension(_Model):
+    """Distance between two model points in a view. Rows count outwards from the view (0 nearest); ``side`` is the
+    side of the view the dimension stands on."""
+
+    name: str = Field(min_length=1)
+    kind: Literal["DistanceX", "DistanceY"]
+    view: Literal["front", "top", "side"]
+    a: Vec3
+    b: Vec3
+    expected_mm: float
+    row: int = Field(ge=0)
+    side: Literal[1, -1] = 1
+
+
+class DrawingDefinition(_Model):
+    title_block: dict[str, str]  # every editable field of the title block
+    status: str = Field(min_length=1)
+    views: list[View]
+    dimensions: list[Dimension]
+    notes: list[str]
+    document_type: str = "Weldment drawing"
+
+
+class Plan(_Model):
+    schema_version: int = PLAN_SCHEMA_VERSION
+    generator: dict[str, str]  # id and version of the plan generator
+    name: str = Field(pattern=r"^[a-z0-9_-]+$")  # base name of the model files
+    parts: list[Part]
+    cuts: list[Cut] = []
+    regions: list[Region] = []
+    drawing: DrawingDefinition
+    record: dict[str, str] = {}  # readable copy of the inputs stored in the native model
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        names = [p.name for p in self.parts]
+        errors = []
+        if len(names) != len(set(names)):
+            errors.append("part names must be unique")
+        errors += [f"cut target {c.target!r} is not a part" for c in self.cuts if c.target not in set(names)]
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self

@@ -18,58 +18,24 @@ from pydantic import ValidationError
 
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
-from iaiep_esp.hopper import TEMPLATE_ID, TEMPLATE_VERSION
+from iaiep_esp.hopper import GENERATOR_ID, GENERATOR_VERSION, WORKER_TEMPLATE_ID, WORKER_TEMPLATE_VERSION
 from iaiep_esp.hopper.calculation import HopperCalculation, calculate
 from iaiep_esp.hopper.checks import evaluate
 from iaiep_esp.hopper.inputs import DRAFT_STATUS, HopperCase
+from iaiep_esp.hopper.plan import build_plan
 from iaiep_esp.hopper.reference import Difference, Reference, compare
 from iaiep_esp.hopper.rules import resolve
 
-JOB_SCHEMA_VERSION = 1
+JOB_SCHEMA_VERSION = 2
 
 
 def build_job(case: HopperCase) -> dict[str, Any]:
-    """CAD job for the worker. The status is always DRAFT: the release gate is disabled (spec §30.2)."""
-    case = resolve(case)
-    d = case.drawing
+    """CAD job for the worker: the operation plan for the generic template (ADR-0005). The drawing status is
+    always DRAFT: the release gate is disabled (spec §30.2)."""
     return {
         "schema_version": JOB_SCHEMA_VERSION,
-        "template": {"id": TEMPLATE_ID, "version": TEMPLATE_VERSION},
-        "parameters": case.parameters.values(),
-        "material": {
-            "designation": case.material.designation,
-            "standard": case.material.standard,
-            "density_kg_m3": case.material.density_kg_m3.value,
-        },
-        "stiffening": _stiffening_job(case),
-        "drawing": {
-            "title": d.title,
-            "subtitle": d.subtitle,
-            "drawing_number": d.drawing_number,
-            "revision": d.revision,
-            "date": d.date,
-            "author": d.author,
-            "department": d.department,
-            "owner": d.owner,
-            "status": DRAFT_STATUS,
-            "general_tolerances": case.design_basis.general_tolerances.value,
-            "standard_notes": case.design_basis.standard_notes.value,
-        },
-    }
-
-
-def _stiffening_job(case: HopperCase) -> dict[str, Any] | None:
-    st = case.stiffening
-    if st is None:
-        return None
-    return {
-        "profiles": {name: p.model_dump(exclude={"source"}) for name, p in case.profiles.items()},
-        "tier_beams": st.tier_beams.model_dump(exclude={"source"}) if st.tier_beams else None,
-        "top_beams": st.top_beams.model_dump(exclude={"source"}) if st.top_beams else None,
-        "supports": st.supports.model_dump(exclude={"source"}) if st.supports else None,
-        "brackets": st.brackets.model_dump(exclude={"source"}) if st.brackets else None,
-        "bracing": st.bracing.model_dump(exclude={"source"}) if st.bracing else None,
-        "stiffeners": [layout.model_dump(exclude={"source"}) for layout in st.stiffeners],
+        "template": {"id": WORKER_TEMPLATE_ID, "version": WORKER_TEMPLATE_VERSION},
+        "plan": build_plan(case).model_dump(mode="json"),
     }
 
 
@@ -109,7 +75,8 @@ def main(argv: list[str] | None = None) -> int:
         "generated_at": started.isoformat(timespec="seconds"),
         "case_file": str(args.case),
         "data_classification": case.data_classification,
-        "template": {"id": TEMPLATE_ID, "version": TEMPLATE_VERSION},
+        "generator": {"id": GENERATOR_ID, "version": GENERATOR_VERSION},
+        "worker_template": {"id": WORKER_TEMPLATE_ID, "version": WORKER_TEMPLATE_VERSION},
         "freecad_version": run.result.get("freecad_version"),
         "worker_image": run.image_id,
         "files_sha256": run.files_sha256,
@@ -164,7 +131,8 @@ def _markdown(
         "",
         f"- Status: **{DRAFT_STATUS}**",
         f"- Data classification: {case.data_classification}",
-        f"- Template: {TEMPLATE_ID} {TEMPLATE_VERSION}; FreeCAD {report['freecad_version']}",
+        f"- Plan generator: {GENERATOR_ID} {GENERATOR_VERSION}; worker template {WORKER_TEMPLATE_ID} "
+        f"{WORKER_TEMPLATE_VERSION}; FreeCAD {report['freecad_version']}",
         f"- Generated: {report['generated_at']}",
         f"- Checks: {len(checks)}, failed: {failed}",
         "",

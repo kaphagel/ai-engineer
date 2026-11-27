@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from iaiep_worker import hopper_geometry as geo
+from iaiep_esp.hopper import geometry as geo
 
 TROUGH = {
     "top_length_outside_mm": 8000,

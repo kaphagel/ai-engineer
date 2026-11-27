@@ -17,6 +17,7 @@ from pypdf import PdfReader
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep_esp.hopper.calculation import HopperCalculation
 from iaiep_esp.hopper.inputs import DRAFT_STATUS, HopperCase
+from iaiep_esp.hopper.plan import derived
 from iaiep_esp.hopper.rules import RULE_SOURCE_PREFIX
 
 LENGTH_TOL_MM = 0.5
@@ -32,7 +33,7 @@ def evaluate(case: HopperCase, calc: HopperCalculation, result: dict[str, Any], 
         CheckResult(id=f"worker.{c['id']}", status=CheckStatus(c["status"]), detail=c["detail"], source="worker")
         for c in result["drawing"]["checks"]
     ]
-    checks += _model_against_calculation(calc, result["measurements"])
+    checks += _model_against_calculation(case, calc, result["measurements"])
     checks.append(_valley_criterion(case, calc))
     checks += _stiffening_rules(case)
     checks += _bom(case, calc, result["bom"])
@@ -42,7 +43,7 @@ def evaluate(case: HopperCase, calc: HopperCalculation, result: dict[str, Any], 
     return checks
 
 
-def _model_against_calculation(calc: HopperCalculation, m: dict[str, Any]) -> list[CheckResult]:
+def _model_against_calculation(case: HopperCase, calc: HopperCalculation, m: dict[str, Any]) -> list[CheckResult]:
     src = "model vs calculation"
     checks = [
         _check(
@@ -75,17 +76,26 @@ def _model_against_calculation(calc: HopperCalculation, m: dict[str, Any]) -> li
         ok = abs(w - expected.width_mm) <= LENGTH_TOL_MM and abs(h - expected.height_mm) <= LENGTH_TOL_MM
         detail = f"model {w:.1f} x {h:.1f} mm, calculated {expected.width_mm:.1f} x {expected.height_mm:.1f} mm"
         checks.append(_check(f"model.panel_size.{name}", ok, detail, src))
+    # Slopes measured on the model's plates; valley angle and capacity of the plan geometry (an implementation
+    # separate from the calculation). Vertical end panels (90°) are not the sloped end wall.
+    slopes = {n: p["slope_to_horizontal_deg"] for n, p in m["panels"].items()}
+    plan_values = derived(case)
+    measured = {
+        "side_wall_slope_deg": (min(v for n, v in slopes.items() if n.startswith("Side")), "model"),
+        "end_wall_slope_deg": (min(v for n, v in slopes.items() if n.startswith("End")), "model"),
+        "valley_angle_deg": (plan_values["valley_angle_deg"], "plan"),
+    }
     for key, angle in (
         ("side_wall_slope_deg", calc.side_wall_slope_deg),
         ("end_wall_slope_deg", calc.end_wall_slope_deg),
         ("valley_angle_deg", calc.valley_angle_deg),
     ):
-        ok = abs(m[key] - angle) <= ANGLE_TOL_DEG
-        checks.append(_check(f"model.{key}", ok, f"model {m[key]:.3f}°, calculated {angle:.3f}°", src))
-    ok = abs(m["capacity_m3"] - calc.capacity_m3) <= RELATIVE_TOL * calc.capacity_m3
-    checks.append(
-        _check("model.capacity", ok, f"model {m['capacity_m3']:.2f} m³, calculated {calc.capacity_m3:.2f} m³", src)
-    )
+        value, origin = measured[key]
+        ok = abs(value - angle) <= ANGLE_TOL_DEG
+        checks.append(_check(f"model.{key}", ok, f"{origin} {value:.3f}°, calculated {angle:.3f}°", src))
+    capacity = plan_values["capacity_m3"]
+    ok = abs(capacity - calc.capacity_m3) <= RELATIVE_TOL * calc.capacity_m3
+    checks.append(_check("model.capacity", ok, f"plan {capacity:.2f} m³, calculated {calc.capacity_m3:.2f} m³", src))
     checks += _profiles_against_calculation(calc, m.get("profiles", {}))
     return checks + _fittings_against_calculation(calc, m.get("fittings", {}))
 

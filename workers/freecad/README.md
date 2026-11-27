@@ -21,8 +21,9 @@ Normally through the platform (`uv run iaiep-hopper ...`, see `iaiep.cad.worker`
 
 | Path | Content |
 |:---|:---|
-| `iaiep_worker/templates/` | Templates, one module each, with `TEMPLATE_ID`, `VERSION` and `run(job, out_dir)` |
-| `iaiep_worker/hopper_geometry.py` | Hopper geometry rules (pure Python) |
+| `iaiep_worker/templates/` | Templates, one module each, with `TEMPLATE_ID`, `VERSION` and `run(job, out_dir)`. `weldment` executes an operation plan (ADR-0005) |
+| `iaiep_worker/operations.py` | Executor of operation plans: plates, profiles, tubes, cuts, keep-out regions (needs FreeCAD) |
+| `iaiep_worker/flat.py` | Flat patterns of planar plates (pure Python) |
 | `iaiep_worker/layout.py`, `panel.py`, `dxf.py` | Sheet and scale choice, parts list and notes, DXF writer (pure Python) |
 | `iaiep_worker/drawing.py` | TechDraw helpers and drawing checks (needs FreeCAD) |
 | `tests/` | Unit tests of the pure-Python modules, run by the platform's pytest |

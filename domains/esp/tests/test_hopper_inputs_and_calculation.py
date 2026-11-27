@@ -3,11 +3,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from iaiep_esp.hopper import geometry as geo
+from iaiep_esp.hopper import parts as hp
 from iaiep_esp.hopper.calculation import calculate
-from iaiep_esp.hopper.cli import build_job
 from iaiep_esp.hopper.inputs import HopperCase
-from iaiep_worker import hopper_geometry as geo
-from iaiep_worker import hopper_profiles as hp
+from iaiep_esp.hopper.plan import geometry_inputs
 
 EXAMPLE = Path(__file__).parents[1] / "examples" / "hopper_synthetic.toml"
 
@@ -17,7 +17,7 @@ def case() -> HopperCase:
     return HopperCase.load(EXAMPLE)
 
 
-def test_calculation_agrees_with_the_independent_worker_geometry(case: HopperCase) -> None:
+def test_calculation_agrees_with_the_plan_geometry(case: HopperCase) -> None:
     calc = calculate(case)
     spec = geo.HopperSpec.from_parameters(case.parameters.values())
     shape = geo.inner_shape(spec)
@@ -47,16 +47,12 @@ def test_tiers_must_add_up_to_the_height(case: HopperCase) -> None:
 
 
 @pytest.mark.parametrize("vertical_height", [1200, 1800])  # 1800: end walls change slope inside tier 2
-def test_beams_and_stiffeners_agree_with_the_independent_worker_placement(
-    case: HopperCase, vertical_height: float
-) -> None:
+def test_beams_and_stiffeners_agree_with_the_plan_placement(case: HopperCase, vertical_height: float) -> None:
     data = case.model_dump()
     data["parameters"]["end_wall_vertical_height_mm"]["value"] = vertical_height
     case = HopperCase.model_validate(data)
     calc = calculate(case)
-    job = build_job(case)
-    spec = geo.HopperSpec.from_parameters(job["parameters"])
-    stiffening = hp.Stiffening.from_job(job["stiffening"])
+    spec, stiffening = geometry_inputs(case)
     panels = geo.panels(spec)
     placed: list[hp.Beam | hp.Stiffener | hp.Stub] = [
         *hp.tier_beams(spec, panels, stiffening),

@@ -1,5 +1,8 @@
-"""ESP hopper: inputs, calculation, CAD job, checks and reference comparison (spec §24.3, Phase 1)."""
+"""ESP hopper: inputs, calculation, operation plan, checks and reference comparison (spec §24.3, Phase 1)."""
 
-# Must match the template in workers/freecad/iaiep_worker/templates/esp_hopper.py.
-TEMPLATE_ID = "esp.hopper"
-TEMPLATE_VERSION = "0.6.0"
+# Plan generator (ADR-0005); the plans are executed by the worker's generic template below.
+GENERATOR_ID = "esp.hopper"
+GENERATOR_VERSION = "0.7.0"
+# Must match workers/freecad/iaiep_worker/templates/weldment.py.
+WORKER_TEMPLATE_ID = "weldment"
+WORKER_TEMPLATE_VERSION = "0.1.0"

@@ -1,7 +1,7 @@
 # IAIEP skill manifest (spec §6.8.3, Appendix B.2). name and description live in SKILL.md.
 skill_id: esp.hopper-design
 display_name: ESP Hopper Design
-version: 0.1.0
+version: 0.2.0
 status: draft
 
 owner:
@@ -46,8 +46,8 @@ dependencies:
       version: ">=0.1.0,<0.2.0"    # domains/esp (iaiep-esp)
   skills: []
   services:
-    - id: cad.template.esp.hopper
-      version: ">=0.6.0,<0.7.0"    # Phase 1 operation plan target (workers/freecad)
+    - id: cad.template.weldment
+      version: ">=0.1.0,<0.2.0"    # executes the operation plan (workers/freecad, ADR-0005)
 
 tools:
   allowed:
@@ -98,7 +98,7 @@ tests:
     - unapproved_rule
 
 limitations:
-  - Phase 1 operation plan is the esp.hopper template job; GE-04 approach decided in ADR-0005 (migration pending).
+  - The operation plan (iaiep.cad.plan v1) covers plates, profiles, tubes and cuts; accessories, sections and details are not generated yet.
   - Stiffening rules and the valley-angle criterion are not approved.
 
 compatibility:

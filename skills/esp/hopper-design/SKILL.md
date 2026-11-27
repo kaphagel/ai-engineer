@@ -14,7 +14,7 @@ Status: **draft** (Phase 1). Records the procedure of the Phase 1 hopper pipelin
 
 ## 1. Purpose
 
-Produce a candidate hopper design from a validated input set: an input set with explicit values only (rules applied), the independent calculation of every part, and the CAD operation plan for the FreeCAD worker. Report which values came from rules and which rules and criteria are not approved.
+Produce a candidate hopper design from a validated input set: an input set with explicit values only (rules applied), the independent calculation of every part, and the CAD operation plan (`iaiep.cad.plan`, ADR-0005) for the FreeCAD worker. Report which values came from rules and which rules and criteria are not approved.
 
 ## 2. When to use
 
@@ -43,7 +43,7 @@ The meaning, units and constraints of every input value are owned by the domain 
 See `schemas/output.schema.json`.
 
 - `status`: `completed` or `blocked`, with the reason when blocked.
-- `candidate`: references to the resolved input set, the calculation result and the CAD operation plan (Phase 1: the worker job for template `esp.hopper`), with the template ID and version.
+- `candidate`: references to the resolved input set, the calculation result and the CAD operation plan (plan generator `esp.hopper`, executed by the worker template `weldment`), with the template ID and version.
 - `rule_applications`: every value set by a rule rather than given explicitly, with the rule source and approval state.
 - `criteria`: every design criterion evaluated (Phase 1: minimum valley angle), with the value, whether it is met and whether it is approved.
 - `open_issues`: questions for the engineering owner.
@@ -69,7 +69,7 @@ The procedure makes no design choices of its own. Version 0.1.0 permits no `sele
 | `esp.hopper.validate_input_set` | Validate the input set | `iaiep_esp.hopper.inputs.HopperCase.load` |
 | `esp.hopper.resolve_rules` | Apply the stiffening and support rules | `iaiep_esp.hopper.rules.resolve` |
 | `esp.hopper.calculate` | Independent calculation | `iaiep_esp.hopper.calculation.calculate` |
-| `esp.hopper.build_operation_plan` | CAD operation plan for the worker | `iaiep_esp.hopper.cli.build_job` |
+| `esp.hopper.build_operation_plan` | CAD operation plan for the worker | `iaiep_esp.hopper.plan.build_plan` |
 | `artifact.create_draft` | Store the outputs as draft artifacts | `report.json` and output files in `--out` |
 
 These tool IDs are planned; they become registered tools with the walking skeleton (spec §25 Phase 2).
@@ -108,6 +108,6 @@ Unapproved rules and criteria do not block a draft; they are reported and block 
 
 ## 12. Limitations
 
-- Phase 1 uses the template `esp.hopper` (0.6.0) as the operation plan. How this relates to the general geometric capability layer, and how GE-04 will be met, is decided in ADR-0005 (plan of general weldment operations); this skill will produce such a plan once the migration is done.
+- The operation plan consists of general weldment operations (ADR-0005); the worker contains no hopper geometry. The drawing definition covers the overview sheet only (no sections or details yet).
 - Support brackets are simplified (ADR-0004); accessories (inspection doors, level studs, covers) are not modelled yet.
 - The stiffening rules and the valley-angle criterion are derived from a reference delivery and are not approved.
