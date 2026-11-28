@@ -1,4 +1,4 @@
-# IAIEP skill manifest (spec §6.8.3, Appendix B.2). name and description live in SKILL.md.
+# IAIEP skill manifest (v4 §8.3, Appendix C.5). name and description live in SKILL.md.
 skill_id: engineering.requirement-analysis
 display_name: Engineering Requirement Analysis
 version: 0.2.0
@@ -39,7 +39,7 @@ dependencies:
   skills: []
   services:
     - id: document.extraction
-      version: ">=0.1.0,<1.0.0"   # Phase 1 lightweight extraction pipeline (iaiep.documents: text layer, no OCR)
+      version: ">=0.1.0,<1.0.0"   # lightweight extraction pipeline (iaiep.documents: text layer, no OCR)
 
 tools:
   allowed:
@@ -75,7 +75,7 @@ verification:
     - no_value_on_non_found_item
 
 tests:
-  directory: tests/      # synthetic cases only; confidential cases in data/evaluation/ (spec §6.8.7)
+  directory: tests/      # synthetic cases only; confidential cases in data/evaluation/ (Appendix C.1)
   required_categories:
     - positive
     - missing_input
@@ -86,7 +86,7 @@ tests:
 
 limitations:
   - Extraction is not engineering approval.
-  - Values shown only graphically are not extracted in Phase 1.
+  - Values shown only graphically are not extracted yet.
 
 compatibility:
   minimum_platform_version: 0.2.0   # version of the iaiep Python package (pyproject.toml)

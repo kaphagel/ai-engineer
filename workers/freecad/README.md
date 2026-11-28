@@ -1,6 +1,6 @@
 # FreeCAD CAD worker
 
-Runs one CAD job inside FreeCAD 1.1.4 (spec §12.6, ADR-0001). The platform talks to it only through files: `/job/job.json` in, `/job/out/` out (including `result.json`). It never imports platform code; it runs on FreeCAD's own Python 3.11.
+Runs one CAD job inside FreeCAD 1.1.4 (v4 §9.1, ADR-0001). The platform talks to it only through files: `/job/job.json` in, `/job/out/` out (including `result.json`). It never imports platform code; it runs on FreeCAD's own Python 3.11.
 
 ## Build
 

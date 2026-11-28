@@ -1,6 +1,6 @@
-"""Drawing definition from an EDM's drawing layout (ADR-0007 step 3; spec §12.7).
+"""Drawing definition from an EKM's drawing layout (ADR-0007 step 3; v4 §9.1).
 
-Views, dimensions and notes are data in the EDM (or its design pattern); this module evaluates them on the EDM
+Views, dimensions and notes are data in the EKM (or its design pattern); this module evaluates them on the EKM
 values and the built parts. It knows no equipment. Every drawing is marked DRAFT - NOT FOR FABRICATION.
 """
 
@@ -10,7 +10,7 @@ from typing import Any
 
 from iaiep.cad.build import Built
 from iaiep.cad.plan import Dimension, DrawingDefinition, View
-from iaiep.edm.model import DrawingLayout, Edm
+from iaiep.ekm.model import DrawingLayout, EkmRecord
 from iaiep.rules.expressions import Value, evaluate
 
 DRAFT_STATUS = "DRAFT - NOT FOR FABRICATION"
@@ -37,11 +37,11 @@ TITLE_BLOCK_FIELDS = [
 ]
 
 
-def drawing_definition(edm: Edm, built: Built, generator: Mapping[str, str]) -> DrawingDefinition:
-    layout = edm.drawing_layout or DrawingLayout()
-    values: dict[str, Value] = {**edm.values(), **_part_values(built)}
+def drawing_definition(ekm: EkmRecord, built: Built, generator: Mapping[str, str]) -> DrawingDefinition:
+    layout = ekm.drawing_layout or DrawingLayout()
+    values: dict[str, Value] = {**ekm.values(), **_part_values(built)}
     title_block = dict.fromkeys(TITLE_BLOCK_FIELDS, "-")
-    title_block.update({k: v for k, v in edm.drawing.items() if k in title_block})
+    title_block.update({k: v for k, v in ekm.drawing.items() if k in title_block})
     title_block |= {
         "supplementary_title_2": f"Generator {generator['id']} {generator['version']}",
         "document_status": DRAFT_STATUS,

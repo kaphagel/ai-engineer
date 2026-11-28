@@ -1,4 +1,4 @@
-"""The hopper input set validates its own consistency before any design work (spec §27.3)."""
+"""The hopper input set validates its own consistency before any design work (v4 §10.4)."""
 
 from pathlib import Path
 

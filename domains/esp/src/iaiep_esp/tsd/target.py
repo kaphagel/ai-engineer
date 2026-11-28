@@ -1,4 +1,4 @@
-"""Extraction target: the hopper-relevant TSD fields (spec §1.2 F-3; doc/tsd-hopper-mapping.md).
+"""Extraction target: the hopper-relevant TSD fields (Appendix B.2 F-3; doc/tsd-hopper-mapping.md).
 
 The requirement-analysis skill fills these fields from customer documents; the project manager's TSD for the same
 project is the ground truth (``expectations_from_tsd``). Only fields a customer document can state are listed:

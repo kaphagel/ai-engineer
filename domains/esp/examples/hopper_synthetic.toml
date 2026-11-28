@@ -1,6 +1,8 @@
 # Hopper input set: SYNTHETIC example data (spec D-16: safe for any model provider).
 # Values are realistic in size but invented; they do not describe a real project.
-schema_version = 1
+schema_version = 2
+uuid = "d73d5259-c40c-48ec-b2f5-74f532260704"
+designations = { product = "-HP1" }
 data_classification = "public"
 
 [parameters]
@@ -171,7 +173,7 @@ top_truss = { tube_profile = "CHS114", upper_below_top_mm = 100, depth_mm = 450,
 
 # Stiffener layout rules (used for every wall and tier without an explicit [[stiffening.stiffeners]]
 # layout): heavy stiffeners on the side walls at the support column lines, the rest evenly spaced at
-# most max_spacing_mm apart. Design decisions: not approved (spec §30.2, E-02).
+# most max_spacing_mm apart. Design decisions: not approved (Appendix C.6, E-02).
 [stiffening.rules]
 standard_profile = "L75x50x6"
 column_profile = "L100x65x7"
@@ -191,6 +193,7 @@ spacing = [
 [[components]]
 id = "door_side"
 item = "esp.inspection-door-synthetic"
+designations = { product = "-DR1" }
 revision = "A"
 panel = "SideRight-T2"
 u_mm = 2000
@@ -200,6 +203,7 @@ source = "synthetic: access to the hopper, middle tier"
 [[components]]
 id = "door_end"
 item = "esp.inspection-door-synthetic"
+designations = { product = "-DR2" }
 revision = "A"
 panel = "EndOutlet-T2"
 u_mm = 1289.4
@@ -209,6 +213,7 @@ source = "synthetic: access from the outlet end, centred"
 [[components]]
 id = "level_1"
 item = "esp.level-indicator-nozzle-synthetic"
+designations = { product = "-LI1" }
 revision = "A"
 panel = "SideLeft-T2"
 u_mm = 2600
@@ -219,6 +224,7 @@ source = "synthetic: high-level indicator"
 [[components]]
 id = "level_2"
 item = "esp.level-indicator-nozzle-synthetic"
+designations = { product = "-LI2" }
 revision = "A"
 panel = "SideLeft-T2"
 u_mm = 4645
@@ -226,7 +232,7 @@ v_mm = 500
 axis_tilt_deg = 20
 source = "synthetic: second level indicator"
 
-# Engineering decisions: from the approved design basis only (spec §30.2, E-02/E-03).
+# Engineering decisions: from the approved design basis only (Appendix C.6, E-02/E-03).
 [design_basis]
 general_tolerances = { value = "TBC (E-03)", source = "placeholder" }
 standard_notes = { value = [], source = "placeholder" }

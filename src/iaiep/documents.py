@@ -1,4 +1,4 @@
-"""Lightweight document reading for Phase 1 (spec §25 Phase 1): text per page with page numbers.
+"""Lightweight document reading (until the knowledge repositories exist, v4 §5.1): text per page with page numbers.
 
 PDF files are read page by page (text layer only: no OCR and no table structure yet). Text and Markdown files are
 one page unless they contain form feeds, which separate pages. Other formats are refused.

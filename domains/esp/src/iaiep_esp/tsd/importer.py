@@ -1,4 +1,4 @@
-"""TSD importer, template v2.0 (spec §1.2 F-3, §10.5; D-15).
+"""TSD importer, template v2.0 (Appendix B.2 F-3, v4 §10.4; Appendix C.1).
 
 Reads the company's technical specification document (TSD, one Excel workbook per ESP) into a design basis in
 which every value carries its cell reference. Deterministic, no AI. The workbook is read as last saved by Excel

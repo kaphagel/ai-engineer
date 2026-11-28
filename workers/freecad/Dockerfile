@@ -1,4 +1,4 @@
-# FreeCAD CAD worker (spec §12.6, ADR-0001). Runs one job: /job/job.json in, /job/out/ out.
+# FreeCAD CAD worker (v4 §9.1, ADR-0001). Runs one job: /job/job.json in, /job/out/ out.
 FROM debian:bookworm-slim
 
 ARG FREECAD_VERSION=1.1.4

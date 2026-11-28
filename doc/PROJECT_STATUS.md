@@ -1,14 +1,34 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-27 (ADR-0007 accepted, migration steps 1–4 built: EDM, rules as data, component library, shell capability, casing proof; ADR-0005 steps 1–3: hopper as an operation plan, generic worker template; first end-to-end demo: documents → requirement-analysis skill → hopper input set → drawing; before that: requirement-analysis skill runs end to end; TSD importer and ESP-code parser added; spec v3.0 adopted, skill layer drafted, ADR-0005 accepted, TSD analysed)
-**Current phase:** Phase 1 – Feasibility prototype (in progress)
-**State:** The hopper pipeline runs end to end (input set → FreeCAD worker → model, drawing PDF, STEP, flat-pattern DXF, BOM → checks and report) and is tested against a real reference delivery (ADR-0004): steps 1–5 done, 77 checks pass, sweep passes. Since 27 Nov the hopper is an operation plan (generator `esp.hopper` 0.7.0) executed by the generic worker template `weldment` 0.1.0 (ADR-0005). On 23 Nov the session reviewed spec v3.0 (AI skills), drafted the first two platform skills, decided how CAD construction continues (ADR-0005) and analysed the company TSD (technical specification document) as the future input for a whole ESP; then the deterministic TSD importer and ESP-code parser were written (`iaiep_esp.tsd`, `iaiep-tsd`), and the draft skill `engineering.requirement-analysis` 0.2.0 was made executable (skill loader, runner, evaluation; ADR-0006): on a synthetic case it extracts the hopper-relevant TSD fields with F-3 passed. Testing uses the local Ollama model; the Anthropic account still has no credit.
+**Last updated:** 2026-11-28 (v4.0 system description adopted as the only governing document, ADR-0008; existing code refactored to EKM records with persistent UUIDs and draft reference designations and frozen; v4 Phase 0 started)
+**Current phase:** v4 Phase 0 – Architecture validation (spikes P0-1 to P0-5 not started)
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (hopper pipeline, worker, rules, library, requirement-analysis runner, TSD importer) is kept, refactored to the v4 concepts and frozen until v4 Phases 3–4. All tests pass; the reference hopper runs with 85 checks, 0 failed; the synthetic casing with 48 checks, 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md` and `doc/IAIEP_Comprehensive_Specification_v3.0.md`, then continue from "Where we left off".
+> Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-27)
+## Where we left off (session 2026-11-28)
+
+**v4.0 adopted (ADR-0008).** The product owner replaced spec v3.0 by the v4.0 system description: no mix, no backwards compatibility. Decisions:
+
+- `doc/IAIEP_System_Description_v4.0.md` (converted from the docx; version labels corrected from "3.0" to "4.0") is the only governing document. Added on adoption: **Appendix B** (F-1 to F-7 and GE-01 to GE-08 as phase acceptance criteria: F-3 in Phase 3, the rest in Phase 4; go/no-go checkpoint after Phase 4) and **Appendix C** (decisions the code relies on, with their old IDs: D-15, D-16, D-04, parameter status, S-01 skill packages, E-01 to E-05 and the new E-06 designation policy). Everything else in v3.0 lapsed (phase plan, walking skeleton, technology register, messaging, drawing standard profile).
+- **Existing code refactored once, then frozen** (kept green, no features until its phase): `iaiep.edm` → `iaiep.ekm` (`EkmRecord`, schema 2); persistent UUIDs on records, library items, input sets (case schema 2) and sizing files, derived UUIDv5 for elements, components and generated parts (rename-stable with an explicit `uuid`); reference designations per aspect (`=` `-` `+` `%`) checked against the **draft** policy `esp.designation-draft` (placeholder codes, not IEC 81346-2); plan schema 3 (part `uuid`, `reference_designation`); worker template `weldment` 0.4.0 stores `IaiepUuid`/`IaiepReferenceDesignation` and lists `part_uuids` on the BOM; new checks `bom.identities`, `native.identities`, `design.designations`; generator `esp.hopper` 0.11.0; skill `esp.hopper-design` 0.4.0. Geometry, BOM quantities and drawings are unchanged (regression plans match).
+- Code, skills and READMEs refer to v4 sections, Appendix B/C IDs and ADRs only. ADR-0001 to ADR-0007 are kept as records; their section numbers refer to the archived v3.0.
+
+**Next: v4 Phase 0 spikes** (ADR-0008 §2), each closed by an ADR, then Phase 1 (EOM):
+
+1. **P0-3 AP242 toolchain** (cheapest, partly answerable now): FreeCAD 1.1.4 writes schema `AP242DIS` (`write.step.schema`); check with an independent reader what the file contains (schema identifier, assembly structure, product names, whether the part UUID can travel), and import into CATIA (first look at F-2).
+2. **P0-1 SysML v2 environment**: evaluate candidate environments and APIs; express the synthetic hopper requirements (requirement-analysis output) and the ESP system breakdown in SysML v2 textual notation; validate and read back from Python.
+3. **P0-4 EKM technology**: load the hopper EKM record and its relationships into candidate stores (relational with JSON, graph, RDF) and compare a change-impact query (v4 §7.2).
+4. **P0-5 Standards edition register** (`doc/standards-register.md`): editions and licensing of SysML v2, IEC 81346 and ISO 10303-242.
+5. **P0-2 IEC 81346 designation policy**: needs the engineering owner (E-06) and a licensed copy of the standard; ask which designation system the company and its customers use (RDS-PP, KKS or own).
+
+## Earlier work under spec v3.0 (archived)
+
+The sections below record the work done under the archived spec v3.0. Their phase numbers and section references are v3.0's; names like EDM are now EKM.
+
+### Where we left off (session 2026-11-27)
 
 **Latest (evening 27 Nov): ADR-0007 accepted; migration step 1 (prototype) built, awaiting go/no-go.** Starting step 6 showed that the hopper was still a programmed solution (topology fixed in Python, rules in code, `calculation.py` a second hand-written hopper), contrary to spec §1, §12.4 and GE-04. The product owner decided: sizes from data and rules, standard products keep their size, rules per sub-assembly, the AI proposes the configuration, generic checks plus rule checks, draft rule files revised later with the engineering owner. **[ADR-0007](adr/0007-edm-rules-library-generative-hopper.md) (accepted)** records the design and the step 1 results (see its "Progress"):
 
@@ -53,7 +73,7 @@ uv run iaiep-hopper out/demo/case/case.json --out out/demo/hopper
 - Result: 7600 × 3800 × 3600 mm, 3 tiers of 1200 mm, 6 mm plate from the specification; the engineer's "sticky dust" decision raises the valley angle to 60° and the height from 3000 to 3600 mm. 77 checks, 0 failed (2 against unapproved criteria).
 - Gaps shown as open issues in `sizing.md`: the steel grade is not an extraction target (the base case's S235JR is used, the synthetic specification asks for S355J2+N); no strength check (design pressure is ambiguous anyway); heating and level indicators are required but not modelled (step 6); material, profiles and stiffening come from the base case.
 
-## Session 2026-11-23
+### Session 2026-11-23
 
 **Paused after:** the requirement-analysis skill runner (the first skill that runs, ADR-0006). Nothing is half-done in code. All work up to `1a44080` is pushed; the TSD importer (`3d8b82b`) and the skill runner are committed locally, not pushed.
 
@@ -151,7 +171,10 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 
 | Document | Purpose |
 |:---|:---|
-| [IAIEP_Comprehensive_Specification_v3.0.md](IAIEP_Comprehensive_Specification_v3.0.md) | The specification. Single source of architectural intent (v3.0: governed AI skill layer, §6.8 and Appendix B). |
+| [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md) | The governing document (v4.0, adopted by ADR-0008), with Appendix B (acceptance criteria) and Appendix C (carried decisions). |
+| [adr/0008-adopt-system-description-v4.md](adr/0008-adopt-system-description-v4.md) | Adoption of v4.0: Phase 0 spikes, EKM records, persistent identity, reference designations. |
+| [adr/0007-edm-rules-library-generative-hopper.md](adr/0007-edm-rules-library-generative-hopper.md) | Design model (now EKM record), rules as data, component library, general capabilities. |
+| [archive/IAIEP_Comprehensive_Specification_v3.0.md](archive/IAIEP_Comprehensive_Specification_v3.0.md) | Superseded spec v3.0 (and the v4.0 source docx), kept for history only. |
 | Earlier specification versions | v1.2 is in git history (removed from `doc/` on 2026-11-23); v1.1 is in `archive/`. The history sections of this status file refer to v1.2. |
 | [adr/0001-freecad-headless-execution.md](adr/0001-freecad-headless-execution.md) | FreeCAD spike results and decisions. |
 | [adr/0002-llm-tool-calling.md](adr/0002-llm-tool-calling.md) | AI tool-calling spike results and decisions. |
@@ -258,37 +281,31 @@ uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
 
 ## 3. Next steps
 
-### Roadmap (agreed 2026-11-23, spec §25)
+### Roadmap (v4 §14, ADR-0008)
 
-1. **Prove the engineering process with a real hopper** (Phase 1: F-1, F-2, F-5, F-6, GE-01 to GE-08). Migration steps 1–3 of ADR-0005 are done; next only the hopper scope that F-1, F-2 and F-5 need.
-2. **Prove the requirement-analysis skill** (Phase 1: F-3), in parallel with 1, as soon as the pre-design input documents arrive.
-3. **Go/no-go decision** on F-1 to F-7, recorded in an ADR. Nothing below starts before it.
-4. **Walking skeleton with the minimal skill registry and controlled execution** (Phase 2): tasks and executions in PostgreSQL, the hopper pipeline wrapped as tasks, the draft skill registered as the first skill.
-5. **Engineering information model, CAD service, independent verification and a human gate** (Phases 4–6).
-6. **Second equipment domain** (§24.4, Phase 8): a component that differs from a hopper (for example a tube sheet), chosen by the engineering owner.
+0. **Phase 0 – Architecture validation** (now): spikes P0-1 to P0-5, each closed by an ADR (see "Where we left off").
+1. **Phase 1 – Organisational foundation:** EOM, departments, agent roles, projects, tasking, permissions and audit; the skill registry and controlled execution (Appendix C.5).
+2. **Phase 2 – Engineering information foundation:** UUID registry, EKM store, SysML v2 integration, IEC 81346 structures, revision links.
+3. **Phase 3 – ESP engineering pilot:** process basis, calculations, ESP system model, product structures; F-3 on real cases (the requirement-analysis runner and TSD importer are the starting point).
+4. **Phase 4 – CAD and simulation:** the frozen hopper pipeline resumes (accessories, conveyor, drawing set; ADR-0007 steps 5–6), AP242 exchange, OpenFOAM; F-1, F-2, F-4 to F-7 and GE-01 to GE-08, then the go/no-go ADR (Appendix B.4).
+5. **Phase 5 – Verification and release**; **Phase 6 – Domain expansion.**
 
-### Phase 1 (developer / coding agent)
-
-1. ~~ADR-0005 migration steps 1–3~~ done 27 Nov.
-2. **Step 6**, limited to what F-1, F-2 and F-5 need: inspection door openings, level studs, protective covers; then the conveyor template and a drawing set closer to the reference (sections, details).
-3. Document extraction and AI extraction (Ollama) of the hopper input set, once the reference input documents are available (F-3). The draft skill package exists: `skills/engineering/requirement-analysis/` (spec §6.8.8, Appendix B); confidential evaluation cases go in the git-ignored `data/evaluation/`. The draft `skills/esp/hopper-design/` records the procedure of the `iaiep-hopper` pipeline; keep it in step with pipeline changes. All other skills are planned only (catalogue in spec §6.8.8); create a package when its work starts.
-4. Store runs, inputs and check results in PostgreSQL with internal versions (spec §25 Phase 1).
-5. GE-01 to GE-08, repeatability measurement (F-6) and the remaining F-criteria; then the go/no-go ADR.
-
-Optional, when the Anthropic account has credit: rerun `spikes/llm-tool-calling` against Claude (synthetic data only) and update ADR-0002 and X-02.
+Optional, when the Anthropic account has credit: rerun `spikes/llm-tool-calling` against Claude (synthetic data only) and update ADR-0002.
 
 ### Product owner actions
 
-| # | Action | Spec ref |
+| # | Action | Ref (v4) |
 |:---|:---|:---|
-| 1 | ~~Get a Claude API key~~ Key in `.env` and valid. **Still needed: buy prepaid credit** (Console → Settings → Billing) and set a spend limit | D-16 |
-| 2 | Formally appoint the internal engineer as engineering owner | §30.2, D-10 |
-| 3 | Agree targets F-1 to F-7 with the engineering owner | §1.2 |
-| 4 | ~~Collect reference hopper cases~~ One complete delivery received. **Still needed:** its pre-design input documents (customer specification, design basis, meeting notes), and if possible 1–2 more cases | §1.2 |
-| 5 | Record today's manual effort for those cases (before seeing platform results) | §1.2, F-4 |
-| 6 | Ask the drafting office: existing CATIA drawing template, title block, numbering, revision scheme? | D-06 to D-08 |
-| 7 | Ask IT / document control which PDM/PLM system is used with CATIA | X-05, D-19 |
-| 8 | Get company approval of a cloud AI provider for real (confidential) data | D-16 |
+| 1 | ~~Get a Claude API key~~ Key in `.env` and valid. **Still needed: buy prepaid credit** (Console → Settings → Billing) and set a spend limit | C.2 (D-16) |
+| 2 | Formally appoint the internal engineer as engineering owner | C.6, §4.4 |
+| 3 | Agree targets F-1 to F-7 with the engineering owner | B.1 |
+| 4 | ~~Collect reference hopper cases~~ One complete delivery received. **Still needed:** its pre-design input documents (customer specification, design basis, meeting notes), and if possible 1–2 more cases | B.1 |
+| 5 | Record today's manual effort for those cases (before seeing platform results) | B.1, F-4 |
+| 6 | Ask the drafting office: existing CATIA drawing template, title block, numbering, revision scheme? | §9.1 (Phase 4) |
+| 7 | Ask IT / document control which PDM/PLM system is used with CATIA | §6.3, §16.1 |
+| 8 | Get company approval of a cloud AI provider for real (confidential) data | C.2 (D-16) |
+| 9 | Designation policy: which system do the company and its customers use (RDS-PP, KKS, own)? Is a licensed copy of IEC 81346 available? | §6.2, E-06 |
+| 10 | Which SysML v2 tools may be used (licences, on-premises vs. cloud) | §6.1, P0-1 |
 
 ## 4. Open questions and notes
 

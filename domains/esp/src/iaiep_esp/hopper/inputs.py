@@ -1,17 +1,20 @@
-"""Validated input set for one hopper (spec §1.2 F-3, §10.5, §27.3).
+"""Validated input set for one hopper (Appendix B.2 F-3; v4 §10.4).
 
 Every value carries its source. Design criteria and design-basis items are engineering decisions
-(spec §30.2, E-02/E-03): they are entered by a person, and a criterion that is not approved is
+(Appendix C.6, E-02/E-03): they are entered by a person, and a criterion that is not approved is
 reported as such, never treated as approved.
 """
 
 import tomllib
 from pathlib import Path
 from typing import Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-CASE_SCHEMA_VERSION = 1
+from iaiep.designation import Designations
+
+CASE_SCHEMA_VERSION = 2
 DRAFT_STATUS = "DRAFT - NOT FOR FABRICATION"
 
 
@@ -51,7 +54,7 @@ class Criterion(_Model):
 
 
 class HopperParameters(_Model):
-    """Geometry parameters of template esp.hopper. Lengths in mm (spec §10.5)."""
+    """Geometry parameters of template esp.hopper. Lengths in mm (v4 §10.4)."""
 
     top_length_outside_mm: Length
     top_width_outside_mm: Length
@@ -325,7 +328,7 @@ class SpacingRule(_Model):
 
 
 class StiffeningRules(_Model):
-    """Engineering rules for the stiffener layout (spec §30.2, E-02): used for every wall and tier that
+    """Engineering rules for the stiffener layout (Appendix C.6, E-02): used for every wall and tier that
     has no explicit layout. Reported as not approved until the engineering owner approves them."""
 
     standard_profile: str
@@ -357,6 +360,8 @@ class PlacedComponent(_Model):
     outer face in its flat-pattern coordinates (u along the panel, v up the panel from its lower-left corner)."""
 
     id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    uuid: UUID | None = None  # keeps the component's identity if it is renamed (ADR-0008)
+    designations: Designations = {}  # relative to the hopper's designations
     item: str = Field(min_length=1)
     revision: str = Field(min_length=1)
     panel: str = Field(min_length=1)
@@ -385,6 +390,8 @@ class DrawingInfo(_Model):
 
 class HopperCase(_Model):
     schema_version: int
+    uuid: UUID  # persistent identity of the hopper (v4 §10.1)
+    designations: Designations = {}  # reference designations of the hopper (v4 §6.2)
     data_classification: str = Field(pattern="^(public|internal|confidential|restricted)$")
     parameters: HopperParameters
     material: Material

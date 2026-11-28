@@ -1,10 +1,10 @@
-"""Phase 1 command-line pipeline for one hopper (spec §25 Phase 1: simple orchestration).
+"""Command-line pipeline for one hopper (simple orchestration until the agent runtime exists; ADR-0008).
 
     iaiep-hopper CASE.toml --out DIR [--reference REFERENCE.toml]
 
-Validates the input set, turns it into a design model (EDM) whose rules derive the design, builds the plan with
+Validates the input set, turns it into an EKM record whose rules derive the design, builds the plan with
 the general capabilities, runs the FreeCAD worker, checks every output (general checks, rule checks on measured
-values, independent key values) and writes edm.json, report.json and report.md next to the outputs. Exit code:
+values, independent key values) and writes ekm.json, report.json and report.md next to the outputs. Exit code:
 0 all checks passed, 1 a check failed, 2 the run could not be completed.
 """
 
@@ -18,13 +18,13 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from iaiep.cad.checks import rule_checks, run_checks
+from iaiep.cad.checks import designation_check, rule_checks, run_checks
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
-from iaiep.edm.library import find_items
+from iaiep.ekm.library import find_items
 from iaiep_esp.hopper import GENERATOR_ID, GENERATOR_VERSION, WORKER_TEMPLATE_ID, WORKER_TEMPLATE_VERSION
 from iaiep_esp.hopper.checks import key_value_checks, measured_values
-from iaiep_esp.hopper.edm import LIBRARY, derived_edm, rule_packages
+from iaiep_esp.hopper.ekm import LIBRARY, derived_ekm, designation_policies, rule_packages
 from iaiep_esp.hopper.inputs import DRAFT_STATUS, HopperCase
 from iaiep_esp.hopper.key_values import KeyValues, key_values
 from iaiep_esp.hopper.plan import build_plan
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Invalid input: {exc}", file=sys.stderr)
         return 2
     try:
-        edm, evaluation = derived_edm(case)
+        ekm, evaluation = derived_ekm(case)
         plan = build_plan(case, library)
         key = key_values(case.parameters)
     except ValueError as exc:
@@ -78,14 +78,15 @@ def main(argv: list[str] | None = None) -> int:
     result = run.result
     measured = measured_values(result["measurements"]) if result.get("ok") else None
     checks = run_checks(plan, result, args.out)
-    checks += rule_checks(edm, evaluation, rule_packages(), measured)
-    checks += key_value_checks(key, edm, measured)
+    checks += rule_checks(ekm, evaluation, rule_packages(), measured)
+    checks += key_value_checks(key, ekm, measured)
+    checks.append(designation_check(ekm, designation_policies()))
     differences = (
         compare(reference, result, case.material.density_kg_m3.value, case.parameters.plate_thickness_mm.value)
         if reference and result.get("ok")
         else []
     )
-    (args.out / "edm.json").write_text(edm.model_dump_json(indent=2), encoding="utf-8")
+    (args.out / "ekm.json").write_text(ekm.model_dump_json(indent=2), encoding="utf-8")
     report = {
         "generated_at": started.isoformat(timespec="seconds"),
         "case_file": str(args.case),
@@ -95,9 +96,9 @@ def main(argv: list[str] | None = None) -> int:
         "freecad_version": run.result.get("freecad_version"),
         "worker_image": run.image_id,
         "files_sha256": run.files_sha256,
-        "inputs": case.model_dump(),
-        "rule_packages": [rule_packages()[p].ref for p in edm.rule_packages],
-        "library_items": sorted({library[c.item].ref for c in edm.components}),
+        "inputs": case.model_dump(mode="json"),
+        "rule_packages": [rule_packages()[p].ref for p in ekm.rule_packages],
+        "library_items": sorted({library[c.item].ref for c in ekm.components}),
         "key_values": {k: round(v, 6) for k, v in asdict(key).items()},
         "checks": [c.model_dump(mode="json") for c in checks],
         "reference": reference.name if reference else None,

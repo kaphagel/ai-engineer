@@ -1,6 +1,7 @@
 # Library item: SYNTHETIC inspection door (invented sizes; real company doors live in the git-ignored
 # reference data). A standard product: fixed size, it does not scale with the casing or hopper.
-schema_version = 1
+schema_version = 2
+uuid = "4f9fd8c2-dd96-4ae3-8f63-997666481b2c"
 id = "esp.inspection-door-synthetic"
 revision = "A"
 kind = "standard_product"

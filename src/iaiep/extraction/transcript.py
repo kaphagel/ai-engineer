@@ -1,4 +1,4 @@
-"""Readable transcript of one model conversation, from an execution record (spec §6.8.5, §6.8.10).
+"""Readable transcript of one model conversation, from an execution record (v4 §10.3, ADR-0006).
 
 The transcript contains the full prompt, including the source documents: it has the same data classification as
 the sources (D-15) and is written next to the record, never committed for confidential cases.

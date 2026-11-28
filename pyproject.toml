@@ -40,7 +40,7 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-# Spikes are throw-away code (spec §25) and import FreeCAD modules that only exist inside FreeCAD.
+# Spikes are throw-away code (v4 §14, ADR-0008) and import FreeCAD modules that only exist inside FreeCAD.
 extend-exclude = ["spikes"]
 
 [tool.ruff.lint]

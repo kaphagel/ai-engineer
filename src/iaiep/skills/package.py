@@ -1,7 +1,7 @@
-"""Skill packages: loading, validation and the canonical package hash (spec §6.8.3, Appendix B).
+"""Skill packages: loading, validation and the canonical package hash (v4 §8.3, Appendix C.5).
 
-Phase 1 loads a package directly from its directory; the registry, lifecycle enforcement and execution records
-follow in Phase 2 (§6.8.8). A package that fails validation is never returned: ``load_skill`` raises
+Packages are loaded directly from their directory; the registry, lifecycle enforcement and execution records
+follow with the agent runtime (v4 Phase 1). A package that fails validation is never returned: ``load_skill`` raises
 ``SkillPackageError`` listing every problem.
 """
 
@@ -23,7 +23,7 @@ _SKILL_ID = re.compile(rf"(?P<namespace>{NAME})\.(?P<name>{NAME})")
 _SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
 # Optional frontmatter keys of the public Agent Skills format besides name and description.
 _FRONTMATTER_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-# Excluded from the package hash (§6.8.3): change notes and local caches.
+# Excluded from the package hash (Appendix C.5): change notes and local caches.
 _HASH_EXCLUDED_FILES = {"CHANGELOG.md", "README.md"}
 _HASH_EXCLUDED_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 _HASH_EXCLUDED_SUFFIXES = {".pyc", ".pyo"}
@@ -105,7 +105,7 @@ class Governance(_Model):
 
 
 class Manifest(_Model):
-    """``manifest.yaml``. ``name`` and ``description`` live only in the SKILL.md frontmatter (§6.8.3)."""
+    """``manifest.yaml``. ``name`` and ``description`` live only in the SKILL.md frontmatter (Appendix C.5)."""
 
     skill_id: str = Field(pattern=rf"^{_SKILL_ID.pattern}$")
     display_name: str = Field(min_length=1)
@@ -164,7 +164,7 @@ def package_files(directory: Path) -> list[Path]:
 
 
 def package_hash(directory: Path) -> str:
-    """Canonical SHA-256 of a package (§6.8.3). Per file, in path order: its relative POSIX path, NUL, the length
+    """Canonical SHA-256 of a package (Appendix C.5). Per file, in path order: its relative POSIX path, NUL, the length
     of its normalized content as decimal ASCII, NUL, and the content with CRLF and CR normalized to LF."""
     digest = hashlib.sha256()
     for path in package_files(directory):
@@ -239,7 +239,7 @@ def load_skill(directory: Path) -> SkillPackage:
     if overlap := sorted(set(manifest.tools.allowed) & set(manifest.tools.prohibited)):
         errors.append(f"tools both allowed and prohibited: {', '.join(overlap)}")
     if (directory / "scripts").exists():
-        errors.append("scripts/ is not allowed until the sandbox exists (§6.8.3)")
+        errors.append("scripts/ is not allowed until the sandbox exists (Appendix C.5)")
     input_schema = _json_schema(directory, manifest.inputs.schema_path, errors)
     output_schema = _json_schema(directory, manifest.outputs.schema_path, errors)
     if errors or not isinstance(name, str) or not isinstance(description, str):

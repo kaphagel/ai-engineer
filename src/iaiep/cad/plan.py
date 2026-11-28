@@ -1,18 +1,20 @@
-"""Operation plan for the CAD worker, version 2 (ADR-0005, ADR-0007; spec §12.1, GE-04).
+"""Operation plan for the CAD worker, version 3 (ADR-0005, ADR-0007, ADR-0008; v4 §9.1, GE-04).
 
 A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
 tubes, bought-in items (an envelope solid with catalogue data), and cuts by a half-space or a prism (openings),
-plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items.
-A plan builder (``iaiep.cad.build`` from an EDM, or ``iaiep_esp.hopper.plan``) produces it; the worker's
+plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items;
+version 3 gives every part a persistent UUID and the reference designation of its owner.
+A plan builder (``iaiep.cad.build`` from an EKM, or ``iaiep_esp.hopper.plan``) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
 """
 
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PLAN_SCHEMA_VERSION = 2
+PLAN_SCHEMA_VERSION = 3
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
@@ -37,6 +39,9 @@ class _Part(_Model):
     zone: str = Field(min_length=1)  # where the part sits, for example the panel it stands on
     # A part may reach into keep-out regions (for example bracing inside a hopper).
     inside_allowed: bool = False
+    # Persistent identity and full product designation, set by the plan builder from the part's owner (ADR-0008).
+    uuid: UUID | None = None
+    reference_designation: str | None = None
 
 
 class Plate(_Part):
@@ -93,7 +98,7 @@ class Tube(_Part):
 
 
 class BoughtIn(_Part):
-    """A bought-in or standard product from the component library (spec §12.4), shown as its envelope: the
+    """A bought-in or standard product from the component library (v4 AD-10), shown as its envelope: the
     planar ``outline`` swept along ``extrude``. Its mass comes from the catalogue, not from the solid."""
 
     op: Literal["bought_in"] = "bought_in"
@@ -184,6 +189,10 @@ class Plan(_Model):
         if len(names) != len(set(names)):
             errors.append("part names must be unique")
         errors += [f"cut target {c.target!r} is not a part" for c in self.cuts if c.target not in set(names)]
+        uuids = [p.uuid for p in self.parts]
+        errors += [f"part {p.name} has no uuid" for p in self.parts if p.uuid is None]
+        if len(uuids) != len(set(uuids)):
+            errors.append("part UUIDs must be unique")
         if errors:
             raise ValueError("; ".join(errors))
         return self

@@ -1,4 +1,4 @@
-"""General checks of a CAD worker run against its plan and design model (ADR-0007 step 3; spec §12.7, §14).
+"""General checks of a CAD worker run against its plan and EKM record (ADR-0007 step 3, ADR-0008; v4 §11.1).
 
 Equipment-independent; used by ``iaiep-build`` and by domain pipelines (for example the hopper):
 
@@ -8,7 +8,8 @@ Equipment-independent; used by ``iaiep-build`` and by domain pipelines (for exam
 - Outputs: BOM counts and masses against the plan, every flat-pattern DXF (closed outlines, openings, size), the
   PDF (status marking and every planned dimension) and the native model (parts visible, camera fitted).
 - Design: every rule constraint, again on values measured on the model where given, with its approval state; values
-  only assumed in the design model are reported as such.
+  only assumed in the EKM record are reported as such; designations against the record's designation policy.
+- Identity: every part's UUID is listed in the BOM and stored in the native model (ADR-0008).
 
 An export that reports success is not proof of a correct output (ADR-0001): the files themselves are opened.
 """
@@ -27,7 +28,8 @@ from pypdf import PdfReader
 from iaiep.cad import plan_geometry as pg
 from iaiep.cad.plan import BoughtIn, Plan, Plate, Profile, Tube
 from iaiep.checks import CheckResult, CheckStatus
-from iaiep.edm.model import Edm, Status
+from iaiep.designation import Policy
+from iaiep.ekm.model import EkmRecord, Status
 from iaiep.rules.engine import ConstraintResult, Evaluation, evaluate_rules, inputs
 from iaiep.rules.model import Rule, RulePackage
 
@@ -200,7 +202,12 @@ def bom_checks(plan: Plan, bom: list[dict[str, Any]]) -> list[CheckResult]:
         ),
         "bought_in": ([p for p in plan.parts if isinstance(p, BoughtIn)], [i for i in bom if i["kind"] == "bought_in"]),
     }
-    checks = []
+    listed = [u for i in bom for u in i.get("part_uuids", [])]
+    planned = [str(p.uuid) for p in plan.parts]
+    missing = sorted(set(planned) - set(listed))
+    ok = sorted(listed) == sorted(planned)
+    detail = f"all {len(planned)} part UUIDs listed once" if ok else f"{len(missing)} missing; listed {len(listed)}"
+    checks = [_check("bom.identities", ok, detail, src)]
     for name, (parts, items) in groups.items():
         if not parts and not items:
             continue
@@ -284,8 +291,11 @@ def native_checks(plan: Plan, path: Path) -> list[CheckResult]:
     try:
         with zipfile.ZipFile(path) as fcstd:
             gui = fcstd.read("GuiDocument.xml").decode("utf-8")
+            document = fcstd.read("Document.xml").decode("utf-8")
     except (OSError, KeyError, zipfile.BadZipFile) as exc:
         return [_check("native.gui_document", False, f"{path.name} has no readable GUI document: {exc}", src)]
+    stored = set(re.findall(r'name="IaiepUuid"[^>]*>\s*<String value="([0-9a-f-]+)"', document))
+    unstored = [p.name for p in plan.parts if str(p.uuid) not in stored]
     hidden = []
     for part in plan.parts:
         start = gui.find(f'<ViewProvider name="{part.name.replace("-", "_")}"')
@@ -297,6 +307,12 @@ def native_checks(plan: Plan, path: Path) -> list[CheckResult]:
     return [
         _check("native.parts_visible", not hidden, f"hidden: {hidden[:6]}" if hidden else "all parts visible", src),
         _check("native.camera_fitted", fitted, f"camera height {camera.group(1) if camera else '?'} mm", src),
+        _check(
+            "native.identities",
+            not unstored,
+            f"no UUID stored: {unstored[:6]}" if unstored else f"all {len(plan.parts)} part UUIDs stored",
+            src,
+        ),
     ]
 
 
@@ -304,42 +320,68 @@ def native_checks(plan: Plan, path: Path) -> list[CheckResult]:
 
 
 def rule_checks(
-    edm: Edm,
+    ekm: EkmRecord,
     evaluation: Evaluation,
     packages: Mapping[str, RulePackage],
     measured: Mapping[str, float] | None = None,
 ) -> list[CheckResult]:
-    """Every constraint of the EDM's rule packages; with ``measured`` values (named like the EDM parameters they
+    """Every constraint of the EKM's rule packages; with ``measured`` values (named like the EKM parameters they
     replace), the constraints that use them are evaluated again on the measured values. A pass is reported as
     unapproved when the rule is not approved or one of its inputs is only assumed."""
-    used = [packages[p] for p in edm.rule_packages]
-    checks = [_constraint(c, edm, used, "rule", "") for c in evaluation.constraints]
+    used = [packages[p] for p in ekm.rule_packages]
+    checks = [_constraint(c, ekm, used, "rule", "") for c in evaluation.constraints]
     if measured:
-        again = evaluate_rules(used, {**edm.values(), **measured})
+        again = evaluate_rules(used, {**ekm.values(), **measured})
         for c in again.constraints:
             rule = _rule(used, c.rule)
             if rule is not None and inputs(rule) & set(measured):
-                checks.append(_constraint(c, edm, used, "rule (measured)", ".measured"))
-    checks.append(assumed_values(edm))
+                checks.append(_constraint(c, ekm, used, "rule (measured)", ".measured"))
+    checks.append(assumed_values(ekm))
     return checks
 
 
-def assumed_values(edm: Edm) -> CheckResult:
-    assumed = sorted(n for n, p in edm.parameters.items() if p.status is Status.ASSUMED)
+def assumed_values(ekm: EkmRecord) -> CheckResult:
+    assumed = sorted(n for n, p in ekm.parameters.items() if p.status is Status.ASSUMED)
     if not assumed:
-        return CheckResult(id="design.assumed_values", status=CheckStatus.PASS, detail="none", source="design model")
-    detail = "; ".join(f"{n} ({edm.parameters[n].source})" for n in assumed) + " - NOT ESTABLISHED"
+        return CheckResult(id="design.assumed_values", status=CheckStatus.PASS, detail="none", source="EKM record")
+    detail = "; ".join(f"{n} ({ekm.parameters[n].source})" for n in assumed) + " - NOT ESTABLISHED"
     return CheckResult(
-        id="design.assumed_values", status=CheckStatus.PASS_UNAPPROVED, detail=detail, source="design model"
+        id="design.assumed_values", status=CheckStatus.PASS_UNAPPROVED, detail=detail, source="EKM record"
     )
 
 
-def _constraint(c: ConstraintResult, edm: Edm, packages: list[RulePackage], source: str, suffix: str) -> CheckResult:
+def designation_check(ekm: EkmRecord, policies: Mapping[str, Policy]) -> CheckResult:
+    """The record's designations use the codes of its designation policy; a draft policy is never a plain pass."""
+    src = "designation policy"
+    found = ekm.all_designations()
+    if not found:
+        return CheckResult(id="design.designations", status=CheckStatus.PASS, detail="no designations", source=src)
+    policy = policies.get(ekm.designation_policy or "")
+    if policy is None:
+        detail = f"policy {ekm.designation_policy!r} not found" if ekm.designation_policy else "no policy named"
+        return _check("design.designations", False, detail, src)
+    errors = [e for _, aspect, d in found for e in policy.errors(aspect, d)]
+    if errors:
+        return _check("design.designations", False, "; ".join(errors[:6]), src)
+    detail = f"{len(found)} designations use the codes of {policy.id}"
+    if policy.status == "draft":
+        return CheckResult(
+            id="design.designations",
+            status=CheckStatus.PASS_UNAPPROVED,
+            detail=f"{detail} (DRAFT policy, placeholder codes, E-06 open)",
+            source=src,
+        )
+    return _check("design.designations", True, detail, src)
+
+
+def _constraint(
+    c: ConstraintResult, ekm: EkmRecord, packages: list[RulePackage], source: str, suffix: str
+) -> CheckResult:
     rule = _rule(packages, c.rule)
     assumed = sorted(
         n
         for n in (inputs(rule) if rule else set())
-        if n in edm.parameters and edm.parameters[n].status is Status.ASSUMED
+        if n in ekm.parameters and ekm.parameters[n].status is Status.ASSUMED
     )
     detail = c.detail
     if not c.approved:

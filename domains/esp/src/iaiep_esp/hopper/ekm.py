@@ -1,6 +1,7 @@
-"""The hopper input set as an Engineering Design Model (ADR-0007 migration steps 1 and 2).
+"""The hopper input set as an EKM record (ADR-0007, ADR-0008).
 
-An adapter from the input-set format: every value becomes a parameter with its source, the profiles become the
+An adapter from the input-set format: the hopper's UUID and designations become the record's, every value becomes
+a parameter with its source, the profiles become the
 section catalogue, and the trough pattern adds the elements; the rule packages in ``iaiep_esp/data/rules``
 derive the rest. It maps fields only and computes no geometry. Values the input set leaves to a rule (for
 example a support grid given as a number of bays) are not set here, so the rule derives them.
@@ -9,7 +10,18 @@ example a support grid given as a number of bays) are not set here, so the rule 
 from pathlib import Path
 from typing import Any
 
-from iaiep.edm.model import EDM_SCHEMA_VERSION, Component, Edm, Parameter, Pattern, Placement, Section, Status, derive
+from iaiep.designation import Policy, find_policies
+from iaiep.ekm.model import (
+    EKM_SCHEMA_VERSION,
+    Component,
+    EkmRecord,
+    Parameter,
+    Pattern,
+    Placement,
+    Section,
+    Status,
+    derive,
+)
 from iaiep.rules.engine import Evaluation
 from iaiep.rules.model import RulePackage, find_packages
 from iaiep_esp.hopper.inputs import HopperCase
@@ -17,13 +29,19 @@ from iaiep_esp.hopper.inputs import HopperCase
 DATA = Path(__file__).parents[1] / "data"
 TROUGH_PATTERN = DATA / "patterns" / "hopper-trough.toml"
 LIBRARY = DATA / "library"
+POLICIES = DATA / "designation-policies"
+DESIGNATION_POLICY = "esp.designation-draft"
 
 
 def rule_packages() -> dict[str, RulePackage]:
     return find_packages(DATA / "rules")
 
 
-def edm_from_case(case: HopperCase, pattern: Path = TROUGH_PATTERN) -> Edm:
+def designation_policies() -> dict[str, Policy]:
+    return find_policies(POLICIES)
+
+
+def ekm_from_case(case: HopperCase, pattern: Path = TROUGH_PATTERN) -> EkmRecord:
     params: dict[str, Parameter] = {}
     for name, field in case.parameters:
         if field is not None:
@@ -76,9 +94,12 @@ def edm_from_case(case: HopperCase, pattern: Path = TROUGH_PATTERN) -> Edm:
     }
     sections = {name: Section.model_validate(prof.model_dump()) for name, prof in case.profiles.items()}
     p = Pattern.load(pattern)
-    return Edm(
-        schema_version=EDM_SCHEMA_VERSION,
+    return EkmRecord(
+        schema_version=EKM_SCHEMA_VERSION,
+        uuid=case.uuid,
         id="hopper",
+        designations=case.designations,
+        designation_policy=DESIGNATION_POLICY,
         domain="esp",
         data_classification=case.data_classification,
         rule_packages=p.rule_packages,
@@ -96,6 +117,8 @@ def _components(case: HopperCase) -> list[Component]:
     return [
         Component(
             id=c.id,
+            uuid=c.uuid,
+            designations=c.designations,
             item=c.item,
             revision=c.revision,
             assembly="Accessories",
@@ -221,5 +244,5 @@ def _structure(case: HopperCase) -> dict[str, Parameter]:
     return out
 
 
-def derived_edm(case: HopperCase) -> tuple[Edm, Evaluation]:
-    return derive(edm_from_case(case), rule_packages())
+def derived_ekm(case: HopperCase) -> tuple[EkmRecord, Evaluation]:
+    return derive(ekm_from_case(case), rule_packages())

@@ -19,7 +19,7 @@
           "revision": { "type": "string", "minLength": 1 },
           "classification": { "enum": ["public", "internal", "confidential", "restricted"] },
           "kind": {
-            "description": "Document kind. Only pre-design documents may be used for the F-3 test (spec §1.2).",
+            "description": "Document kind. Only pre-design documents may be used for the F-3 test (Appendix B.1).",
             "enum": ["customer_specification", "process_data", "design_basis", "data_sheet", "meeting_notes", "standard_extract", "other_pre_design"]
           },
           "title": { "type": "string" }

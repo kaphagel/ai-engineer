@@ -1,4 +1,4 @@
-"""Restricted expressions for engineering rules (ADR-0007; spec §11.2).
+"""Restricted expressions for engineering rules (ADR-0007; v4 §9.4).
 
 A rule's formula is parsed into a Python syntax tree and evaluated by walking that tree. Only arithmetic,
 comparisons, logic, conditionals, lists, indexing and a fixed set of functions are allowed; there is no

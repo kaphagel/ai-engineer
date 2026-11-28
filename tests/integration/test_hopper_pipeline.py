@@ -48,5 +48,5 @@ def test_end_wall_bending_inside_a_tier_end_to_end(tmp_path: Path) -> None:
     out = tmp_path / "hopper"
     assert main([str(case), "--out", str(out)]) == 0
     assert "EndOutlet-T2-upper" in json.loads((out / "result.json").read_text())["measurements"]["panels"]
-    edm = json.loads((out / "edm.json").read_text())
-    assert edm["parameters"]["end_wall_vertical_height_mm"]["value"] == 1800
+    ekm = json.loads((out / "ekm.json").read_text())
+    assert ekm["parameters"]["end_wall_vertical_height_mm"]["value"] == 1800

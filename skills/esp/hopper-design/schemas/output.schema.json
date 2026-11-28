@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "iaiep:skill:esp.hopper-design:output:0.1.0",
+  "$id": "iaiep:skill:esp.hopper-design:output:0.2.0",
   "title": "ESP hopper design result",
   "type": "object",
   "additionalProperties": false,
@@ -27,9 +27,9 @@
     "candidate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["design_model", "key_values", "operation_plan", "template"],
+      "required": ["ekm_record", "key_values", "operation_plan", "template"],
       "properties": {
-        "design_model": { "$ref": "#/$defs/artifact_ref" },
+        "ekm_record": { "$ref": "#/$defs/artifact_ref" },
         "key_values": { "$ref": "#/$defs/artifact_ref" },
         "operation_plan": { "$ref": "#/$defs/artifact_ref" },
         "template": {

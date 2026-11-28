@@ -1,7 +1,7 @@
-"""Runner for the ``engineering.requirement-analysis`` skill, Phase 1 (spec §6.8.4, §6.8.8, §25 Phase 1, F-3).
+"""Runner for the ``engineering.requirement-analysis`` skill (v4 §8.3; ADR-0006; Appendix B.2 F-3).
 
 There is no registry or agent runtime yet: the package is loaded directly from its directory. The runner performs
-the parts of the execution lifecycle (§6.8.4) that Phase 1 needs:
+the parts of the execution lifecycle that a run without the agent runtime needs:
 
 1. Load and validate the skill package; a draft skill runs only in a development run.
 2. Refuse, before any model call, a source whose classification the model route is not approved for (D-16), a
@@ -276,7 +276,7 @@ def build_messages(
     system = f"""You are executing the IAIEP skill {skill.skill_id} version {skill.version} ({skill.manifest.status}).
 Follow the skill procedure below.
 
-Runtime notes for this Phase 1 run. They take precedence over the tool table in the procedure:
+Runtime notes for this run. They take precedence over the tool table in the procedure:
 - The runtime has already performed document.read. The authorized source documents are in the user message, \
 each page marked with its number. You have no other tools and no other information.
 - Submit the result by calling the tool {TOOL_NAME} exactly once, with one item for every target field, using \
@@ -629,7 +629,7 @@ def run_requirement_analysis(
         ],
         "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "prompt_characters": chars,
-        # The full prompt, so the run can be read and reproduced (§6.8.5). Contains the source text: keep the record
+        # The full prompt, so the run can be read and reproduced (v4 §10.3). Contains the source text: keep the record
         # with the same classification as the sources (D-15).
         "prompt": {"messages": messages, "tool": tool_definition()},
     }
@@ -691,7 +691,7 @@ def load_case(path: Path) -> Case:
 
 
 class ReplayClient:
-    """Returns the model response of an execution record instead of calling a model (CI, §6.8.7)."""
+    """Returns the model response of an execution record instead of calling a model (CI)."""
 
     def __init__(self, record: dict[str, Any]) -> None:
         self.response = ModelResponse(**record["response"])

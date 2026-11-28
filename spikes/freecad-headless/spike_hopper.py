@@ -3,7 +3,7 @@
 Run inside the spike container:
     freecadcmd spike_hopper.py            (writes to /work/out)
 
-Throw-away code (spec §25, Phase 0). Results are recorded in doc/adr/0001.
+Throw-away code (archived spec v3.0 §25, Phase 0). Results are recorded in doc/adr/0001.
 """
 
 import hashlib

@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["openai>=1.50", "pydantic>=2.8"]
 # ///
-"""Phase 0 spike: LLM tool calling with schema-validated output (spec §6.7, D-16, X-02).
+"""Phase 0 spike: LLM tool calling with schema-validated output (archived spec v3.0 §6.7, D-16, X-02).
 
 The model reads a synthetic hopper requirement text and must return the hopper input set by
 calling one typed tool. Checks: tool called, schema valid, values correct, units converted,

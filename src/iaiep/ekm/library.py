@@ -1,4 +1,4 @@
-"""Component library items (ADR-0007; spec §12.4): reusable products and parts described as data.
+"""Component library items (ADR-0007; v4 AD-10): reusable products and parts described as data.
 
 A library item is placed on a plate of the design (its host) and turned into general plan operations by
 ``iaiep.cad.placement``. Two mountings exist:
@@ -16,10 +16,11 @@ items live in the git-ignored reference data.
 import tomllib
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-LIBRARY_SCHEMA_VERSION = 1
+LIBRARY_SCHEMA_VERSION = 2
 
 
 class _Model(BaseModel):
@@ -39,6 +40,7 @@ class Box(Rectangle):
 
 class _Item(_Model):
     schema_version: int
+    uuid: UUID  # persistent identity of the item, the same for all its revisions (v4 §10.1)
     id: str = Field(pattern=r"^[a-z0-9-]+\.[a-z0-9-]+$")
     revision: str = Field(min_length=1)
     description: str = Field(min_length=1)

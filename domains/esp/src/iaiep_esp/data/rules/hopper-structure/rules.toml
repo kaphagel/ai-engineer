@@ -1,5 +1,5 @@
 # Rule package: hopper structure (beams, supports, bracing). Prototype draft rules (ADR-0007 step 2), not
-# approved. They reproduce the construction of ADR-0004 one for one; a value given in the design model (for
+# approved. They reproduce the construction of ADR-0004 one for one; a value given in the EKM record (for
 # example a support grid read from a drawing) always wins over the rule.
 schema_version = 1
 id = "esp.hopper-structure"

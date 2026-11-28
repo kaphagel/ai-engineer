@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "iaiep:skill:esp.hopper-design:input:0.1.0",
+  "$id": "iaiep:skill:esp.hopper-design:input:0.2.0",
   "title": "ESP hopper design input",
   "description": "References only. The hopper input set itself is validated by the ESP domain package (iaiep_esp.hopper.inputs.HopperCase).",
   "type": "object",
@@ -16,7 +16,7 @@
         "artifact_id": { "type": "string", "minLength": 1 },
         "revision": { "type": "string", "minLength": 1 },
         "schema_id": { "const": "esp.hopper-input-set" },
-        "schema_version": { "const": 1 },
+        "schema_version": { "const": 2 },
         "classification": { "enum": ["public", "internal", "confidential", "restricted"] },
         "validated_by_engineering_owner": { "type": "boolean" }
       }

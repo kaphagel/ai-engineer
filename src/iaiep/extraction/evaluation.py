@@ -1,4 +1,4 @@
-"""Evaluation of a requirement-analysis result against expectations (spec §1.2 F-3, §6.8.7, §21.3).
+"""Evaluation of a requirement-analysis result against expectations (Appendix B.2 F-3).
 
 Each target field has an expectation:
 

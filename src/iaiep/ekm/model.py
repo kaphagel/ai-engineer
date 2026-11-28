@@ -1,28 +1,40 @@
-"""Engineering Design Model, Phase 1 form (ADR-0007; spec §10.7).
+"""EKM record of one engineered object (v4 §5.2, §10; ADR-0007, ADR-0008).
 
-The EDM holds the design as data: parameters with status and provenance, the elements of the design (each
-built by a general geometric capability from its arguments), placed library components, and relationships.
-It contains no geometry code. In Phase 1 it is a JSON or TOML document; storage in PostgreSQL follows later.
+A record holds one object (for example a hopper) as data: its persistent UUID and reference designations,
+parameters with status and provenance (Appendix C.4), the elements of the design (each built by a general
+geometric capability from its arguments), placed library components, and relationships. It contains no geometry
+code. Until the EKM technology is chosen (Phase 0, P0-4) a record is a JSON or TOML document.
 
 Element and placement arguments are literal values, or expressions on the parameters when written as a
 string starting with ``=`` (for example ``"=plate_thickness_mm"``), as in a spreadsheet.
+
+Identity (ADR-0008): an element or component without its own ``uuid`` gets UUIDv5 of the record UUID and
+``element:<id>`` or ``component:<id>``; a generated part gets UUIDv5 of its owner's UUID and ``part:<name>``, where
+the name of a component's part is taken without the component ID it starts with.
 """
 
 import json
 import re
 import tomllib
+import uuid
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from iaiep.designation import Aspect, Designations, join, syntax_errors
 from iaiep.rules.engine import Evaluation, evaluate_rules
 from iaiep.rules.expressions import Value, evaluate, parse
 from iaiep.rules.model import NAME, RulePackage
 
-EDM_SCHEMA_VERSION = 1
+EKM_SCHEMA_VERSION = 2
 EXPRESSION_PREFIX = "="
+
+
+def part_uuid(owner: UUID, part_name: str) -> UUID:
+    return uuid.uuid5(owner, f"part:{part_name}")
 
 
 class _Model(BaseModel):
@@ -84,6 +96,8 @@ class Element(_Model):
     """One part of the design built by a general capability (for example ``shell_from_sections``)."""
 
     id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    uuid: UUID | None = None
+    designations: Designations = {}  # relative to the record's designations
     capability: str = Field(min_length=1)
     assembly: str = Field(min_length=1)  # sub-assembly, for the BOM and the drawing set
     args: dict[str, Any]
@@ -105,15 +119,17 @@ class Placement(_Model):
 
 
 class Component(_Model):
-    """A library item placed in the design (spec §12.4)."""
+    """A library item placed in the design (v4 AD-10)."""
 
     id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    uuid: UUID | None = None
+    designations: Designations = {}  # relative to the record's designations
     item: str  # library item ID
     revision: str
     assembly: str = Field(min_length=1)
     placement: Placement
     status: Literal["selected", "specified"]
-    rationale: str = Field(min_length=1)  # why here (spec §10.7: selected values carry their reason)
+    rationale: str = Field(min_length=1)  # why here (Appendix C.4: selected values carry their reason)
 
 
 class Relationship(_Model):
@@ -138,7 +154,7 @@ DEFAULT_VIEWS = [
 
 
 class DimensionSpec(_Model):
-    """A dimension between two model points, written as expressions on the EDM values. With ``each`` (an
+    """A dimension between two model points, written as expressions on the EKM values. With ``each`` (an
     expression giving a list) it is repeated for every item; the variables ``i`` (from 1), ``item`` and
     ``before`` (sum of the items before it) are then available, and ``name`` may contain ``{i}``."""
 
@@ -155,7 +171,7 @@ class DimensionSpec(_Model):
 
 
 class NoteSpec(_Model):
-    """A numbered note. ``text`` is a format string on the EDM values (for example ``{plate_thickness_mm:g}``);
+    """A numbered note. ``text`` is a format string on the EKM values (for example ``{plate_thickness_mm:g}``);
     ``each`` and ``when`` as for dimensions."""
 
     text: str = Field(min_length=1)
@@ -164,7 +180,7 @@ class NoteSpec(_Model):
 
 
 class DrawingLayout(_Model):
-    """What the overview drawing shows (spec §12.7): views, critical dimensions and notes, as data."""
+    """What the overview drawing shows (v4 §9.1): views, critical dimensions and notes, as data."""
 
     document_type: str = "Weldment drawing"
     views: list[ViewSpec] = DEFAULT_VIEWS
@@ -172,9 +188,12 @@ class DrawingLayout(_Model):
     notes: list[NoteSpec] = []
 
 
-class Edm(_Model):
+class EkmRecord(_Model):
     schema_version: int
-    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    uuid: UUID  # persistent identity of the object (v4 §10.1)
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")  # readable name; not an identity
+    designations: Designations = {}
+    designation_policy: str | None = None  # policy ID the designation codes are checked against
     domain: str
     data_classification: str = Field(pattern="^(public|internal|confidential|restricted)$")
     rule_packages: list[str] = []  # package IDs
@@ -189,8 +208,8 @@ class Edm(_Model):
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         errors = []
-        if self.schema_version != EDM_SCHEMA_VERSION:
-            errors.append(f"unsupported EDM schema_version {self.schema_version}")
+        if self.schema_version != EKM_SCHEMA_VERSION:
+            errors.append(f"unsupported EKM schema_version {self.schema_version}")
         errors += [f"parameter name {n!r} is not allowed" for n in self.parameters if not re.match(NAME, n)]
         ids = [e.id for e in self.elements] + [c.id for c in self.components]
         if len(ids) != len(set(ids)):
@@ -208,12 +227,37 @@ class Edm(_Model):
         for c in self.components:
             p = c.placement
             _check_args({"u": p.u_mm, "v": p.v_mm, "tilt": p.axis_tilt_deg}, errors, f"component {c.id}")
+        errors += syntax_errors(self.designations, f"record {self.id}")
+        objects: list[Element | Component] = [*self.elements, *self.components]
+        for obj in objects:
+            errors += syntax_errors(obj.designations, f"{obj.id}")
+        uuids = [self.uuid, *(self.uuid_of(o) for o in objects)]
+        if len(uuids) != len(set(uuids)):
+            errors.append("UUIDs of the record, its elements and components must be unique")
         if errors:
             raise ValueError("; ".join(errors))
         return self
 
     def values(self) -> dict[str, Value]:
         return {n: p.value for n, p in self.parameters.items() if p.value is not None}
+
+    def uuid_of(self, obj: "Element | Component") -> UUID:
+        kind = "element" if isinstance(obj, Element) else "component"
+        return obj.uuid or uuid.uuid5(self.uuid, f"{kind}:{obj.id}")
+
+    def designation_of(self, obj: "Element | Component", aspect: Aspect) -> str | None:
+        return join(self.designations.get(aspect), obj.designations.get(aspect))
+
+    def all_designations(self) -> list[tuple[str, Aspect, str]]:
+        """Every full designation in the record: (owner, aspect, designation)."""
+        out = [(f"record {self.id}", a, d) for a, d in self.designations.items()]
+        objects: list[Element | Component] = [*self.elements, *self.components]
+        for obj in objects:
+            for aspect in obj.designations:
+                full = self.designation_of(obj, aspect)
+                if full is not None:
+                    out.append((obj.id, aspect, full))
+        return out
 
     def derived_relationships(self) -> list[Relationship]:
         """``derived_from`` edges from the provenance of the derived parameters."""
@@ -224,7 +268,7 @@ class Edm(_Model):
         ]
 
     @classmethod
-    def load(cls, path: Path) -> "Edm":
+    def load(cls, path: Path) -> "EkmRecord":
         if path.suffix == ".json":
             return cls.model_validate(json.loads(path.read_text(encoding="utf-8")))
         with path.open("rb") as fh:
@@ -232,8 +276,8 @@ class Edm(_Model):
 
 
 class Pattern(_Model):
-    """A reusable design pattern (spec §12.3, §12.4): elements and components with the rule packages they
-    need, merged into an EDM. An optional starting point; the EDM may also be composed without one."""
+    """A reusable design pattern (v4 AD-10): elements and components with the rule packages they
+    need, merged into an EKM. An optional starting point; the EKM may also be composed without one."""
 
     rule_packages: list[str] = []
     elements: list[Element] = []
@@ -246,19 +290,19 @@ class Pattern(_Model):
             return cls.model_validate(tomllib.load(fh))
 
 
-def derive(edm: Edm, packages: dict[str, RulePackage]) -> tuple[Edm, Evaluation]:
-    """Apply the EDM's rule packages: every value the rules derive is added as a ``derived`` parameter with
+def derive(ekm: EkmRecord, packages: dict[str, RulePackage]) -> tuple[EkmRecord, Evaluation]:
+    """Apply the EKM's rule packages: every value the rules derive is added as a ``derived`` parameter with
     its rule and inputs. Given parameters are never changed."""
-    missing = [p for p in edm.rule_packages if p not in packages]
+    missing = [p for p in ekm.rule_packages if p not in packages]
     if missing:
         raise ValueError(f"rule packages not found: {', '.join(missing)}")
-    evaluation = evaluate_rules([packages[p] for p in edm.rule_packages], edm.values())
-    params = dict(edm.parameters)
+    evaluation = evaluate_rules([packages[p] for p in ekm.rule_packages], ekm.values())
+    params = dict(ekm.parameters)
     for name, d in evaluation.derived.items():
         params[name] = Parameter(
             value=d.value, unit=d.unit, status=Status.DERIVED, rule=d.rule, package=d.package, inputs=list(d.inputs)
         )
-    return edm.model_copy(update={"parameters": params}), evaluation
+    return ekm.model_copy(update={"parameters": params}), evaluation
 
 
 def resolve_args(args: Any, values: dict[str, Value]) -> Any:

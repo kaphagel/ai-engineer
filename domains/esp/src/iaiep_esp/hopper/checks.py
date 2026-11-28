@@ -9,7 +9,7 @@ import math
 from typing import Any
 
 from iaiep.checks import CheckResult, CheckStatus
-from iaiep.edm.model import Edm
+from iaiep.ekm.model import EkmRecord
 from iaiep_esp.hopper.key_values import KeyValues
 
 LENGTH_TOL_MM = 0.01
@@ -34,8 +34,8 @@ def measured_values(m: dict[str, Any]) -> dict[str, float]:
     }
 
 
-def key_value_checks(key: KeyValues, edm: Edm, measured: dict[str, float] | None) -> list[CheckResult]:
-    derived = edm.values()
+def key_value_checks(key: KeyValues, ekm: EkmRecord, measured: dict[str, float] | None) -> list[CheckResult]:
+    derived = ekm.values()
     checks = []
     for name, tol, unit in (
         ("inner_top_length_mm", LENGTH_TOL_MM, "mm"),

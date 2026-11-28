@@ -1,6 +1,6 @@
 # TSD → hopper input mapping (TSD template v2.0)
 
-- **Status:** Draft, for review by the engineering owner (spec §30.2, E-02)
+- **Status:** Draft, for review by the engineering owner (Appendix C.6, E-02)
 - **Date:** 2026-11-23
 - **Related:** `domains/esp/src/iaiep_esp/tsd/` (importer and ESP code parser), `domains/esp/src/iaiep_esp/hopper/inputs.py` (hopper case), ADR-0004, ADR-0005
 

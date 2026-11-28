@@ -1,9 +1,10 @@
-"""Generic executor of operation plans, version 2 (ADR-0005, ADR-0007): plates, profiles, tubes, bought-in
+"""Generic executor of operation plans, version 3 (ADR-0005, ADR-0007, ADR-0008): plates, profiles, tubes, bought-in
 envelopes, and cuts by a half-space or a prism (openings).
 
 The plan is produced and validated on the platform (``iaiep.cad.plan``); this module only builds FreeCAD solids
 from it and knows nothing about the equipment. Object names are the part names with '-' replaced by '_'; the
-label keeps the part name.
+label keeps the part name. Each object carries the part's persistent UUID (``IaiepUuid``) and reference designation
+(``IaiepReferenceDesignation``) as properties.
 """
 
 import itertools
@@ -12,7 +13,7 @@ import FreeCAD as App
 import Part
 
 V = App.Vector
-PLAN_SCHEMA_VERSION = 2
+PLAN_SCHEMA_VERSION = 3
 
 
 def execute(doc, plan):
@@ -37,11 +38,16 @@ def execute(doc, plan):
         else:
             tool = half_space(V(*cut["point"]), V(*cut["normal"]))
         shapes[target] = shapes[target].cut(tool)
+    specs = {part["name"]: part for part in plan["parts"]}
     objects = {}
     for name, shape in shapes.items():
         obj = doc.addObject("Part::Feature", name.replace("-", "_"))
         obj.Label = name
         obj.Shape = shape
+        obj.addProperty("App::PropertyString", "IaiepUuid", "IAIEP", "Persistent identity of the part")
+        obj.IaiepUuid = specs[name]["uuid"]
+        obj.addProperty("App::PropertyString", "IaiepReferenceDesignation", "IAIEP", "Product designation of the owner")
+        obj.IaiepReferenceDesignation = specs[name].get("reference_designation") or ""
         objects[name] = obj
     return objects
 

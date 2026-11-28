@@ -1,7 +1,8 @@
 # Library item: SYNTHETIC level indicator nozzle (invented sizes; real company items live in the git-ignored
 # reference data). A welded stud (pipe through the wall, flange) carrying a bought-in level probe, with a
 # protective cover inside the vessel above the probe. Fixed geometry: it does not scale with the hopper.
-schema_version = 1
+schema_version = 2
+uuid = "eabc72e9-a06b-4313-920f-48c73bd5475c"
 id = "esp.level-indicator-nozzle-synthetic"
 revision = "A"
 description = "Level indicator nozzle (synthetic)"

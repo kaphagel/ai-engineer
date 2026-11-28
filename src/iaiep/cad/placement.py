@@ -1,4 +1,4 @@
-"""General capability: place a library item on a plate (ADR-0007; spec §12.3, §12.4).
+"""General capability: place a library item on a plate (ADR-0007; v4 §9.1, AD-10).
 
 Positions are given in the plate's own face coordinates, the same as its flat pattern: u horizontal, v up the
 plate, origin at the lower-left corner of the plate outline (inner face). Each mounting becomes general plan
@@ -19,7 +19,7 @@ import math
 from dataclasses import dataclass, field
 
 from iaiep.cad.plan import BoughtIn, Cut, Plate, Region, Section, Tube, Vec3
-from iaiep.edm.library import NozzleItem, WallOpeningItem
+from iaiep.ekm.library import NozzleItem, WallOpeningItem
 
 Point2 = tuple[float, float]
 CUT_MARGIN_MM = 1.0  # the cutting prism starts and ends this far outside the plate

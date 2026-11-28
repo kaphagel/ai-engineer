@@ -1,4 +1,4 @@
-"""Template: generic weldment from an operation plan (ADR-0005; spec §12.1, GE-04).
+"""Template: generic weldment from an operation plan (ADR-0005, ADR-0008; v4 §9.1, GE-04).
 
 Executes the plan (iaiep_worker.operations), measures the model, and produces the BOM, flat patterns, drawing
 and exports. Everything equipment-specific (geometry, part descriptions, dimensions, notes) comes from the plan;
@@ -19,7 +19,7 @@ from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 V = App.Vector
 
@@ -46,6 +46,7 @@ def run(job, out_dir):
     bom = plate_bom + _profile_bom(profiles, start=len(plate_bom))
     bom += _fitting_bom(fittings, start=len(bom))
     bom += _bought_in_bom(bought, start=len(bom))
+    _add_identities(bom, {p["name"]: p["spec"] for p in parts})
     flat_patterns = _write_flat_patterns(plate_bom, title_block["drawing_number"], out_dir)
     dw.log("model, measurements and flat patterns done")
     drawing_result = _make_drawing(doc, ordered, plan["drawing"], bom, measurements)
@@ -224,6 +225,14 @@ def _overlaps(group_a, group_b):
 
 
 # --- BOM and flat patterns ---------------------------------------------------------------------
+
+
+def _add_identities(bom, specs):
+    """Every BOM item lists the UUIDs of its parts and their reference designations (ADR-0008)."""
+    for item in bom:
+        names = item.get("parts") or item["panels"]
+        item["part_uuids"] = [specs[n]["uuid"] for n in names]
+        item["reference_designations"] = sorted({specs[n].get("reference_designation") or "" for n in names} - {""})
 
 
 def _plate_bom(plates):

@@ -1,6 +1,6 @@
 # Spike: FreeCAD headless model and drawing generation
 
-Throw-away code for Phase 0 (spec §25). The results and decisions are recorded in [ADR-0001](../../doc/adr/0001-freecad-headless-execution.md).
+Throw-away code for Phase 0 (archived spec v3.0 §25). The results and decisions are recorded in [ADR-0001](../../doc/adr/0001-freecad-headless-execution.md).
 
 ## Run
 

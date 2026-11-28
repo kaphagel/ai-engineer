@@ -9,7 +9,7 @@ from iaiep.cad.placement import face_frame, place_nozzle, place_wall_opening
 from iaiep.cad.plan import Plate
 from iaiep.cad.plan_geometry import volume
 from iaiep.cad.shell import Wall, rectangles, shell_from_sections
-from iaiep.edm.library import NozzleItem, WallOpeningItem
+from iaiep.ekm.library import NozzleItem, WallOpeningItem
 
 WALLS = [Wall(0, "S", "side"), Wall(1, "E", "end"), Wall(2, "N", "side"), Wall(3, "W", "end")]
 
@@ -49,7 +49,8 @@ def test_a_ruled_face_that_is_not_planar_is_refused() -> None:
 
 DOOR = WallOpeningItem.model_validate(
     {
-        "schema_version": 1,
+        "schema_version": 2,
+        "uuid": "00000000-0000-4000-8000-000000000001",
         "id": "test.door",
         "revision": "A",
         "kind": "standard_product",
@@ -111,7 +112,8 @@ def _dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
 
 NOZZLE = NozzleItem.model_validate(
     {
-        "schema_version": 1,
+        "schema_version": 2,
+        "uuid": "00000000-0000-4000-8000-000000000002",
         "id": "test.level-stud",
         "revision": "A",
         "description": "Level indicator",

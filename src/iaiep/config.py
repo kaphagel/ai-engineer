@@ -1,6 +1,6 @@
 """Runtime configuration read from environment variables.
 
-Endpoints, models and keys are never hard-coded (spec §27.2); they come from the environment
+Endpoints, models and keys are never hard-coded (v4 §12.2); they come from the environment
 (the Dev Container sets them from docker-compose.yml and the git-ignored .env).
 """
 

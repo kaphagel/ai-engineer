@@ -53,6 +53,14 @@ def test_extracted_values_and_decisions_drive_the_hopper(
     assert _size(run, not_sticky).parameters.height_mm.value < p.height_mm.value
 
 
+def test_the_sized_hopper_has_the_identity_of_the_sizing_not_of_the_base_case(
+    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
+) -> None:
+    case = _size(run, sizing)
+    assert case.uuid == sizing.uuid != HopperCase.load(SIZING.parent / sizing.base_case).uuid
+    assert case.designations == sizing.designations
+
+
 def test_an_unsettled_critical_field_needs_a_decision(
     run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
 ) -> None:

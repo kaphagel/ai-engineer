@@ -1,4 +1,4 @@
-"""Hopper input set from the requirement-analysis result (spec §1.2 F-3 → hopper; doc/tsd-hopper-mapping.md).
+"""Hopper input set from the requirement-analysis result (Appendix B.2 F-3 → hopper; doc/tsd-hopper-mapping.md).
 
     iaiep-hopper-size EXTRACTION_DIR --sizing SIZING.toml --out DIR
 
@@ -25,13 +25,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from iaiep_esp.hopper.edm import derived_edm
+from iaiep.designation import Designations
+from iaiep_esp.hopper.ekm import derived_ekm
 from iaiep_esp.hopper.inputs import HopperCase
 
-SIZING_SCHEMA_VERSION = 1
+SIZING_SCHEMA_VERSION = 2
 CLASSIFICATIONS = ("public", "internal", "confidential", "restricted")
 
 # Extraction fields the sizing needs (all critical in the draft target).
@@ -104,6 +106,8 @@ class SizingRules(_Model):
 
 class HopperSizing(_Model):
     schema_version: int
+    uuid: UUID  # the hopper this sizing is for; the base case's identity is not reused (ADR-0008)
+    designations: Designations = {}
     data_classification: str = Field(pattern="^(public|internal|confidential|restricted)$")
     base_case: str = Field(min_length=1)  # path relative to the sizing file
     esp: EspSizing
@@ -203,6 +207,7 @@ def size_hopper(
 
     data = base.model_dump()
     data["data_classification"] = classification
+    data["uuid"], data["designations"] = sizing.uuid, sizing.designations
     data["design_basis"]["min_valley_angle_deg"] = {
         "value": min_valley,
         "source": f"{rule}: minimum valley angle for {'sticky' if sticky else 'non-sticky'} dust",
@@ -248,7 +253,7 @@ def size_hopper(
         except ValidationError as e:
             tried.append(f"{height:g} mm: {e.errors()[0]['msg']}")
         else:
-            derived = derived_edm(case)[0].values()
+            derived = derived_ekm(case)[0].values()
             valley, capacity = float(derived["valley_angle_deg"]), float(derived["capacity_m3"])  # type: ignore[arg-type]
             if valley >= min_valley and capacity >= required_m3:
                 break

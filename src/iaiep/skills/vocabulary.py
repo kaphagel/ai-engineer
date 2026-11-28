@@ -1,7 +1,7 @@
-"""Platform vocabulary of tool and permission identifiers, ``<resource>.<action>`` (spec §6.8.3, §16).
+"""Platform vocabulary of tool and permission identifiers, ``<resource>.<action>`` (v4 §8.3, §12.2; Appendix C.5).
 
-Skill manifests may use only these identifiers. Server-side authorization (Phase 2) uses the same list. Domain
-tools are listed here until domain packages can register their own (Phase 4).
+Skill manifests may use only these identifiers. Server-side authorization (v4 Phase 1) uses the same list. Domain
+tools are listed here until domain packages can register their own (v4 §13).
 """
 
 VOCABULARY = frozenset(
@@ -20,7 +20,7 @@ VOCABULARY = frozenset(
         "esp.hopper.validate_input_set",
         "esp.hopper.resolve_rules",
         "esp.hopper.calculate",
-        "esp.hopper.build_design_model",
+        "esp.hopper.build_ekm_record",
         "esp.hopper.key_values",
         "esp.hopper.build_operation_plan",
     }

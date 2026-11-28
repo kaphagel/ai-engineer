@@ -1,8 +1,8 @@
-"""Generic rule engine (ADR-0007; spec §10.7.1, §11.2): evaluates rule packages on a set of values.
+"""Generic rule engine (ADR-0007; v4 §8.3, §9.4): evaluates rule packages on a set of values.
 
 Rules run in dependency order (a rule runs after the rules that derive its inputs); a cycle is an error. A rule
 whose inputs are neither given nor derived is not run and is listed as unavailable.
-Values given by the caller (specified, selected or assumed in the design model) always win: a rule whose
+Values given by the caller (specified, selected or assumed in the EKM record) always win: a rule whose
 output is already given is not run and is reported as overridden. ``solve`` rules use bisection inside
 their bracket and report the number of iterations. Constraints are evaluated after all values exist.
 """

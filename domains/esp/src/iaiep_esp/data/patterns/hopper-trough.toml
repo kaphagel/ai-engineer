@@ -5,6 +5,7 @@ rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
 [[elements]]
 id = "shell"
+designations = { product = "-SH1" }
 capability = "shell_from_sections"
 assembly = "Hopper shell"
 
@@ -33,6 +34,7 @@ walls = [
 
 [[elements]]
 id = "tier_beams"
+designations = { product = "-BM1" }
 capability = "edge_members"
 assembly = "Hopper shell"
 sequence = 1
@@ -51,6 +53,7 @@ zone_label = "{kind} wall tier {tier}"
 
 [[elements]]
 id = "top_beams"
+designations = { product = "-BM2" }
 capability = "edge_members"
 assembly = "Hopper shell"
 sequence = 2
@@ -70,6 +73,7 @@ zone_label = "{kind} wall tier {tier}"
 
 [[elements]]
 id = "supports"
+designations = { product = "-SU1" }
 capability = "column_stubs"
 assembly = "Supports"
 sequence = 4
@@ -99,9 +103,10 @@ base_name = "BasePlate-{tag}"
 base_role = "base plate"
 base_description = "Base plate at support"
 
-# Simplified support bracket (ADR-0004) as a layout of plates; sizes and counts come from the design model.
+# Simplified support bracket (ADR-0004) as a layout of plates; sizes and counts come from the EKM record.
 [[elements]]
 id = "brackets"
+designations = { product = "-BR1" }
 capability = "wall_brackets"
 assembly = "Supports"
 sequence = 5
@@ -132,6 +137,7 @@ bar = { a = "beside", n = ["wall(z_bottom + level)", "wall(z_bottom + level) + l
 
 [[elements]]
 id = "stiffeners"
+designations = { product = "-ST1" }
 capability = "face_pattern"
 assembly = "Hopper shell"
 sequence = 3
@@ -152,6 +158,7 @@ zone_label = "{kind} wall tier {tier}"
 
 [[elements]]
 id = "bracing"
+designations = { product = "-BC1" }
 capability = "spans"
 assembly = "Bracing"
 sequence = 6

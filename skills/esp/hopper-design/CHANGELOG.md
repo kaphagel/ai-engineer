@@ -1,5 +1,10 @@
 # Changelog: esp.hopper-design
 
+## 0.4.0 – 2026-11-28 (draft)
+
+- Breaking (0.x: minor bump): adopted the v4.0 system description (ADR-0008). The design model is now an EKM record: tool `esp.hopper.build_design_model` renamed `esp.hopper.build_ekm_record`, output `candidate.design_model` renamed `candidate.ekm_record` (output schema 0.2.0). Input set schema version 2 (UUID and designations; input schema 0.2.0). Plan parts carry persistent UUIDs and reference designations; worker template `weldment` >=0.4.0.
+- References point to the v4.0 system description and its appendices.
+
 ## 0.3.1 – 2026-11-28 (draft)
 
 - Limitations: accessories are now library items placed from the input set (ADR-0007 step 4). Procedure unchanged.

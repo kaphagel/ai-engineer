@@ -1,6 +1,6 @@
 # Spike: LLM tool calling with schema-validated output
 
-Throw-away code for Phase 0 (spec §25). Results and decisions: [ADR-0002](../../doc/adr/0002-llm-tool-calling.md).
+Throw-away code for Phase 0 (archived spec v3.0 §25). Results and decisions: [ADR-0002](../../doc/adr/0002-llm-tool-calling.md).
 
 Synthetic data only.
 

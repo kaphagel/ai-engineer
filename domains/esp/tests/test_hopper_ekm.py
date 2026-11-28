@@ -1,4 +1,4 @@
-"""The hopper as an EDM (ADR-0007): rules as data, general capabilities, the drawing layout and the saved regression
+"""The hopper as an EKM (ADR-0007): rules as data, general capabilities, the drawing layout and the saved regression
 plans (``golden/hopper_plans.json``, recorded when the programmed generator was removed; it had been shown equal
 to the capabilities within 0.0011 mm on 9 cases)."""
 
@@ -11,10 +11,10 @@ import pytest
 
 from iaiep.cad.build import build
 from iaiep.cad.plan import Plate, Profile, Tube
-from iaiep.edm.library import find_items
-from iaiep.edm.model import Edm, Status, derive
+from iaiep.ekm.library import find_items
+from iaiep.ekm.model import EkmRecord, Status, derive
 from iaiep.rules.engine import run_tests
-from iaiep_esp.hopper.edm import DATA, derived_edm, rule_packages
+from iaiep_esp.hopper.ekm import DATA, derived_ekm, rule_packages
 from iaiep_esp.hopper.inputs import HopperCase
 from iaiep_esp.hopper.key_values import key_values
 from iaiep_esp.hopper.plan import build_plan
@@ -42,18 +42,18 @@ def variant(changes: dict[str, Any]) -> HopperCase:
 
 def test_bracing_that_does_not_fit_between_the_walls_is_refused() -> None:
     """A pyramid narrower than the bracing positions: the old generator placed tubes outside the hopper."""
-    edm, _ = derived_edm(variant(VARIANTS["square outlet"]))
+    ekm, _ = derived_ekm(variant(VARIANTS["square outlet"]))
     with pytest.raises(ValueError, match="no wall in direction"):
-        build(edm)
+        build(ekm)
 
 
 def test_derived_values_carry_their_rule_and_inputs() -> None:
-    edm, evaluation = derived_edm(variant({}))
-    angle = edm.parameters["valley_angle_deg"]
+    ekm, evaluation = derived_ekm(variant({}))
+    angle = ekm.parameters["valley_angle_deg"]
     assert angle.status is Status.DERIVED and angle.rule == "valley-angle@0.1.0"
     assert "inner_top_length_mm" in angle.inputs
     assert angle.value == pytest.approx(key_values(variant({}).parameters).valley_angle_deg, abs=1e-9)
-    assert edm.parameters["height_mm"].status is Status.SPECIFIED
+    assert ekm.parameters["height_mm"].status is Status.SPECIFIED
     assert {c.rule: c.passed for c in evaluation.constraints} == {
         "tiers-fill-height@0.1.0": True,
         "min-valley-angle@0.1.0": True,
@@ -70,8 +70,8 @@ def test_every_esp_rule_package_and_library_item_is_valid_and_its_rule_tests_pas
 
 def test_the_casing_example_builds_with_the_same_machinery() -> None:
     """Second sub-system (ADR-0007 step 1): vertical casing walls with two standard doors, no casing code."""
-    edm, evaluation = derive(Edm.load(EXAMPLES / "casing_wall_synthetic.toml"), rule_packages())
-    built = build(edm, find_items(DATA / "library"))
+    ekm, evaluation = derive(EkmRecord.load(EXAMPLES / "casing_wall_synthetic.toml"), rule_packages())
+    built = build(ekm, find_items(DATA / "library"))
     assert len(built.plates) == 12 and not evaluation.failed_constraints
     roles = [p.role for p in built.profiles]
     assert roles.count("beam") == 8 and roles.count("stiffener") == 48  # same capabilities as the hopper
@@ -141,9 +141,9 @@ def _flat(values: Any) -> list[float]:
 )
 def test_the_rules_adapt_the_design_to_a_change_of_size(changes: dict[str, Any]) -> None:
     case = variant(changes)
-    edm, evaluation = derived_edm(case)
+    ekm, evaluation = derived_ekm(case)
     plan = build_plan(case)  # raises if a member does not fit its plate
-    grid_y = edm.parameters["support_grid_y_mm"]
+    grid_y = ekm.parameters["support_grid_y_mm"]
     assert grid_y.status is Status.DERIVED
     assert grid_y.value == pytest.approx(
         [-(case.parameters.top_width_outside_mm.value / 2 + 100), case.parameters.top_width_outside_mm.value / 2 + 100]

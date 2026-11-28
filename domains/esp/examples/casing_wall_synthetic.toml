@@ -1,11 +1,15 @@
-# Engineering Design Model: ESP casing walls with two inspection doors. SYNTHETIC example (spec D-16).
+# EKM record (ADR-0008): ESP casing walls with two inspection doors. SYNTHETIC example (spec D-16).
 # Second sub-system of ADR-0007 steps 1-2: built from the same machinery as the hopper (shell from sections,
 # row beams and stiffeners, library items placed on a panel, opening cuts), with no casing-specific code.
 #
 #   uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml \
-#       --rules domains/esp/src/iaiep_esp/data/rules --library domains/esp/src/iaiep_esp/data/library --out out/casing
-schema_version = 1
+#       --rules domains/esp/src/iaiep_esp/data/rules --library domains/esp/src/iaiep_esp/data/library \
+#       --policies domains/esp/src/iaiep_esp/data/designation-policies --out out/casing
+schema_version = 2
+uuid = "4205491d-0250-49d8-9db7-4474ba5d8b39"
 id = "casing-synthetic"
+designations = { product = "-CS1" }
+designation_policy = "esp.designation-draft"
 domain = "esp"
 data_classification = "public"
 rule_packages = ["esp.casing-shell"]
@@ -57,6 +61,7 @@ source = "synthetic"
 
 [[elements]]
 id = "walls"
+designations = { product = "-WL1" }
 capability = "shell_from_sections"
 assembly = "Casing walls"
 
@@ -81,6 +86,7 @@ walls = [
 # Row beams and stiffeners: the same capabilities as the hopper's tier beams and stiffeners, other data.
 [[elements]]
 id = "row_beams"
+designations = { product = "-BM1" }
 capability = "edge_members"
 assembly = "Casing walls"
 
@@ -97,6 +103,7 @@ zone_label = "{kind} wall row {tier}"
 
 [[elements]]
 id = "stiffeners"
+designations = { product = "-ST1" }
 capability = "face_pattern"
 assembly = "Casing walls"
 
@@ -113,6 +120,7 @@ zone_label = "{kind} wall row {tier}"
 # Two doors of the same standard product: the door keeps its size; only its position is chosen.
 [[components]]
 id = "door_side"
+designations = { product = "-DR1" }
 item = "esp.inspection-door-synthetic"
 revision = "A"
 assembly = "Casing walls"
@@ -122,6 +130,7 @@ placement = { element = "walls", part = "CasingSideRight-R1", u_mm = 2250, v_mm 
 
 [[components]]
 id = "door_end"
+designations = { product = "-DR2" }
 item = "esp.inspection-door-synthetic"
 revision = "A"
 assembly = "Casing walls"

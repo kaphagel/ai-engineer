@@ -1,4 +1,4 @@
-"""Results of deterministic engineering checks (spec §11, §12.7, §14)."""
+"""Results of deterministic engineering checks (v4 §11.1, §11.3)."""
 
 from enum import StrEnum
 

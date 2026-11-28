@@ -1,4 +1,4 @@
-"""Comparison of a generated hopper with an issued reference design (spec §1.2, F-1/F-2).
+"""Comparison of a generated hopper with an issued reference design (Appendix B.1, F-1/F-2).
 
 Informational: it lists differences for the engineering owner's review. It does not decide whether
 a difference is acceptable. Reference data is confidential (D-15) and is never committed.

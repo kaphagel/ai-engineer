@@ -1,4 +1,4 @@
-"""Engineering rules as data (ADR-0007; spec §11.2): the rule file format.
+"""Engineering rules as data (ADR-0007; v4 §9.4): the rule file format.
 
 A rule package holds the rules of one sub-assembly (for example the hopper shell) as TOML. Every rule has
 an ID, a version, a type, its formula as a restricted expression (``iaiep.rules.expressions``), the unit of
@@ -6,11 +6,11 @@ its result, a source and an approval state, and may carry test cases. Rule types
 
 - ``equation``: ``output`` = ``expression``.
 - ``solve``: ``output`` is the value ``x`` in ``bracket`` that satisfies ``equation`` (``lhs == rhs``), found
-  by bisection to ``tolerance``; for relations that cannot be written as an explicit formula (spec §10.7.1).
+  by bisection to ``tolerance``; for relations that cannot be written as an explicit formula.
 - ``constraint``: ``expression`` must be true; a constraint that is not approved is reported as such.
 
-``applies_if`` (an expression) limits a rule to the cases it is meant for. A value given in the design model
-always wins over a rule that would derive it (spec §10.7: a derived value never overwrites a specified one).
+``applies_if`` (an expression) limits a rule to the cases it is meant for. A value given in the EKM record
+always wins over a rule that would derive it (Appendix C.4: a derived value never overwrites a specified one).
 """
 
 import tomllib

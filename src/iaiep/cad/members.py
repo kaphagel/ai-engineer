@@ -1,4 +1,4 @@
-"""General structural capabilities on plate shells (ADR-0007 step 2; spec §12.3).
+"""General structural capabilities on plate shells (ADR-0007 step 2; v4 §9.1).
 
 Each capability places members or plates relative to the plates of a shell built earlier (its *host*):
 
@@ -27,7 +27,7 @@ from typing import Any
 from iaiep.cad.placement import Zone as ComponentZone
 from iaiep.cad.plan import Plate, Profile, Section, Tube, Vec3
 from iaiep.cad.shell import Shell, ShellPanel
-from iaiep.edm.model import Section as CatalogueSection
+from iaiep.ekm.model import Section as CatalogueSection
 from iaiep.rules.expressions import evaluate
 
 TOL = 1e-6

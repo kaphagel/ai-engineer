@@ -1,1 +1,1 @@
-"""AI skill layer (spec §6.8): package loading and validation; Phase 1 runs skills directly, without a registry."""
+"""AI skill layer (v4 §8.3, Appendix C.5): package loading and validation; skills run directly, without a registry."""

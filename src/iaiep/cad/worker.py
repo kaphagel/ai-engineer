@@ -1,4 +1,4 @@
-"""Client side of the FreeCAD CAD worker (spec §12.6, §28): runs one job in the worker container.
+"""Client side of the FreeCAD CAD worker (v4 §9.1, §12.3; ADR-0001): runs one job in the worker container.
 
 The worker never imports platform code and the platform never imports worker code; they exchange
 job.json and result.json plus output files. Files are copied in and out of the container with

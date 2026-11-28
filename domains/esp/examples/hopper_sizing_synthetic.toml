@@ -1,7 +1,9 @@
 # Hopper sizing for the requirement-analysis demo: SYNTHETIC example data (spec D-16).
 # Used with the synthetic case skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1.
 #   uv run iaiep-hopper-size EXTRACTION_DIR --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out DIR
-schema_version = 1
+schema_version = 2
+uuid = "10abc8d8-9dd0-42e0-bb14-6ecbb23d3aab"  # the hopper being sized (not the base case's)
+designations = { product = "-HP1" }
 data_classification = "public"
 base_case = "hopper_synthetic.toml"  # material, profiles, stiffening, supports, drawing standard
 
@@ -17,7 +19,7 @@ slot_width_inside_mm = { value = 400, source = "synthetic: drag chain conveyor s
 [decisions]
 "mechanical.sticky_dust" = { value = true, by = "engineering owner (synthetic)", reason = "the specification says the ash may become sticky at start-up; design for sticky dust" }
 
-# Sizing rules: ASSUMED for the demo, not approved (spec §30.2, E-02; doc/tsd-hopper-mapping.md Q1-Q5).
+# Sizing rules: ASSUMED for the demo, not approved (Appendix C.6, E-02; doc/tsd-hopper-mapping.md Q1-Q5).
 [rules]
 approved = false
 source = "assumed for the demo"

@@ -1,0 +1,26 @@
+# Designation policy for ESP equipment: DRAFT (ADR-0008, E-06 open).
+# The letter codes below are IAIEP PLACEHOLDERS chosen to make the mechanism testable. They are NOT the
+# classification of IEC 81346-2 or any industry convention (RDS-PP, KKS); a designation that passes this policy
+# is not claimed to comply with IEC 81346. The engineering owner replaces this file when E-06 is decided (P0-2).
+id = "esp.designation-draft"
+status = "draft"
+source = "IAIEP placeholder codes, ADR-0008; not checked against IEC 81346"
+
+[codes.product]
+HP = "hopper"
+CS = "casing"
+SH = "plate shell"
+WL = "wall"
+BM = "beam"
+ST = "stiffener"
+SU = "support"
+BR = "bracket"
+BC = "bracing"
+DR = "inspection door"
+LI = "level indicator"
+
+[codes.function]
+
+[codes.location]
+
+[codes.type]

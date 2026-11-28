@@ -1,4 +1,4 @@
-"""Unit conversion for extracted values (spec §10.5). Deliberately small: linear conversions within one quantity
+"""Unit conversion for extracted values (v4 §10.4). Deliberately small: linear conversions within one quantity
 type, plus degrees Celsius. A unit that is not listed cannot be converted, and the caller must treat the value as
 not established rather than guess."""
 

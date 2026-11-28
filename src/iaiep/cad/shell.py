@@ -1,4 +1,4 @@
-"""General geometric capability: a plate shell from planar sections (ADR-0007; spec §12.3).
+"""General geometric capability: a plate shell from planar sections (ADR-0007; v4 §9.1).
 
 A shell is the ruled surface through closed horizontal section polygons at increasing levels, built from flat
 plates. Every polygon has the same number of vertices; edge i of one section is joined to edge i of the next.

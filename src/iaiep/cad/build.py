@@ -1,20 +1,22 @@
-"""Plan builder: EDM elements to operation-plan parts through general capabilities (ADR-0007; spec §12.3).
+"""Plan builder: EKM elements to operation-plan parts through general capabilities (ADR-0007, ADR-0008; v4 §9.1).
 
-Each element names a capability and gives its arguments (literal values or ``=expressions`` on the EDM
+Each element names a capability and gives its arguments (literal values or ``=expressions`` on the EKM
 parameters). The builder evaluates the arguments and calls the capability in element order; later elements may
 refer to earlier ones (for example stiffeners to the shell they stand on). It knows no equipment.
 """
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
+from uuid import UUID
 
 from iaiep.cad import members
 from iaiep.cad.placement import place
 from iaiep.cad.plan import BoughtIn, Cut, Plate, Profile, Region, Tube
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, shell_from_sections
-from iaiep.edm.library import LibraryItem
-from iaiep.edm.model import Edm, Element, resolve_args
+from iaiep.designation import Aspect
+from iaiep.ekm.library import LibraryItem
+from iaiep.ekm.model import EkmRecord, Element, part_uuid, resolve_args
 from iaiep.rules.expressions import Value, evaluate
 
 
@@ -37,22 +39,22 @@ class Built:
 Capability = Callable[[Element, dict[str, Any], Built, members.Context], None]
 
 
-def build(edm: Edm, library: Mapping[str, LibraryItem] | None = None) -> Built:
+def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> Built:
     """Build every element in order; right after an element, place the components (library items) on its
     plates, so that later elements can avoid them (members standing on a face are interrupted at components).
     Within each kind of part (plates, members, other plates) the parts follow the elements' ``sequence``
     (default: their order), then the components' parts; this fixes the order of the parts list."""
-    values: dict[str, Value] = edm.values()
+    values: dict[str, Value] = ekm.values()
     built = Built()
-    ctx = members.Context(catalogue=edm.sections, shells=built.shells)
+    ctx = members.Context(catalogue=ekm.sections, shells=built.shells)
     staged: list[tuple[int, int, list[Profile | Tube], list[Plate]]] = []
     component_profiles: list[Profile | Tube] = []
     component_fittings: list[Plate] = []
-    known = {e.id for e in edm.elements}
-    for c in edm.components:
+    known = {e.id for e in ekm.elements}
+    for c in ekm.components:
         if c.placement.element not in known:
             raise ValueError(f"component {c.id}: no element {c.placement.element!r}")
-    for index, element in enumerate(edm.elements):
+    for index, element in enumerate(ekm.elements):
         if element.capability not in CAPABILITIES:
             raise ValueError(f"element {element.id}: unknown capability {element.capability!r}")
         if element.when is not None and not evaluate(element.when, values):
@@ -60,11 +62,14 @@ def build(edm: Edm, library: Mapping[str, LibraryItem] | None = None) -> Built:
         before = len(built.plates)
         ctx.profiles, ctx.fittings = [], []
         CAPABILITIES[element.capability](element, resolve_args(element.args, values), built, ctx)
+        owner = (ekm.uuid_of(element), ekm.designation_of(element, Aspect.PRODUCT))
+        built.plates[before:] = _identify(built.plates[before:], *owner)
+        ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)
         sequence = element.sequence if element.sequence is not None else index
         staged.append((sequence, index, ctx.profiles, ctx.fittings))
         built.element_parts[element.id] = [p.name for p in [*built.plates[before:], *ctx.profiles, *ctx.fittings]]
         plates = {p.name: p for p in built.plates[before:]}
-        for c in (c for c in edm.components if c.placement.element == element.id):
+        for c in (c for c in ekm.components if c.placement.element == element.id):
             item = (library or {}).get(c.item)
             if item is None or item.revision != c.revision:
                 raise ValueError(f"component {c.id}: library item {c.item} rev {c.revision} not found")
@@ -77,6 +82,10 @@ def build(edm: Edm, library: Mapping[str, LibraryItem] | None = None) -> Built:
             u, v = (float(resolve_args(x, env)) for x in (where.u_mm, where.v_mm))
             tilt = None if where.axis_tilt_deg is None else float(resolve_args(where.axis_tilt_deg, env))
             placed = place(c.id, item, plates[where.part], u, v, tilt)
+            ident = (ekm.uuid_of(c), ekm.designation_of(c, Aspect.PRODUCT), c.id)
+            placed.bought_in = _identify(placed.bought_in, *ident)
+            placed.tubes = _identify(placed.tubes, *ident)
+            placed.plates = _identify(placed.plates, *ident)
             built.bought_in += placed.bought_in
             component_profiles += placed.tubes
             component_fittings += placed.plates
@@ -91,6 +100,18 @@ def build(edm: Edm, library: Mapping[str, LibraryItem] | None = None) -> Built:
     built.profiles += component_profiles
     built.fittings += component_fittings
     return built
+
+
+def _identify[P: Plate | Profile | Tube | BoughtIn](
+    parts: list[P], owner: UUID, designation: str | None, prefix: str = ""
+) -> list[P]:
+    """The parts with their persistent UUID and the owner's full product designation (ADR-0008). The UUID comes from
+    the owner's UUID and the part's name within the owner: a component's part names start with the component ID,
+    which is removed so that renaming the component keeps its parts' identities."""
+    update = {"reference_designation": designation}
+    return [
+        cast(P, p.model_copy(update={**update, "uuid": part_uuid(owner, p.name.removeprefix(prefix))})) for p in parts
+    ]
 
 
 def _shell(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:

@@ -9,7 +9,7 @@ description: >
 
 # FreeCAD worker (coding-agent skill)
 
-This is a skill for **coding assistants working on this repository**. It is not a platform skill: platform skills live in `skills/` and follow spec §6.8 and Appendix B.
+This is a skill for **coding assistants working on this repository**. It is not a platform skill: platform skills live in `skills/` and follow v4 §8.3 and Appendix C.5.
 
 The details and evidence are in the ADRs; this file only lists the rules that cause silent failures when forgotten. Record new FreeCAD findings in ADR-0001, not here.
 
@@ -23,7 +23,7 @@ The details and evidence are in the ADRs; this file only lists the rules that ca
 - The worker runs on **FreeCAD's own Python 3.11** (AppImage), the platform on Python 3.12. The worker never imports platform code and the platform never imports worker code; they exchange `job.json`, `result.json` and output files.
 - Every model the worker builds is checked against an **independent calculation** in the domain package. Do not make the checks use the worker's own geometry code.
 - Committed tests and examples use **synthetic data only**. Real reference data (`data/reference/`, `doc/drawings/`) is confidential (D-15) and git-ignored.
-- Drawings are always marked "DRAFT – NOT FOR FABRICATION" (spec §30.2).
+- Drawings are always marked "DRAFT – NOT FOR FABRICATION" (Appendix C.6).
 
 ## Rules that prevent silent failures
 
@@ -40,7 +40,7 @@ The details and evidence are in the ADRs; this file only lists the rules that ca
 11. Between PartDesign Bodies use `PartDesign::Boolean`, not `Part::Cut`/`Fuse`/`Common` (note 13).
 12. Do not use `FeaturePython` objects in files given to users: without our module they silently keep stale geometry (note 16, spikes/freecad-varset).
 13. STEP is AP242 via `Part.setStaticValue("write.step.schema", "AP242DIS")`.
-14. Template IDs and versions must match between `domains/esp/src/iaiep_esp/hopper/__init__.py`, `src/iaiep/cad/cli.py` (`WORKER_TEMPLATE`) and the worker template; plan schema versions between `src/iaiep/cad/plan.py` and `iaiep_worker/operations.py`.
+14. Template IDs and versions must match between `domains/esp/src/iaiep_esp/hopper/__init__.py`, `src/iaiep/cad/cli.py` (`WORKER_TEMPLATE`) and the worker template; plan schema versions between `src/iaiep/cad/plan.py` and `iaiep_worker/operations.py`. Every plan part has a persistent `uuid` (plan schema 3, ADR-0008); the worker stores it as the object property `IaiepUuid` and lists it on the BOM (`part_uuids`), and the checks `bom.identities` and `native.identities` verify both. Never derive a part's identity from FreeCAD object names.
 
 ## Containers
 
