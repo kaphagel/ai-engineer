@@ -1,0 +1,179 @@
+"""General geometric capabilities (ADR-0007): shell from sections and component placement."""
+
+import math
+
+import pytest
+
+from iaiep.cad.members import _interrupt
+from iaiep.cad.placement import face_frame, place_nozzle, place_wall_opening
+from iaiep.cad.plan import Plate
+from iaiep.cad.plan_geometry import volume
+from iaiep.cad.shell import Wall, rectangles, shell_from_sections
+from iaiep.edm.library import NozzleItem, WallOpeningItem
+
+WALLS = [Wall(0, "S", "side"), Wall(1, "E", "end"), Wall(2, "N", "side"), Wall(3, "W", "end")]
+
+
+def test_an_offset_outlet_needs_only_different_sections() -> None:
+    """A pyramid whose outlet is off-centre: no new code, only other section data."""
+    outlines = rectangles([400, 3000], [400, 2000], centres_x=[600, 0], centres_y=[-300, 0])
+    shell = shell_from_sections([0, 2000], outlines, [1000], WALLS, thickness=6, joint_gap=20)
+    assert [p.name for p in shell.panels] == ["S-T1", "E-T1", "N-T1", "W-T1", "S-T2", "E-T2", "N-T2", "W-T2"]
+    for p in shell.panels:
+        centroid = [sum(c[i] for c in p.points) / len(p.points) for i in range(3)]
+        assert p.normal[0] * centroid[0] + p.normal[1] * centroid[1] > 0  # outwards
+        assert all(abs(_dot(p.normal, _sub(q, p.points[0]))) < 1e-6 for q in p.points)  # planar
+    # The upper tier starts joint_gap above the joint, measured along each wall.
+    for p in shell.panels[4:]:
+        rise = math.sqrt(1 - p.normal[2] ** 2)
+        assert min(q[2] for q in p.points) == pytest.approx(1000 + 20 * rise)
+
+
+def test_a_wall_that_bends_inside_a_tier_gives_two_mitred_plates() -> None:
+    outlines = rectangles([2000, 2000, 4000], [1000, 1600, 2500])  # side walls one plane
+    shell = shell_from_sections([0, 800, 2000], outlines, [1200], WALLS, thickness=5)
+    names = [p.name for p in shell.panels]
+    assert names[:4] == ["S-T1", "E-T1-lower", "N-T1", "W-T1-lower"]
+    assert "E-T1-upper" in names and "S-T1-lower" not in names  # the side walls are one plane
+    assert set(shell.mitres) == {"E-T1-lower", "E-T1-upper", "W-T1-lower", "W-T1-upper"}
+
+
+def test_a_ruled_face_that_is_not_planar_is_refused() -> None:
+    twisted = [
+        [(-1000, -500), (1000, -500), (1000, 500), (-1000, 500)],
+        [(-900, -600), (1100, -400), (900, 600), (-1100, 400)],
+    ]
+    with pytest.raises(ValueError, match="not planar"):
+        shell_from_sections([0, 1000], twisted, [], WALLS, thickness=5)
+
+
+DOOR = WallOpeningItem.model_validate(
+    {
+        "schema_version": 1,
+        "id": "test.door",
+        "revision": "A",
+        "kind": "standard_product",
+        "description": "Door",
+        "designation": "D-1",
+        "mass_kg": 100,
+        "data_classification": "public",
+        "source": "test",
+        "approved": False,
+        "mounting": "wall_opening",
+        "opening": {"width_mm": 600, "height_mm": 800},
+        "envelope": {"width_mm": 800, "height_mm": 1000, "depth_mm": 100},
+        "clearance": {"width_mm": 800, "height_mm": 1000, "depth_mm": 500},
+    }
+)
+WALL = Plate(
+    name="Wall",
+    role="panel",
+    zone="Wall",
+    outline=[(0, 0, 0), (3000, 0, 0), (3000, 0, 2000), (0, 0, 2000)],
+    extrude=(0, -5, 0),
+    thickness_mm=5,
+    material="S235JR",
+    density_kg_m3=7850,
+    flat_pattern=True,
+    description="Wall",
+)
+
+
+def test_a_door_is_an_opening_an_envelope_outside_and_a_clearance_zone() -> None:
+    frame = face_frame(WALL)
+    assert frame.point(0, 0) == pytest.approx((0, 0, 0)) and frame.point(3000, 2000) == pytest.approx((3000, 0, 2000))
+    placed = place_wall_opening("door", DOOR, WALL, u=1000, v=900)
+    (cut,) = placed.cuts
+    (door,) = placed.bought_in
+    assert cut.target == "Wall" and cut.outline is not None and cut.extrude is not None
+    xs = sorted({p[0] for p in cut.outline})
+    zs = sorted({p[2] for p in cut.outline})
+    assert (xs, zs) == ([700, 1300], [500, 1300])
+    assert cut.extrude == pytest.approx((0, -7, 0))  # through the plate with a margin on both sides
+    assert {p[1] for p in door.outline} == {-5}  # envelope starts on the outer face
+    assert door.mass_kg == 100 and door.designation == "D-1"
+    (region,) = placed.regions
+    assert [s[0][1] for s in region.sections] == [-105, -605]
+
+
+def test_a_door_that_does_not_fit_on_its_plate_is_refused() -> None:
+    with pytest.raises(ValueError, match="outside the plate"):
+        place_wall_opening("door", DOOR, WALL, u=200, v=900)
+
+
+def _sub(a: tuple[float, float, float], b: tuple[float, float, float]) -> tuple[float, float, float]:
+    return a[0] - b[0], a[1] - b[1], a[2] - b[2]
+
+
+def _dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+NOZZLE = NozzleItem.model_validate(
+    {
+        "schema_version": 1,
+        "id": "test.level-stud",
+        "revision": "A",
+        "description": "Level indicator",
+        "designation": "LS-1",
+        "data_classification": "public",
+        "source": "test",
+        "approved": False,
+        "mounting": "nozzle",
+        "density_kg_m3": 7850,
+        "hole_clearance_mm": 2,
+        "pipe": {
+            "designation": "CHS 88.9x3.2",
+            "material": "S235",
+            "outer_diameter_mm": 88.9,
+            "wall_thickness_mm": 3.2,
+            "length_mm": 300,
+            "mass_per_m_kg": 6.76,
+        },
+        "flange": {"diameter_mm": 200, "thickness_mm": 20, "material": "S235"},
+        "instrument": {
+            "description": "Level probe",
+            "designation": "P-1",
+            "mass_kg": 5,
+            "diameter_mm": 120,
+            "length_mm": 250,
+            "withdrawal_mm": 600,
+        },
+        "shield": {
+            "ridge_above_axis_mm": 150,
+            "leg_width_mm": 150,
+            "length_mm": 500,
+            "thickness_mm": 4,
+            "opening_angle_deg": 90,
+            "material": "S235",
+        },
+    }
+)
+
+
+def test_a_nozzle_on_an_inclined_axis_has_its_hole_pipe_flange_instrument_and_shield() -> None:
+    placed = place_nozzle("stud", NOZZLE, WALL, u=1500, v=1000, tilt_deg=20)
+    (hole,) = placed.cuts
+    (pipe,) = placed.tubes
+    (probe,) = placed.bought_in
+    assert hole.outline is not None and hole.extrude is not None
+    # The axis points into the vessel (+y, away from the outer face at y = -5) and 20° downwards.
+    inward = (-pipe.direction[0], -pipe.direction[1], -pipe.direction[2])
+    assert inward == pytest.approx((0, math.cos(math.radians(20)), -math.sin(math.radians(20))))
+    assert pipe.origin[1] == pytest.approx(0)  # starts on the inner face
+    flange, *shield = placed.plates
+    assert flange.role == "flange" and len(shield) == 2
+    assert all(max(p[1] for p in leg.outline) >= -1e-9 for leg in shield)  # inside the vessel (y >= 0)
+    assert all(min(p[1] + leg.extrude[1] for p in leg.outline) >= -1e-6 for leg in shield)
+    assert probe.mass_kg == 5 and [r.id for r in placed.regions] == ["stud-withdrawal"]
+    assert volume(WALL, placed.cuts) < volume(WALL)
+
+
+def test_members_are_interrupted_where_they_cross_a_component() -> None:
+    zone = [[(-100.0, 400.0), (100.0, 400.0), (100.0, 900.0), (-100.0, 900.0)]]
+    assert _interrupt((0, 1500), (-30, 20), zone, 25, 50) == [(0, 375), (925, 1500)]
+    assert _interrupt((0, 1500), (200, 250), zone, 25, 50) == [(0, 1500)]  # beside it
+    assert (
+        _interrupt((0, 1500), (-30, 20), [[(-100.0, 10.0), (100.0, 10.0), (100.0, 1480.0), (-100.0, 1480.0)]], 25, 50)
+        == []
+    )

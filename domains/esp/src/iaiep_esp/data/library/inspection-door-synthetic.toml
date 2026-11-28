@@ -1,0 +1,16 @@
+# Library item: SYNTHETIC inspection door (invented sizes; real company doors live in the git-ignored
+# reference data). A standard product: fixed size, it does not scale with the casing or hopper.
+schema_version = 1
+id = "esp.inspection-door-synthetic"
+revision = "A"
+kind = "standard_product"
+description = "Inspection door (synthetic standard)"
+designation = "SYN-DOOR-700x1000"
+mass_kg = 120
+data_classification = "public"
+source = "synthetic example item"
+approved = false
+mounting = "wall_opening"
+opening = { width_mm = 700, height_mm = 1000 }
+envelope = { width_mm = 1000, height_mm = 1300, depth_mm = 150 }
+clearance = { width_mm = 1000, height_mm = 1300, depth_mm = 800 }

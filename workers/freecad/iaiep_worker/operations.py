@@ -1,4 +1,5 @@
-"""Generic executor of operation plans, version 1 (ADR-0005): plates, profiles, tubes and half-space cuts.
+"""Generic executor of operation plans, version 2 (ADR-0005, ADR-0007): plates, profiles, tubes, bought-in
+envelopes, and cuts by a half-space or a prism (openings).
 
 The plan is produced and validated on the platform (``iaiep.cad.plan``); this module only builds FreeCAD solids
 from it and knows nothing about the equipment. Object names are the part names with '-' replaced by '_'; the
@@ -11,7 +12,7 @@ import FreeCAD as App
 import Part
 
 V = App.Vector
-PLAN_SCHEMA_VERSION = 1
+PLAN_SCHEMA_VERSION = 2
 
 
 def execute(doc, plan):
@@ -21,7 +22,7 @@ def execute(doc, plan):
     shapes = {}
     for part in plan["parts"]:
         op = part["op"]
-        if op == "plate":
+        if op in ("plate", "bought_in"):
             shapes[part["name"]] = plate(part["outline"], part["extrude"])
         elif op == "profile":
             shapes[part["name"]] = profile(part)
@@ -31,7 +32,11 @@ def execute(doc, plan):
             raise ValueError(f"{part['name']}: unknown operation {op!r}")
     for cut in plan.get("cuts", []):
         target = cut["target"]
-        shapes[target] = shapes[target].cut(half_space(V(*cut["point"]), V(*cut["normal"])))
+        if cut.get("outline") is not None:
+            tool = plate(cut["outline"], cut["extrude"])
+        else:
+            tool = half_space(V(*cut["point"]), V(*cut["normal"]))
+        shapes[target] = shapes[target].cut(tool)
     objects = {}
     for name, shape in shapes.items():
         obj = doc.addObject("Part::Feature", name.replace("-", "_"))

@@ -1,0 +1,140 @@
+# Engineering Design Model: ESP casing walls with two inspection doors. SYNTHETIC example (spec D-16).
+# Second sub-system of ADR-0007 steps 1-2: built from the same machinery as the hopper (shell from sections,
+# row beams and stiffeners, library items placed on a panel, opening cuts), with no casing-specific code.
+#
+#   uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml \
+#       --rules domains/esp/src/iaiep_esp/data/rules --library domains/esp/src/iaiep_esp/data/library --out out/casing
+schema_version = 1
+id = "casing-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = ["esp.casing-shell"]
+
+[parameters]
+casing_length_mm = { value = 9000, unit = "mm", status = "specified", source = "synthetic" }
+casing_width_mm = { value = 5000, unit = "mm", status = "specified", source = "synthetic" }
+casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic" }
+row_heights_mm = { value = [2000, 2000, 2000], unit = "mm", status = "specified", source = "synthetic" }
+plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+panel_gap_mm = { value = 20, unit = "mm", status = "specified", source = "synthetic" }
+material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
+material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
+door_sill_above_row_mm = { value = 400, unit = "mm", status = "selected", rationale = "synthetic: reachable from a walkway at the row joint" }
+row_beam_extensions_mm = { value = [0, 0], unit = "mm", status = "specified", source = "synthetic" }
+stiffener_layouts = { status = "assumed", source = "synthetic draft spacing", value = [
+  { kind = "side", position = "bottom", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "side", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "side", position = "top", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "end", position = "bottom", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "end", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "end", position = "top", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+] }
+
+# Rolled sections (synthetic catalogue values, not checked).
+[sections.UPN160]
+kind = "channel"
+designation = "UPN 160"
+standard = "EN 10279"
+material = "S355JR EN 10025-2"
+depth_mm = 160
+width_mm = 65
+web_thickness_mm = 7.5
+flange_thickness_mm = 10.5
+mass_per_m_kg = 18.8
+source = "synthetic"
+
+[sections.L75x50x6]
+kind = "angle"
+designation = "L 75x50x6"
+standard = "EN 10056-1"
+material = "S355JR EN 10025-2"
+depth_mm = 75
+width_mm = 50
+web_thickness_mm = 6
+flange_thickness_mm = 6
+mass_per_m_kg = 5.65
+source = "synthetic"
+
+[[elements]]
+id = "walls"
+capability = "shell_from_sections"
+assembly = "Casing walls"
+
+[elements.args]
+levels = "=casing_levels_mm"
+sections = { rectangles = { lengths = "=casing_lengths_mm", widths = "=casing_widths_mm" } }
+divisions = "=row_joints_mm"
+thickness_mm = "=plate_thickness_mm"
+joint_gap_mm = "=panel_gap_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}-R{tier}"
+description = "Casing {kind} wall panel, row {tier}"
+description_mixed = "Casing {kind} wall panel"
+walls = [
+  { edge = 2, name = "CasingSideLeft", kind = "side" },
+  { edge = 0, name = "CasingSideRight", kind = "side" },
+  { edge = 1, name = "CasingOutlet", kind = "end" },
+  { edge = 3, name = "CasingInlet", kind = "end" },
+]
+
+# Row beams and stiffeners: the same capabilities as the hopper's tier beams and stiffeners, other data.
+[[elements]]
+id = "row_beams"
+capability = "edge_members"
+assembly = "Casing walls"
+
+[elements.args]
+host = "walls"
+at = "joints"
+profiles = { side = "UPN160", end = "UPN160" }
+extensions = { side = "=row_beam_extensions_mm", end = "=row_beam_extensions_mm" }
+role = "beam"
+mark_prefix = "B"
+description = "Row beam"
+name = "Beam-{wall}-J{tier}"
+zone_label = "{kind} wall row {tier}"
+
+[[elements]]
+id = "stiffeners"
+capability = "face_pattern"
+assembly = "Casing walls"
+
+[elements.args]
+host = "walls"
+layouts = "=stiffener_layouts"
+extend_over = ["row_beams"]
+role = "stiffener"
+mark_prefix = "S"
+description = "Stiffener"
+name = "Stiff-{plate}-{k:02d}"
+zone_label = "{kind} wall row {tier}"
+
+# Two doors of the same standard product: the door keeps its size; only its position is chosen.
+[[components]]
+id = "door_side"
+item = "esp.inspection-door-synthetic"
+revision = "A"
+assembly = "Casing walls"
+status = "selected"
+rationale = "synthetic: access to the inlet field, bottom row, between two stiffeners"
+placement = { element = "walls", part = "CasingSideRight-R1", u_mm = 2250, v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
+
+[[components]]
+id = "door_end"
+item = "esp.inspection-door-synthetic"
+revision = "A"
+assembly = "Casing walls"
+status = "selected"
+rationale = "synthetic: access to the outlet end, middle row, between two stiffeners"
+placement = { element = "walls", part = "CasingOutlet-R2", u_mm = 1875, v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
+
+[drawing]
+title = "ESP CASING WALLS"
+subtitle = "Synthetic example (ADR-0007 step 1)"
+drawing_number = "P0000-ESP-CAS-DWG-0001"
+revision_index = "A"
+date_of_issue = "2026-11-27"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"

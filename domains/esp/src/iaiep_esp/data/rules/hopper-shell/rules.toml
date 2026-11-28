@@ -1,0 +1,120 @@
+# Rule package: hopper shell (wall panels). Prototype draft rules (ADR-0007), not approved.
+# They reproduce the construction of ADR-0004 one for one. The engineering owner revises them (E-02);
+# a change here is a rule-version change, not a code change.
+schema_version = 1
+id = "esp.hopper-shell"
+version = "0.1.0"
+sub_assembly = "Hopper shell"
+description = "Inner surface of a trough hopper from the outside top size, the slot and the end wall's vertical part; sections and tier joints for the shell capability; wall slopes and valley angle."
+source = "prototype draft rule (ADR-0007), construction of ADR-0004"
+approved = false
+
+[[rules]]
+id = "inner-top-width"
+type = "solve"
+description = "Inside top width: the outer plate face lies plate thickness / sin(side wall slope) further out horizontally than the inner face."
+output = "inner_top_width_mm"
+unit = "mm"
+equation = "x == top_width_outside_mm - 2 * plate_thickness_mm / sin(atan2(height_mm, (x - slot_width_inside_mm) / 2))"
+bracket = ["slot_width_inside_mm", "top_width_outside_mm"]
+source = "geometric relation (exact)"
+tests = [
+  { given = { top_width_outside_mm = 3800, plate_thickness_mm = 5, height_mm = 4200, slot_width_inside_mm = 400 }, expect = 3789.2167044, tolerance = 1e-6 },
+]
+
+[[rules]]
+id = "inner-top-length"
+type = "solve"
+description = "Inside top length: as the width, with the slope of the sloped part of the end walls."
+output = "inner_top_length_mm"
+unit = "mm"
+equation = "x == top_length_outside_mm - 2 * plate_thickness_mm / sin(atan2(height_mm - end_wall_vertical_height_mm, (x - slot_length_inside_mm) / 2))"
+bracket = ["slot_length_inside_mm", "top_length_outside_mm"]
+source = "geometric relation (exact)"
+tests = [
+  { given = { top_length_outside_mm = 8000, plate_thickness_mm = 5, height_mm = 4200, end_wall_vertical_height_mm = 1200, slot_length_inside_mm = 6500 }, expect = 7989.6963875, tolerance = 1e-6 },
+]
+
+[[rules]]
+id = "shell-levels"
+type = "equation"
+description = "Levels of the inner sections: the slot, the top of the vertical end wall part (if any), the top."
+output = "shell_levels_mm"
+unit = "mm"
+expression = "[0, end_wall_vertical_height_mm, height_mm] if end_wall_vertical_height_mm > 0 else [0, height_mm]"
+
+[[rules]]
+id = "shell-lengths"
+type = "equation"
+description = "Inner length at each section level: the slot length up to the top of the vertical end wall part, then the inside top length."
+output = "shell_lengths_mm"
+unit = "mm"
+expression = "[slot_length_inside_mm, slot_length_inside_mm, inner_top_length_mm] if end_wall_vertical_height_mm > 0 else [slot_length_inside_mm, inner_top_length_mm]"
+
+[[rules]]
+id = "shell-widths"
+type = "equation"
+description = "Inner width at each section level: the side walls are one plane from the slot to the top."
+output = "shell_widths_mm"
+unit = "mm"
+expression = "[slot_width_inside_mm, slot_width_inside_mm + (inner_top_width_mm - slot_width_inside_mm) * end_wall_vertical_height_mm / height_mm, inner_top_width_mm] if end_wall_vertical_height_mm > 0 else [slot_width_inside_mm, inner_top_width_mm]"
+
+[[rules]]
+id = "tier-joints"
+type = "equation"
+description = "Levels of the joints between tiers, from the tier heights (bottom first)."
+output = "tier_joints_mm"
+unit = "mm"
+expression = "cumsum(tier_heights_mm)[:-1]"
+tests = [{ given = { tier_heights_mm = [1200, 1500, 1500] }, expect = [1200, 2700] }]
+
+[[rules]]
+id = "side-wall-slope"
+type = "equation"
+description = "Side wall angle to the horizontal."
+output = "side_wall_slope_deg"
+unit = "deg"
+expression = "degrees(atan2(height_mm, (inner_top_width_mm - slot_width_inside_mm) / 2))"
+
+[[rules]]
+id = "end-wall-slope"
+type = "equation"
+description = "Angle of the sloped part of the end walls to the horizontal."
+output = "end_wall_slope_deg"
+unit = "deg"
+expression = "degrees(atan2(height_mm - end_wall_vertical_height_mm, (inner_top_length_mm - slot_length_inside_mm) / 2))"
+
+[[rules]]
+id = "valley-angle"
+type = "equation"
+description = "Angle of the sloped corner line (side wall to sloped end wall) to the horizontal."
+output = "valley_angle_deg"
+unit = "deg"
+expression = "degrees(atan2(height_mm - end_wall_vertical_height_mm, hypot((inner_top_length_mm - slot_length_inside_mm) / 2, (inner_top_width_mm - shell_widths_mm[-2]) / 2)))"
+tests = [
+  { given = { height_mm = 4200, end_wall_vertical_height_mm = 1200, inner_top_length_mm = 7989.696387455687, slot_length_inside_mm = 6500, inner_top_width_mm = 3789.216704395197, shell_widths_mm = [400, 1368.347629827199, 3789.216704395197] }, expect = 64.650750738, tolerance = 1e-6 },
+]
+
+[[rules]]
+id = "capacity"
+type = "equation"
+description = "Volume inside the inner wall surfaces: on each section band the area is quadratic in z, so Simpson's rule is exact."
+output = "capacity_m3"
+unit = "m3"
+expression = "((shell_levels_mm[1] - shell_levels_mm[0]) / 6 * (shell_lengths_mm[0] * shell_widths_mm[0] + (shell_lengths_mm[0] + shell_lengths_mm[1]) * (shell_widths_mm[0] + shell_widths_mm[1]) + shell_lengths_mm[1] * shell_widths_mm[1]) + ((shell_levels_mm[2] - shell_levels_mm[1]) / 6 * (shell_lengths_mm[1] * shell_widths_mm[1] + (shell_lengths_mm[1] + shell_lengths_mm[2]) * (shell_widths_mm[1] + shell_widths_mm[2]) + shell_lengths_mm[2] * shell_widths_mm[2]) if len(shell_levels_mm) == 3 else 0)) / 1e9"
+source = "geometric relation (exact)"
+tests = [{ given = { shell_levels_mm = [0, 1000], shell_lengths_mm = [1000, 3000], shell_widths_mm = [1000, 1000] }, expect = 2.0, tolerance = 1e-12 }]
+
+[[rules]]
+id = "tiers-fill-height"
+type = "constraint"
+description = "The tier heights add up to the hopper height."
+expression = "abs(sum(tier_heights_mm) - height_mm) < 0.001"
+source = "geometric consistency"
+
+[[rules]]
+id = "min-valley-angle"
+type = "constraint"
+description = "The valley angle is at least the minimum valley angle of the design basis."
+expression = "valley_angle_deg >= min_valley_angle_deg"
+source = "design basis criterion min_valley_angle_deg"

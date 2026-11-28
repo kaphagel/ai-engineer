@@ -352,6 +352,20 @@ class Stiffening(_Model):
     rules: StiffeningRules | None = None
 
 
+class PlacedComponent(_Model):
+    """A library item placed on a wall panel (inspection door, level indicator nozzle, …): position on the panel's
+    outer face in its flat-pattern coordinates (u along the panel, v up the panel from its lower-left corner)."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    item: str = Field(min_length=1)
+    revision: str = Field(min_length=1)
+    panel: str = Field(min_length=1)
+    u_mm: float
+    v_mm: float
+    axis_tilt_deg: float | None = None  # nozzles: axis angle below the horizontal, pointing into the hopper
+    source: str = Field(min_length=1)  # who chose the position and why
+
+
 class DesignBasis(_Model):
     general_tolerances: Text
     standard_notes: Texts
@@ -376,6 +390,7 @@ class HopperCase(_Model):
     material: Material
     profiles: dict[str, Profile] = {}
     stiffening: Stiffening | None = None
+    components: list[PlacedComponent] = []
     design_basis: DesignBasis
     drawing: DrawingInfo
 

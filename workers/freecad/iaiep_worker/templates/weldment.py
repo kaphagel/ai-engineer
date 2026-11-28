@@ -19,7 +19,7 @@ from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.1.0"
+VERSION = "0.3.0"
 
 V = App.Vector
 
@@ -38,12 +38,14 @@ def run(job, out_dir):
     plates = [p for p in parts if p["spec"]["op"] == "plate" and p["spec"]["flat_pattern"]]
     profiles = [p for p in parts if p["spec"]["op"] in ("profile", "tube")]
     fittings = [p for p in parts if p["spec"]["op"] == "plate" and not p["spec"]["flat_pattern"]]
-    ordered = plates + profiles + fittings
+    bought = [p for p in parts if p["spec"]["op"] == "bought_in"]
+    ordered = plates + profiles + fittings + bought
 
-    measurements = _measure(plates, profiles, fittings, plan.get("regions", []))
+    measurements = _measure(plates, profiles, fittings + bought, plan.get("regions", []))
     plate_bom = _plate_bom(plates)
     bom = plate_bom + _profile_bom(profiles, start=len(plate_bom))
     bom += _fitting_bom(fittings, start=len(bom))
+    bom += _bought_in_bom(bought, start=len(bom))
     flat_patterns = _write_flat_patterns(plate_bom, title_block["drawing_number"], out_dir)
     dw.log("model, measurements and flat patterns done")
     drawing_result = _make_drawing(doc, ordered, plan["drawing"], bom, measurements)
@@ -98,12 +100,23 @@ def _inner_face(plate):
 
 
 def _model_flat_contour(plate):
+    return _model_flat_contours(plate)[0]
+
+
+def _model_flat_contours(plate):
+    """Outline and holes (openings) of the plate's outline face, in its own plane."""
     face = _inner_face(plate)
-    points = [(v.Point.x, v.Point.y, v.Point.z) for v in face.OuterWire.OrderedVertexes]
-    return flat.flat_contour(points, _normal(plate["spec"]))
+
+    def points(wire):
+        return [(v.Point.x, v.Point.y, v.Point.z) for v in wire.OrderedVertexes]
+
+    holes = [points(w) for w in face.Wires if not w.isSame(face.OuterWire)]
+    return flat.flat_contours(points(face.OuterWire), holes, _normal(plate["spec"]))
 
 
 def _measure(plates, profiles, fittings, regions):
+    bought = [f for f in fittings if f["spec"]["op"] == "bought_in"]
+    fittings = [f for f in fittings if f["spec"]["op"] == "plate"]
     attached = profiles + fittings
     owner = {p["name"]: p["spec"]["zone"] for p in attached}
     # Plates other than profiles do not stand on their zone's plate: overlaps there are cut-outs (connections).
@@ -121,24 +134,35 @@ def _measure(plates, profiles, fittings, regions):
             "flat_size_mm": [round(width, 2), round(height, 2)],
             "flat_area_m2": round(flat.polygon_area(contour) / 1e6, 6),
             "slope_to_horizontal_deg": round(math.degrees(math.acos(min(1.0, abs(n.z)))), 4),
+            "normal": [round(n.x, 9) + 0.0, round(n.y, 9) + 0.0, round(n.z, 9) + 0.0],  # sign not defined
             "volume_m3": round(pl["obj"].Shape.Volume * 1e-9, 9),
         }
     compound = Part.makeCompound([pl["obj"].Shape for pl in plates])
     bb = compound.optimalBoundingBox()
-    keep_out = [ops.region(r["sections"]) for r in regions if r["purpose"] == "keep_out"]
+    keep_out = [(r["id"], ops.region(r["sections"])) for r in regions if r["purpose"] == "keep_out"]
     checked = [a for a in attached if not a["spec"]["inside_allowed"]]
     return {
         "panels": panels,
         "overall_mm": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)],
         "profiles": {pr["name"]: _measure_profile(pr) for pr in profiles},
         "fittings": {f["name"]: _measure_fitting(f) for f in fittings},
-        "solids_valid": all(part["obj"].Shape.isValid() for part in plates + attached),
-        # A profile must not cut into the plate it stands on, nor plates into each other.
-        "interferences": _overlaps(plates, plates) + [o for o in plate_profile if o["own_plate"]],
+        "bought_in": {f["name"]: _measure_fitting(f) for f in bought},
+        "openings": {pl["name"]: _openings(pl) for pl in plates if _openings(pl)},
+        "solids_valid": all(part["obj"].Shape.isValid() for part in plates + attached + bought),
+        # A profile must not cut into the plate it stands on, nor plates into each other; a bought-in item
+        # (envelope of a standard product) must not overlap anything.
+        "interferences": _overlaps(plates, plates)
+        + [o for o in plate_profile if o["own_plate"]]
+        + _overlaps(bought, plates + attached)
+        + _overlaps(bought, bought),
         # Copes, cut-outs and corner connections are not modelled: overlaps there are expected.
         "connection_overlaps": [o for o in plate_profile if not o["own_plate"]] + _overlaps(attached, attached),
         # Nothing outside the plates may reach into a keep-out region (for a hopper: the bulk material).
-        "inside_hopper": [found for region in keep_out for found in _inside(checked, region)],
+        "inside_hopper": [
+            {**found, "region": region_id}
+            for region_id, region in keep_out
+            for found in _inside(checked + bought, region)
+        ],
     }
 
 
@@ -206,12 +230,13 @@ def _plate_bom(plates):
     """One BOM item per distinct flat pattern (mirror-identical plates share an item)."""
     groups = {}
     for pl in plates:
-        contour = _model_flat_contour(pl)
+        contour, holes = _model_flat_contours(pl)
         width, height = flat.flat_size(contour)
-        key = (round(width, 1), round(height, 1), round(flat.polygon_area(contour), -2))
-        groups.setdefault(key, []).append((pl, contour))
+        hole_key = tuple(sorted((round(min(u for u, _ in h), 1), round(min(v for _, v in h), 1)) for h in holes))
+        key = (round(width, 1), round(height, 1), round(flat.polygon_area(contour), -2), hole_key)
+        groups.setdefault(key, []).append((pl, contour, holes))
     items = []
-    for (width, height, _), members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
+    for (width, height, _, _), members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
         first = members[0][0]["spec"]
         descriptions = {m[0]["spec"]["description"] for m in members}
         description = first["description"] if len(descriptions) == 1 else first["description_mixed"]
@@ -230,6 +255,7 @@ def _plate_bom(plates):
                 "unit_mass_kg": round(unit_mass, 2),
                 "total_mass_kg": round(unit_mass * len(members), 2),
                 "contour": members[0][1],
+                "holes": members[0][2],
             }
         )
     return items
@@ -299,16 +325,60 @@ def _fitting_bom(fittings, start):
     return items
 
 
+def _bought_in_bom(parts, start):
+    """Bought-in and standard products: one item per library item and revision; mass from the catalogue."""
+    groups = {}
+    for p in parts:
+        spec = p["spec"]
+        groups.setdefault((spec["item"], spec["revision"]), []).append(p)
+    items = []
+    for (_item, _revision), members in sorted(groups.items()):
+        spec = members[0]["spec"]
+        items.append(
+            {
+                "item": start + len(items) + 1,
+                "kind": "bought_in",
+                "mark": f"K{len(items) + 1}",
+                "description": spec["description"],
+                "parts": [m["name"] for m in members],
+                "quantity": len(members),
+                "section": spec["designation"],
+                "library_item": f"{spec['item']} rev {spec['revision']}",
+                "unit_mass_kg": round(spec["mass_kg"], 2),
+                "total_mass_kg": round(spec["mass_kg"] * len(members), 2),
+            }
+        )
+    return items
+
+
+def _openings(plate):
+    """Size of each opening in the plate, in its own plane (width along u, height along v), and position of
+    its lower-left corner."""
+    _, holes = _model_flat_contours(plate)
+    result = []
+    for h in holes:
+        us, vs = [u for u, _ in h], [v for _, v in h]
+        result.append(
+            {
+                "size_mm": [round(max(us) - min(us), 2), round(max(vs) - min(vs), 2)],
+                "corner_mm": [round(min(us), 2), round(min(vs), 2)],
+            }
+        )
+    return result
+
+
 def _write_flat_patterns(bom, drawing_number, out_dir):
     results = []
     for item in bom:
         contour = item.pop("contour")
+        holes = item.pop("holes")
         file_name = f"flat_{item['mark']}.dxf"
         label = f"{drawing_number} {item['mark']} QTY {item['quantity']} T={item['thickness_mm']:g} {item['material']}"
-        dxf.write_flat_pattern(os.path.join(out_dir, file_name), [contour], [((10.0, -40.0), 25.0, label)])
-        results.append(
-            {"mark": item["mark"], "file": file_name, "contour": [[round(u, 3), round(v, 3)] for u, v in contour]}
-        )
+        dxf.write_flat_pattern(os.path.join(out_dir, file_name), [contour, *holes], [((10.0, -40.0), 25.0, label)])
+        result = {"mark": item["mark"], "file": file_name, "contour": [[round(u, 3), round(v, 3)] for u, v in contour]}
+        if holes:
+            result["holes"] = [[[round(u, 3), round(v, 3)] for u, v in h] for h in holes]
+        results.append(result)
     return results
 
 
@@ -337,7 +407,7 @@ def _make_drawing(doc, parts, definition, bom, m):
             f"PL {i['thickness_mm']:g}"
             if i["kind"] == "plate"
             else i["section"]
-            if i["kind"] == "fitting"
+            if i["kind"] in ("fitting", "bought_in")
             else f"{i['section']} L={i['length_mm']:.0f}",
             f"{i['total_mass_kg']:.1f}",
         ]
@@ -419,9 +489,14 @@ def _signature(parts):
         data.append(
             [
                 pl["name"],
-                round(s.Volume, 3),
-                round(s.Area, 3),
-                [round(x, 3) for x in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
+                _r3(s.Volume),
+                _r3(s.Area),
+                [_r3(x) for x in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
             ]
         )
     return {"plates": data, "sha256": hashlib.sha256(repr(data).encode()).hexdigest()}
+
+
+def _r3(x):
+    """Rounded to 0.001; -0.0 becomes 0.0 so that the signature does not depend on the sign of zero."""
+    return round(x, 3) + 0.0

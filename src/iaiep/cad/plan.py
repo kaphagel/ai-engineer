@@ -1,17 +1,18 @@
-"""Operation plan for the CAD worker, version 1 (ADR-0005; spec §12.1, GE-04).
+"""Operation plan for the CAD worker, version 2 (ADR-0005, ADR-0007; spec §12.1, GE-04).
 
 A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
-tubes and half-space cuts, plus keep-out regions for checks and a drawing definition. The plan generator of an
-equipment type (for example ``iaiep_esp.hopper.plan``) produces it; the worker's generic template ``weldment``
-executes it and contains no equipment geometry. Each part carries the metadata the BOM, flat patterns and checks
-need, so the worker never interprets part names.
+tubes, bought-in items (an envelope solid with catalogue data), and cuts by a half-space or a prism (openings),
+plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items.
+A plan builder (``iaiep.cad.build`` from an EDM, or ``iaiep_esp.hopper.plan``) produces it; the worker's
+generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
+BOM, flat patterns and checks need, so the worker never interprets part names.
 """
 
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PLAN_SCHEMA_VERSION = 1
+PLAN_SCHEMA_VERSION = 2
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
@@ -91,16 +92,41 @@ class Tube(_Part):
     wall_thickness_mm: float = Field(gt=0)
 
 
-Part = Annotated[Plate | Profile | Tube, Field(discriminator="op")]
+class BoughtIn(_Part):
+    """A bought-in or standard product from the component library (spec §12.4), shown as its envelope: the
+    planar ``outline`` swept along ``extrude``. Its mass comes from the catalogue, not from the solid."""
+
+    op: Literal["bought_in"] = "bought_in"
+    item: str = Field(min_length=1)  # library item ID
+    revision: str = Field(min_length=1)
+    designation: str = Field(min_length=1)  # catalogue or drawing number, as in the parts list
+    description: str = Field(min_length=1)
+    mass_kg: float = Field(gt=0)
+    outline: list[Vec3] = Field(min_length=3)
+    extrude: Vec3
+
+
+Part = Annotated[Plate | Profile | Tube | BoughtIn, Field(discriminator="op")]
 
 
 class Cut(_Model):
-    """Removes from ``target`` the half-space on the side ``normal`` points to, from the plane through ``point``."""
+    """Removes material from ``target``: either the half-space on the side ``normal`` points to, from the plane
+    through ``point``, or the prism of the planar ``outline`` swept along ``extrude`` (an opening)."""
 
     op: Literal["cut"] = "cut"
     target: str
-    point: Vec3
-    normal: Vec3
+    point: Vec3 | None = None
+    normal: Vec3 | None = None
+    outline: list[Vec3] | None = Field(default=None, min_length=3)
+    extrude: Vec3 | None = None
+
+    @model_validator(mode="after")
+    def _one_form(self) -> Self:
+        plane = self.point is not None and self.normal is not None
+        prism = self.outline is not None and self.extrude is not None
+        if plane == prism or (plane and self.outline is not None) or (prism and self.point is not None):
+            raise ValueError(f"cut of {self.target}: give either point and normal, or outline and extrude")
+        return self
 
 
 class Region(_Model):

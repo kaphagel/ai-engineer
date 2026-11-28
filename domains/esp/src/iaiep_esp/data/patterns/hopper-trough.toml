@@ -1,0 +1,314 @@
+# Design pattern: trough hopper shell (ADR-0007). An optional starting point (spec §12.3), not a template in
+# code: the elements are built by general capabilities from the parameters and the derived values of the
+# rule packages listed here. Section edges of the rectangles: 0 = -y side, 1 = +x end, 2 = +y side, 3 = -x end.
+rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
+
+[[elements]]
+id = "shell"
+capability = "shell_from_sections"
+assembly = "Hopper shell"
+
+[elements.args]
+levels = "=shell_levels_mm"
+sections = { rectangles = { lengths = "=shell_lengths_mm", widths = "=shell_widths_mm" } }
+divisions = "=tier_joints_mm"
+thickness_mm = "=plate_thickness_mm"
+joint_gap_mm = "=panel_gap_mm"
+top_gap_mm = "=top_gap_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "{Kind} wall panel, tier {tier}"
+description_mixed = "Wall panel, tier {tier}"
+# The bulk material: nothing may reach more than 5 mm inside the inner plate surfaces (tier beams touch it
+# through the panel gaps).
+keep_out = { id = "bulk", inset_mm = 5 }
+walls = [
+  { edge = 2, name = "SideLeft", kind = "side" },
+  { edge = 0, name = "SideRight", kind = "side" },
+  { edge = 1, name = "EndOutlet", kind = "end" },
+  { edge = 3, name = "EndInlet", kind = "end" },
+]
+
+# --- structure (ADR-0007 step 2): general capabilities on the shell; every choice is in the arguments ---------
+
+[[elements]]
+id = "tier_beams"
+capability = "edge_members"
+assembly = "Hopper shell"
+sequence = 1
+when = "has_tier_beams"
+
+[elements.args]
+host = "shell"
+at = "joints"
+profiles = { side = "=tier_beam_side_profile", end = "=tier_beam_end_profile" }
+extensions = { side = "=tier_beam_side_extensions_mm", end = "=tier_beam_end_extensions_mm" }
+role = "beam"
+mark_prefix = "B"
+description = "Tier beam"
+name = "Beam-{wall}-J{tier}"
+zone_label = "{kind} wall tier {tier}"
+
+[[elements]]
+id = "top_beams"
+capability = "edge_members"
+assembly = "Hopper shell"
+sequence = 2
+when = "has_top_beams"
+
+[elements.args]
+host = "shell"
+at = "top"
+profiles = { side = "=top_beam_side_profile", end = "=top_beam_end_profile" }
+extensions = { side = "=top_beam_side_extension_mm", end = "=top_beam_end_extension_mm" }
+splits = { side = "=top_beam_side_splits_mm", end = "=top_beam_end_splits_mm" }
+role = "top_beam"
+mark_prefix = "T"
+description = "Top beam"
+name = "Beam-{wall}-Top{suffix}"
+zone_label = "{kind} wall tier {tier}"
+
+[[elements]]
+id = "supports"
+capability = "column_stubs"
+assembly = "Supports"
+sequence = 4
+when = "has_supports"
+
+[elements.args]
+host = "shell"
+grid_x = "=support_grid_x_mm"
+grid_y = "=support_grid_y_mm"
+profile = "=stub_profile"
+length_mm = "=stub_length_mm"
+top_level_mm = "=support_top_level_mm"
+cap_plate_mm = { end = "=corner_column_plate_mm", side = "=side_column_plate_mm" }
+cap_offset_mm = { side = "=side_column_plate_outward_offset_mm" }
+base_plate_mm = "=base_plate_mm"
+material = "=support_plate_material"
+density_kg_m3 = "=material_density_kg_m3"
+name = "Stub-{tag}"
+role = "stub"
+mark_prefix = "C"
+description = "Column stub"
+zone_label = "{kind} wall tier {tier}"
+cap_name = "ColumnPlate-{tag}"
+cap_role = "column plate"
+cap_description = "Column plate at support"
+base_name = "BasePlate-{tag}"
+base_role = "base plate"
+base_description = "Base plate at support"
+
+# Simplified support bracket (ADR-0004) as a layout of plates; sizes and counts come from the design model.
+[[elements]]
+id = "brackets"
+capability = "wall_brackets"
+assembly = "Supports"
+sequence = 5
+when = "has_brackets"
+
+[elements.args]
+host = "shell"
+columns = "supports"
+depth_mm = "=bracket_depth_mm"
+z_top_mm = "=height_mm"
+plates = { side = "=bracket_plates_side", end = "=bracket_plates_corner" }
+half_width = "row_back / 2 if row_back else max_t_gusset / 2"
+first_end = "-sign(a_col) if host_kind == 'end' else -1"
+keep_on_host = "host_kind == 'end'"
+zone_roles = ["gusset", "back", "side"]
+role = "bracket plate"
+description = "Bracket plate of support bracket"
+material = "=bracket_material"
+density_kg_m3 = "=material_density_kg_m3"
+name = "Bracket-{tag}-{k}"
+
+[elements.args.layout]
+gusset = { a = "centred", n = ["wall(z_bottom)", "n_stub"], z = ["z_bottom", "z_top"], size = "shape" }
+back = { a = "row", n = ["n_stub - t", "n_stub"], z = ["z_top - l2", "z_top"] }
+side = { a = "ends", n = ["n_stub - l1", "n_stub"], z = ["z_top - l2", "z_top"] }
+bottom = { a = "row", n = ["n_stub - l2", "n_stub"], z = ["z_bottom - t", "z_bottom"] }
+bar = { a = "beside", n = ["wall(z_bottom + level)", "wall(z_bottom + level) + l2"], z = ["z_bottom + level", "z_bottom + level + t"] }
+
+[[elements]]
+id = "stiffeners"
+capability = "face_pattern"
+assembly = "Hopper shell"
+sequence = 3
+when = "has_stiffeners"
+
+[elements.args]
+host = "shell"
+layouts = "=stiffener_layouts"
+extend_over = ["tier_beams", "top_beams"]
+# Stiffeners stop this far from a door frame or a nozzle flange (trimmers around openings are not modelled).
+interrupt_margin_mm = 25
+min_length_mm = 300
+role = "stiffener"
+mark_prefix = "S"
+description = "Stiffener"
+name = "Stiff-{plate}-{k:02d}"
+zone_label = "{kind} wall tier {tier}"
+
+[[elements]]
+id = "bracing"
+capability = "spans"
+assembly = "Bracing"
+sequence = 6
+when = "has_bracing"
+
+[elements.args]
+host = "shell"
+direction = [0, 1, 0]
+at = "=bracing_x_mm"
+struts = "=bracing_struts"
+trusses = "=bracing_trusses"
+zone = "Bracing"
+role = "bracing"
+mark_prefix = "R"
+description = "Bracing tube"
+plate_role = "bracing plate"
+plate_description = "Bracing plate"
+material = "=bracing_material"
+density_kg_m3 = "=material_density_kg_m3"
+strut_name = "Strut-{tag}-J{division}"
+end_labels = ["L", "R"]
+truss_name = "Truss-{tag}-{part}"
+
+# --- drawing (ADR-0007 step 3): the overview sheet's critical dimensions and notes as data ----------------
+# Dimension points must be model vertices (the worker attaches the dimension to them).
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "top_length_inside"
+kind = "DistanceX"
+view = "top"
+a = "[-inner_top_length_mm / 2, inner_top_width_mm / 2, height_mm]"
+b = "[inner_top_length_mm / 2, inner_top_width_mm / 2, height_mm]"
+expected = "inner_top_length_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "top_width_inside"
+kind = "DistanceY"
+view = "top"
+a = "[inner_top_length_mm / 2, -inner_top_width_mm / 2, height_mm]"
+b = "[inner_top_length_mm / 2, inner_top_width_mm / 2, height_mm]"
+expected = "inner_top_width_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "slot_length_inside"
+kind = "DistanceX"
+view = "top"
+a = "[-slot_length_inside_mm / 2, -slot_width_inside_mm / 2, 0]"
+b = "[slot_length_inside_mm / 2, -slot_width_inside_mm / 2, 0]"
+expected = "slot_length_inside_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "slot_width_inside"
+kind = "DistanceY"
+view = "top"
+a = "[-slot_length_inside_mm / 2, -slot_width_inside_mm / 2, 0]"
+b = "[-slot_length_inside_mm / 2, slot_width_inside_mm / 2, 0]"
+expected = "slot_width_inside_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "height"
+kind = "DistanceY"
+view = "front"
+a = "[slot_length_inside_mm / 2, -slot_width_inside_mm / 2, 0]"
+b = "[inner_top_length_mm / 2, -inner_top_width_mm / 2, height_mm]"
+expected = "height_mm"
+row = 1
+
+[[drawing_layout.dimensions]]
+name = "end_wall_vertical_height"
+kind = "DistanceY"
+view = "front"
+when = "end_wall_vertical_height_mm > 0"
+a = "[slot_length_inside_mm / 2, -slot_width_inside_mm / 2, 0]"
+b = "[slot_length_inside_mm / 2, -(slot_width_inside_mm + (inner_top_width_mm - slot_width_inside_mm) * end_wall_vertical_height_mm / height_mm) / 2, end_wall_vertical_height_mm]"
+expected = "end_wall_vertical_height_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "tier_{i}_height"
+kind = "DistanceY"
+view = "side"
+each = "tier_heights_mm"
+a = "[0, -(slot_width_inside_mm + (inner_top_width_mm - slot_width_inside_mm) * before / height_mm) / 2, before]"
+b = "[0, -(slot_width_inside_mm + (inner_top_width_mm - slot_width_inside_mm) * (before + item) / height_mm) / 2, before + item]"
+expected = "item"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "support_bay_{i}"
+kind = "DistanceX"
+view = "top"
+when = "has_supports"
+each = "support_grid_x_mm[1:]"
+a = "[support_grid_x_mm[i - 1], support_grid_y_mm[1], support_top_level_mm]"
+b = "[item, support_grid_y_mm[1], support_top_level_mm]"
+expected = "item - support_grid_x_mm[i - 1]"
+row = 1
+
+[[drawing_layout.dimensions]]
+name = "support_grid_length"
+kind = "DistanceX"
+view = "top"
+when = "has_supports"
+a = "[support_grid_x_mm[0], support_grid_y_mm[1], support_top_level_mm]"
+b = "[support_grid_x_mm[-1], support_grid_y_mm[1], support_top_level_mm]"
+expected = "support_grid_x_mm[-1] - support_grid_x_mm[0]"
+row = 2
+
+[[drawing_layout.dimensions]]
+name = "support_grid_width"
+kind = "DistanceY"
+view = "top"
+when = "has_supports"
+a = "[support_grid_x_mm[-1], support_grid_y_mm[0], support_top_level_mm]"
+b = "[support_grid_x_mm[-1], support_grid_y_mm[1], support_top_level_mm]"
+expected = "support_grid_y_mm[1] - support_grid_y_mm[0]"
+row = 1
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. INSIDE DIMENSIONS ON THE INNER PLATE SURFACE."
+
+[[drawing_layout.notes]]
+text = "PLATES T={plate_thickness_mm:g} {material}."
+
+[[drawing_layout.notes]]
+text = "GENERAL TOLERANCES: {general_tolerances}."
+
+[[drawing_layout.notes]]
+text = "GAP BETWEEN PANEL PLATES {panel_gap_mm:g} mm."
+
+[[drawing_layout.notes]]
+text = "VALLEY ANGLE {valley_angle_deg:.1f}°, WALL SLOPES {side_wall_slope_deg:.1f}° (SIDE) / {end_wall_slope_deg:.1f}° (END)."
+
+[[drawing_layout.notes]]
+text = "CAPACITY {capacity_m3:.1f} m³."
+
+[[drawing_layout.notes]]
+text = "PROFILES {other_materials}; MASS FROM CATALOGUE kg/m."
+when = "has_other_materials"
+
+[[drawing_layout.notes]]
+text = "SUPPORT BRACKETS SIMPLIFIED. CORNER JOINTS, COPES AND WELDS NOT SHOWN."
+
+[[drawing_layout.notes]]
+text = "DOORS AND LEVEL PROBES BOUGHT-IN, SHOWN AS ENVELOPES."
+when = "has_bought_in"
+
+# Standard notes come from the design basis (spec §12.8); never chosen by the pattern.
+[[drawing_layout.notes]]
+text = "{item}"
+each = "standard_notes"

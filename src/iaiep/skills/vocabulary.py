@@ -20,6 +20,8 @@ VOCABULARY = frozenset(
         "esp.hopper.validate_input_set",
         "esp.hopper.resolve_rules",
         "esp.hopper.calculate",
+        "esp.hopper.build_design_model",
+        "esp.hopper.key_values",
         "esp.hopper.build_operation_plan",
     }
 )

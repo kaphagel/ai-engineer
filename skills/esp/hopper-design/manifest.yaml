@@ -1,7 +1,7 @@
 # IAIEP skill manifest (spec §6.8.3, Appendix B.2). name and description live in SKILL.md.
 skill_id: esp.hopper-design
 display_name: ESP Hopper Design
-version: 0.2.0
+version: 0.3.1
 status: draft
 
 owner:
@@ -47,14 +47,14 @@ dependencies:
   skills: []
   services:
     - id: cad.template.weldment
-      version: ">=0.1.0,<0.2.0"    # executes the operation plan (workers/freecad, ADR-0005)
+      version: ">=0.3.0,<0.4.0"    # executes the operation plan (workers/freecad, ADR-0005, ADR-0007)
 
 tools:
   allowed:
     - artifact.read
     - esp.hopper.validate_input_set
-    - esp.hopper.resolve_rules
-    - esp.hopper.calculate
+    - esp.hopper.build_design_model
+    - esp.hopper.key_values
     - esp.hopper.build_operation_plan
     - artifact.create_draft
   prohibited:

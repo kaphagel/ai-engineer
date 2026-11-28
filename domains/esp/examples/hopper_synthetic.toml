@@ -186,6 +186,46 @@ spacing = [
   { wall = "end", position = "top", max_spacing_mm = 1100, bottom_clearance_mm = 0, top_extension_mm = -20 },
 ]
 
+# Accessories: library items placed on wall panels (ADR-0007 step 4). Positions in the panel's flat-pattern
+# coordinates: u along the panel from its lower-left corner, v up the panel. Stiffeners are interrupted at them.
+[[components]]
+id = "door_side"
+item = "esp.inspection-door-synthetic"
+revision = "A"
+panel = "SideRight-T2"
+u_mm = 2000
+v_mm = 800
+source = "synthetic: access to the hopper, middle tier"
+
+[[components]]
+id = "door_end"
+item = "esp.inspection-door-synthetic"
+revision = "A"
+panel = "EndOutlet-T2"
+u_mm = 1289.4
+v_mm = 800
+source = "synthetic: access from the outlet end, centred"
+
+[[components]]
+id = "level_1"
+item = "esp.level-indicator-nozzle-synthetic"
+revision = "A"
+panel = "SideLeft-T2"
+u_mm = 2600
+v_mm = 500
+axis_tilt_deg = 20
+source = "synthetic: high-level indicator"
+
+[[components]]
+id = "level_2"
+item = "esp.level-indicator-nozzle-synthetic"
+revision = "A"
+panel = "SideLeft-T2"
+u_mm = 4645
+v_mm = 500
+axis_tilt_deg = 20
+source = "synthetic: second level indicator"
+
 # Engineering decisions: from the approved design basis only (spec §30.2, E-02/E-03).
 [design_basis]
 general_tolerances = { value = "TBC (E-03)", source = "placeholder" }

@@ -1,0 +1,372 @@
+"""General checks of a CAD worker run against its plan and design model (ADR-0007 step 3; spec §12.7, §14).
+
+Equipment-independent; used by ``iaiep-build`` and by domain pipelines (for example the hopper):
+
+- Model against plan: the worker built what the plan says (every part present, plate flat sizes and areas,
+  bounding boxes and volumes of members, other plates and bought-in items), valid solids, no interference,
+  keep-out regions free.
+- Outputs: BOM counts and masses against the plan, every flat-pattern DXF (closed outlines, openings, size), the
+  PDF (status marking and every planned dimension) and the native model (parts visible, camera fitted).
+- Design: every rule constraint, again on values measured on the model where given, with its approval state; values
+  only assumed in the design model are reported as such.
+
+An export that reports success is not proof of a correct output (ADR-0001): the files themselves are opened.
+"""
+
+import re
+import zipfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from ezdxf.entities.polyline import Polyline
+from ezdxf.filemanagement import readfile
+from ezdxf.lldxf.const import DXFError
+from pypdf import PdfReader
+
+from iaiep.cad import plan_geometry as pg
+from iaiep.cad.plan import BoughtIn, Plan, Plate, Profile, Tube
+from iaiep.checks import CheckResult, CheckStatus
+from iaiep.edm.model import Edm, Status
+from iaiep.rules.engine import ConstraintResult, Evaluation, evaluate_rules, inputs
+from iaiep.rules.model import Rule, RulePackage
+
+LENGTH_TOL_MM = 0.05
+RELATIVE_TOL = 1e-4  # volumes of exact solids
+MASS_RELATIVE_TOL = 0.002  # plate masses: mitre slivers are not in the plan volume
+OPENING_TOL_MM = 0.1  # openings: flat size measured on the model against the planned cut
+DRAFT_STATUS = "DRAFT - NOT FOR FABRICATION"
+
+
+def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckResult]:
+    if not result.get("ok"):
+        return [_check("worker.ran", False, f"worker failed: {result.get('error')}", "worker")]
+    checks = [_check("worker.ran", True, "worker completed", "worker")]
+    checks += [
+        CheckResult(id=f"worker.{c['id']}", status=CheckStatus(c["status"]), detail=c["detail"], source="worker")
+        for c in result["drawing"]["checks"]
+    ]
+    checks += model_checks(plan, result["measurements"], result.get("geometry_signature", {}).get("plates", []))
+    checks += bom_checks(plan, result["bom"])
+    checks += dxf_checks(plan, result["bom"], result["flat_patterns"], out_dir)
+    checks += pdf_checks(plan, out_dir / result["files"]["drawing_pdf"])
+    checks += native_checks(plan, out_dir / result["files"]["model"])
+    return checks
+
+
+# --- model against plan -------------------------------------------------------------------------------
+
+
+def model_checks(plan: Plan, m: dict[str, Any], signature: Sequence[Sequence[Any]]) -> list[CheckResult]:
+    src = "model vs plan"
+    found = {name for key in ("panels", "profiles", "fittings", "bought_in") for name in m.get(key, {})}
+    planned = {p.name for p in plan.parts}
+    checks = [
+        _check("model.solids_valid", m["solids_valid"], "all solids valid" if m["solids_valid"] else "invalid", src),
+        _check(
+            "model.no_interference",
+            not m["interferences"],
+            f"interferences: {m['interferences'][:6]}" if m["interferences"] else "no part overlaps another",
+            src,
+        ),
+        _check(
+            "model.keep_out_free",
+            not m["inside_hopper"],
+            f"parts in keep-out regions: {m['inside_hopper'][:6]}"
+            if m["inside_hopper"]
+            else f"keep-out regions free ({', '.join(r.id for r in plan.regions) or 'none'})",
+            src,
+        ),
+        _check(
+            "model.part_set",
+            found == planned,
+            f"{len(found)} parts in the model, {len(planned)} in the plan"
+            + (f"; differ: {sorted(found ^ planned)[:6]}" if found != planned else ""),
+            src,
+        ),
+    ]
+    measured = {row[0]: row for row in signature}  # name, volume, area, bounding box
+    mitred = {c.target for c in plan.cuts if c.point is not None}
+
+    plates = [p for p in plan.parts if isinstance(p, Plate) and p.flat_pattern]
+    wrong, worst = [], 0.0
+    for p in plates:
+        got = m["panels"].get(p.name)
+        if got is None:
+            continue
+        contour = pg.flat_contour(p.outline, p.extrude)
+        w, h = pg.flat_size(contour)
+        deviation = max(abs(got["flat_size_mm"][0] - w), abs(got["flat_size_mm"][1] - h))
+        area_ok = abs(got["flat_area_m2"] - pg.polygon_area(contour) / 1e6) <= 1e-5
+        if p.name not in mitred and p.name in measured:
+            deviation = max(deviation, _box_deviation(measured[p.name][3], pg.box(p)))
+        worst = max(worst, deviation)
+        if deviation > LENGTH_TOL_MM or not area_ok:
+            wrong.append(f"{p.name}: flat {got['flat_size_mm']}, plan {w:.2f} x {h:.2f}")
+    if plates:
+        detail = f"{len(plates)} plates: flat size, area and position as planned; largest difference {worst:.3f} mm"
+        checks.append(_check("model.plates", not wrong, detail + (f"; wrong: {wrong[:4]}" if wrong else ""), src))
+
+    checks += _opening_checks(plan, m.get("openings", {}))
+
+    others = [q for q in plan.parts if not (isinstance(q, Plate) and q.flat_pattern)]
+    for role in dict.fromkeys(q.role for q in others):
+        group = [q for q in others if q.role == role]
+        wrong, worst = [], 0.0
+        for q in group:
+            row = measured.get(q.name)
+            if row is None:
+                continue
+            deviation = _box_deviation(row[3], pg.box(q))
+            expected = pg.volume(q, plan.cuts)
+            volume_ok = abs(row[1] - expected) <= max(RELATIVE_TOL * expected, 1.0)
+            worst = max(worst, deviation)
+            if deviation > LENGTH_TOL_MM or not volume_ok:
+                wrong.append(f"{q.name}: box off by {deviation:.2f} mm, volume {row[1]:.0f} (plan {expected:.0f})")
+        label = role.replace("_", " ")
+        detail = f"{len(group)} {label} parts: position, size and volume as planned; largest difference {worst:.3f} mm"
+        checks.append(
+            _check(f"model.{_slug(role)}", not wrong, detail + (f"; wrong: {wrong[:4]}" if wrong else ""), src)
+        )
+    return checks
+
+
+def _opening_checks(plan: Plan, measured: dict[str, list[dict[str, Any]]]) -> list[CheckResult]:
+    """Every prism cut (opening) of a flat-pattern plate is in the model with the planned size: the cut's outline
+    is carried along its direction onto the plate's outline face and measured in the flat-pattern axes."""
+    plates = {p.name: p for p in plan.parts if isinstance(p, Plate) and p.flat_pattern}
+    cuts = [c for c in plan.cuts if c.outline is not None and c.extrude is not None and c.target in plates]
+    if not cuts and not measured:
+        return []
+    wrong = []
+    for c in cuts:
+        plate = plates[c.target]
+        assert c.outline is not None and c.extrude is not None
+        n = pg.face_axes(plate.extrude)
+        normal = _unit3(plate.extrude)
+        plane = _dot3(normal, plate.outline[0])
+        on_face = [
+            _add3(p, _scale3(c.extrude, (plane - _dot3(normal, p)) / _dot3(normal, c.extrude))) for p in c.outline
+        ]
+        us, vs = [_dot3(p, n[0]) for p in on_face], [_dot3(p, n[1]) for p in on_face]
+        size = (max(us) - min(us), max(vs) - min(vs))
+        found = [o["size_mm"] for o in measured.get(c.target, [])]
+        if not any(abs(f[0] - size[0]) <= OPENING_TOL_MM and abs(f[1] - size[1]) <= OPENING_TOL_MM for f in found):
+            wrong.append(f"{c.target}: planned {size[0]:.1f} x {size[1]:.1f}, model {found}")
+    count = sum(len(v) for v in measured.values())
+    ok = not wrong and count == len(cuts)
+    detail = f"{len(cuts)} openings planned, {count} in the model" + (f"; wrong: {wrong[:4]}" if wrong else "")
+    return [_check("model.openings", ok, detail, "model vs plan")]
+
+
+def _dot3(a: Sequence[float], b: Sequence[float]) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _add3(a: Sequence[float], b: Sequence[float]) -> tuple[float, float, float]:
+    return a[0] + b[0], a[1] + b[1], a[2] + b[2]
+
+
+def _scale3(a: Sequence[float], k: float) -> tuple[float, float, float]:
+    return a[0] * k, a[1] * k, a[2] * k
+
+
+def _unit3(a: Sequence[float]) -> tuple[float, float, float]:
+    n = _dot3(a, a) ** 0.5
+    return a[0] / n, a[1] / n, a[2] / n
+
+
+def _box_deviation(a: Sequence[float], b: pg.Box) -> float:
+    return max(abs(x - y) for x, y in zip(a, b, strict=True))
+
+
+# --- outputs --------------------------------------------------------------------------------------------
+
+
+def bom_checks(plan: Plan, bom: list[dict[str, Any]]) -> list[CheckResult]:
+    src = "bom vs plan"
+    groups: dict[str, tuple[list[Any], list[dict[str, Any]]]] = {
+        "plates": (
+            [p for p in plan.parts if isinstance(p, Plate) and p.flat_pattern],
+            [i for i in bom if i["kind"] == "plate"],
+        ),
+        "members": (
+            [p for p in plan.parts if isinstance(p, Profile | Tube)],
+            [i for i in bom if i["kind"] not in ("plate", "fitting", "bought_in")],
+        ),
+        "fittings": (
+            [p for p in plan.parts if isinstance(p, Plate) and not p.flat_pattern],
+            [i for i in bom if i["kind"] == "fitting"],
+        ),
+        "bought_in": ([p for p in plan.parts if isinstance(p, BoughtIn)], [i for i in bom if i["kind"] == "bought_in"]),
+    }
+    checks = []
+    for name, (parts, items) in groups.items():
+        if not parts and not items:
+            continue
+        count = sum(i["quantity"] for i in items)
+        mass = sum(i["total_mass_kg"] for i in items)
+        expected = sum(pg.mass_kg(p, plan.cuts) for p in parts)
+        label = name.replace("_", "-")
+        checks.append(
+            _check(f"bom.{name}_count", count == len(parts), f"{count} {label} in the BOM, {len(parts)} planned", src)
+        )
+        checks.append(
+            _check(
+                f"bom.{name}_mass",
+                abs(mass - expected) <= max(MASS_RELATIVE_TOL * expected, 0.1),
+                f"BOM {mass:.1f} kg, plan {expected:.1f} kg",
+                src,
+            )
+        )
+    return checks
+
+
+def dxf_checks(
+    plan: Plan, bom: list[dict[str, Any]], patterns: list[dict[str, Any]], out_dir: Path
+) -> list[CheckResult]:
+    """Each flat-pattern DXF has closed outlines only: the plate contour, of the BOM size, and one per opening."""
+    openings: dict[str, int] = {}
+    for c in plan.cuts:
+        if c.outline is not None:
+            openings[c.target] = openings.get(c.target, 0) + 1
+    items = {i["mark"]: i for i in bom if i["kind"] == "plate"}
+    checks = []
+    for pattern in patterns:
+        item = items[pattern["mark"]]
+        check_id = f"dxf.{pattern['mark']}"
+        try:
+            doc = readfile(out_dir / pattern["file"])
+        except (OSError, DXFError) as exc:
+            checks.append(_check(check_id, False, f"cannot read {pattern['file']}: {exc}", "dxf"))
+            continue
+        outlines = [e for e in doc.modelspace().query("POLYLINE") if isinstance(e, Polyline) and e.dxf.layer == "CUT"]
+        holes = {openings.get(panel, 0) for panel in item["panels"]}
+        if len(holes) != 1:
+            checks.append(_check(check_id, False, f"plates of {pattern['mark']} have different openings", "dxf"))
+            continue
+        want = 1 + holes.pop()
+        if len(outlines) != want or not all(o.is_closed for o in outlines):
+            checks.append(_check(check_id, False, f"expected {want} closed CUT outlines, found {len(outlines)}", "dxf"))
+            continue
+        sizes = []
+        for o in outlines:
+            xs, ys = [v.dxf.location.x for v in o.vertices], [v.dxf.location.y for v in o.vertices]
+            sizes.append((max(xs) - min(xs), max(ys) - min(ys)))
+        w, h = max(sizes, key=lambda s: s[0] * s[1])
+        ew, eh = item["flat_size_mm"]
+        ok = abs(w - ew) <= 0.1 and abs(h - eh) <= 0.1
+        detail = f"{pattern['file']}: {w:.1f} x {h:.1f} mm (BOM {ew} x {eh})" + (
+            f", {want - 1} openings" if want > 1 else ""
+        )
+        checks.append(_check(check_id, ok, detail, "dxf"))
+    return checks
+
+
+def pdf_checks(plan: Plan, path: Path) -> list[CheckResult]:
+    """The PDF carries the status marking and every planned dimension as text."""
+    try:
+        text = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(path).pages).split())
+    except (OSError, ValueError) as exc:
+        return [_check("pdf.readable", False, f"cannot read {path.name}: {exc}", "pdf")]
+    words = set(text.split())
+    missing = [f"{d.name} {d.expected_mm:.0f}" for d in plan.drawing.dimensions if f"{d.expected_mm:.0f}" not in words]
+    checks = [_check("pdf.status_marking", DRAFT_STATUS in text, f"'{DRAFT_STATUS}' on the drawing", "pdf")]
+    if plan.drawing.dimensions:
+        detail = f"missing: {missing}" if missing else f"all {len(plan.drawing.dimensions)} dimensions present"
+        checks.append(_check("pdf.dimensions", not missing, detail, "pdf"))
+    return checks
+
+
+def native_checks(plan: Plan, path: Path) -> list[CheckResult]:
+    """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera."""
+    src = "native model"
+    try:
+        with zipfile.ZipFile(path) as fcstd:
+            gui = fcstd.read("GuiDocument.xml").decode("utf-8")
+    except (OSError, KeyError, zipfile.BadZipFile) as exc:
+        return [_check("native.gui_document", False, f"{path.name} has no readable GUI document: {exc}", src)]
+    hidden = []
+    for part in plan.parts:
+        start = gui.find(f'<ViewProvider name="{part.name.replace("-", "_")}"')
+        block = gui[start : gui.find("</ViewProvider>", start)] if start >= 0 else ""
+        if not re.search(r'name="Visibility"[^>]*>\s*<Bool value="true"', block):
+            hidden.append(part.name)
+    camera = re.search(r"height ([0-9.]+)", gui)
+    fitted = camera is not None and float(camera.group(1)) > 100.0
+    return [
+        _check("native.parts_visible", not hidden, f"hidden: {hidden[:6]}" if hidden else "all parts visible", src),
+        _check("native.camera_fitted", fitted, f"camera height {camera.group(1) if camera else '?'} mm", src),
+    ]
+
+
+# --- design -----------------------------------------------------------------------------------------------
+
+
+def rule_checks(
+    edm: Edm,
+    evaluation: Evaluation,
+    packages: Mapping[str, RulePackage],
+    measured: Mapping[str, float] | None = None,
+) -> list[CheckResult]:
+    """Every constraint of the EDM's rule packages; with ``measured`` values (named like the EDM parameters they
+    replace), the constraints that use them are evaluated again on the measured values. A pass is reported as
+    unapproved when the rule is not approved or one of its inputs is only assumed."""
+    used = [packages[p] for p in edm.rule_packages]
+    checks = [_constraint(c, edm, used, "rule", "") for c in evaluation.constraints]
+    if measured:
+        again = evaluate_rules(used, {**edm.values(), **measured})
+        for c in again.constraints:
+            rule = _rule(used, c.rule)
+            if rule is not None and inputs(rule) & set(measured):
+                checks.append(_constraint(c, edm, used, "rule (measured)", ".measured"))
+    checks.append(assumed_values(edm))
+    return checks
+
+
+def assumed_values(edm: Edm) -> CheckResult:
+    assumed = sorted(n for n, p in edm.parameters.items() if p.status is Status.ASSUMED)
+    if not assumed:
+        return CheckResult(id="design.assumed_values", status=CheckStatus.PASS, detail="none", source="design model")
+    detail = "; ".join(f"{n} ({edm.parameters[n].source})" for n in assumed) + " - NOT ESTABLISHED"
+    return CheckResult(
+        id="design.assumed_values", status=CheckStatus.PASS_UNAPPROVED, detail=detail, source="design model"
+    )
+
+
+def _constraint(c: ConstraintResult, edm: Edm, packages: list[RulePackage], source: str, suffix: str) -> CheckResult:
+    rule = _rule(packages, c.rule)
+    assumed = sorted(
+        n
+        for n in (inputs(rule) if rule else set())
+        if n in edm.parameters and edm.parameters[n].status is Status.ASSUMED
+    )
+    detail = c.detail
+    if not c.approved:
+        detail += f"; rule NOT APPROVED (source: {c.source})"
+    if assumed:
+        detail += f"; inputs only assumed: {', '.join(assumed)}"
+    status = (
+        CheckStatus.FAIL
+        if not c.passed
+        else CheckStatus.PASS
+        if c.approved and not assumed
+        else CheckStatus.PASS_UNAPPROVED
+    )
+    return CheckResult(id=f"rule.{c.rule}{suffix}", status=status, detail=detail, source=source)
+
+
+def _rule(packages: list[RulePackage], ref: str) -> Rule | None:
+    for package in packages:
+        for rule in package.rules:
+            if rule.ref == ref:
+                return rule
+    return None
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+
+def _check(check_id: str, ok: bool, detail: str, source: str) -> CheckResult:
+    return CheckResult(id=check_id, status=CheckStatus.PASS if ok else CheckStatus.FAIL, detail=detail, source=source)

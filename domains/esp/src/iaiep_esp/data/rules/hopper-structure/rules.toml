@@ -1,0 +1,75 @@
+# Rule package: hopper structure (beams, supports, bracing). Prototype draft rules (ADR-0007 step 2), not
+# approved. They reproduce the construction of ADR-0004 one for one; a value given in the design model (for
+# example a support grid read from a drawing) always wins over the rule.
+schema_version = 1
+id = "esp.hopper-structure"
+version = "0.1.0"
+sub_assembly = "Hopper structure"
+description = "Support grid and column lines, top beam splits, bracing positions and tier beam end extensions."
+source = "prototype draft rule (ADR-0007), construction of ADR-0004"
+approved = false
+
+[[rules]]
+id = "support-grid-x"
+type = "equation"
+description = "Column lines along the hopper: corner columns at an offset outside the outer plate faces, equal bays between them."
+output = "support_grid_x_mm"
+unit = "mm"
+expression = "linspace(-(top_length_outside_mm / 2 + support_corner_offset_x_mm), top_length_outside_mm / 2 + support_corner_offset_x_mm, support_column_bays + 1)"
+tests = [{ given = { top_length_outside_mm = 8000, support_corner_offset_x_mm = 125, support_column_bays = 3 }, expect = [-4125, -1375, 1375, 4125] }]
+
+[[rules]]
+id = "support-grid-y"
+type = "equation"
+description = "The two column lines across the hopper, at an offset outside the outer side plate faces."
+output = "support_grid_y_mm"
+unit = "mm"
+expression = "[-(top_width_outside_mm / 2 + support_side_offset_y_mm), top_width_outside_mm / 2 + support_side_offset_y_mm]"
+
+[[rules]]
+id = "inner-column-lines"
+type = "equation"
+description = "The column lines between the corner columns."
+output = "inner_column_lines_mm"
+unit = "mm"
+expression = "support_grid_x_mm[1:-1]"
+
+[[rules]]
+id = "top-beam-side-splits"
+type = "equation"
+description = "The side top beams are split at the inner column lines."
+output = "top_beam_side_splits_mm"
+unit = "mm"
+expression = "inner_column_lines_mm"
+
+[[rules]]
+id = "bracing-positions"
+type = "equation"
+description = "Internal bracing on the inner column lines."
+output = "bracing_x_mm"
+unit = "mm"
+expression = "inner_column_lines_mm"
+
+[[rules]]
+id = "tier-beam-side-extensions"
+type = "equation"
+description = "The same side tier beam end extension at every tier joint."
+output = "tier_beam_side_extensions_mm"
+unit = "mm"
+expression = "[tier_beam_side_extension_mm] * len(tier_joints_mm)"
+
+[[rules]]
+id = "tier-beam-end-extensions"
+type = "equation"
+description = "The same end tier beam end extension at every tier joint."
+output = "tier_beam_end_extensions_mm"
+unit = "mm"
+expression = "[tier_beam_end_extension_mm] * len(tier_joints_mm)"
+
+[[rules]]
+id = "support-top-level"
+type = "equation"
+description = "Top of the column plates, above the hopper top."
+output = "support_top_level_mm"
+unit = "mm"
+expression = "height_mm + column_plate_top_above_top_mm"

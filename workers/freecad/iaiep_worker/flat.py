@@ -21,6 +21,20 @@ def flat_contour(points: list[Vec], normal: Vec) -> list[Point2]:
     return [(cu - min_u, cv - min_v) for cu, cv in coords]
 
 
+def flat_contours(outer: list[Vec], holes: list[list[Vec]], normal: Vec) -> tuple[list[Point2], list[list[Point2]]]:
+    """As ``flat_contour``, with the holes of the face in the same coordinates (origin from the outline)."""
+    n = len(outer)
+    flat = flat_contour(outer + [p for hole in holes for p in hole], normal)
+    origin_u = min(c[0] for c in flat[:n])
+    origin_v = min(c[1] for c in flat[:n])
+    shifted = [(u - origin_u, v - origin_v) for u, v in flat]
+    result, start = [], n
+    for hole in holes:
+        result.append(shifted[start : start + len(hole)])
+        start += len(hole)
+    return shifted[:n], result
+
+
 def flat_size(contour: list[Point2]) -> tuple[float, float]:
     return max(c[0] for c in contour), max(c[1] for c in contour)
 

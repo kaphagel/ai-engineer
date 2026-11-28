@@ -27,10 +27,10 @@
     "candidate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["resolved_input_set", "calculation", "operation_plan", "template"],
+      "required": ["design_model", "key_values", "operation_plan", "template"],
       "properties": {
-        "resolved_input_set": { "$ref": "#/$defs/artifact_ref" },
-        "calculation": { "$ref": "#/$defs/artifact_ref" },
+        "design_model": { "$ref": "#/$defs/artifact_ref" },
+        "key_values": { "$ref": "#/$defs/artifact_ref" },
         "operation_plan": { "$ref": "#/$defs/artifact_ref" },
         "template": {
           "type": "object",

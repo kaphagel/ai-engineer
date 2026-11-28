@@ -1,0 +1,54 @@
+# Rule package: casing walls (ADR-0007 step 1, second sub-system). Prototype draft rules, SYNTHETIC, not approved.
+schema_version = 1
+id = "esp.casing-shell"
+version = "0.1.0"
+sub_assembly = "Casing walls"
+description = "Vertical casing walls from the inside length, width and height, divided into panel rows; door sill height."
+source = "prototype draft rule (ADR-0007), synthetic"
+approved = false
+
+[[rules]]
+id = "casing-levels"
+type = "equation"
+description = "The casing walls are vertical: one section at the bottom, one at the top."
+output = "casing_levels_mm"
+unit = "mm"
+expression = "[0, casing_height_mm]"
+
+[[rules]]
+id = "casing-lengths"
+type = "equation"
+description = "Inside length at both levels."
+output = "casing_lengths_mm"
+unit = "mm"
+expression = "[casing_length_mm, casing_length_mm]"
+
+[[rules]]
+id = "casing-widths"
+type = "equation"
+description = "Inside width at both levels."
+output = "casing_widths_mm"
+unit = "mm"
+expression = "[casing_width_mm, casing_width_mm]"
+
+[[rules]]
+id = "row-joints"
+type = "equation"
+description = "Levels of the joints between panel rows (bottom row first)."
+output = "row_joints_mm"
+unit = "mm"
+expression = "cumsum(row_heights_mm)[:-1]"
+tests = [{ given = { row_heights_mm = [2000, 2500, 1500] }, expect = [2000, 4500] }]
+
+[[rules]]
+id = "rows-fill-height"
+type = "constraint"
+description = "The panel rows add up to the casing height."
+expression = "abs(sum(row_heights_mm) - casing_height_mm) < 0.001"
+source = "geometric consistency"
+
+[[rules]]
+id = "door-sill-height"
+type = "constraint"
+description = "Door sills are at least 300 mm above the bottom of their panel row (synthetic draft rule)."
+expression = "door_sill_above_row_mm >= 300"

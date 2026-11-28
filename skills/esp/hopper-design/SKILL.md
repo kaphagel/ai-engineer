@@ -43,8 +43,8 @@ The meaning, units and constraints of every input value are owned by the domain 
 See `schemas/output.schema.json`.
 
 - `status`: `completed` or `blocked`, with the reason when blocked.
-- `candidate`: references to the resolved input set, the calculation result and the CAD operation plan (plan generator `esp.hopper`, executed by the worker template `weldment`), with the template ID and version.
-- `rule_applications`: every value set by a rule rather than given explicitly, with the rule source and approval state.
+- `candidate`: references to the design model (EDM, with every derived value's rule and inputs), the independent key values and the CAD operation plan (plan generator `esp.hopper`, executed by the worker template `weldment`), with the template ID and version.
+- `rule_applications`: every value derived by a rule rather than given explicitly, with the rule ID and version and its approval state.
 - `criteria`: every design criterion evaluated (Phase 1: minimum valley angle), with the value, whether it is met and whether it is approved.
 - `open_issues`: questions for the engineering owner.
 
@@ -52,14 +52,14 @@ See `schemas/output.schema.json`.
 
 1. **Validate the input set** with the domain-package model. On a validation error, stop (`blocked`) and report the error messages; do not correct values.
 2. **Check readiness.** The input set must be validated by the engineering owner, and every value must carry a source. If it is not validated, the run may continue only as an exploratory draft, and this is stated in the output.
-3. **Apply the rules** (`esp.hopper.resolve_rules`). Explicit values always win; rules only fill walls and tiers without explicit values. Record every value produced by a rule (its source starts with `rule:`).
-4. **Calculate** (`esp.hopper.calculate`): panel sizes, slopes, valley angle, capacity, profiles and fittings, independently of the CAD worker.
-5. **Evaluate design criteria** from the design basis against the calculation (Phase 1: the minimum valley angle). A criterion that is not met blocks the design. A met criterion that is not approved is reported as "met, not approved".
-6. **Build the CAD operation plan** (`esp.hopper.build_operation_plan`). The drawing status is always "DRAFT – NOT FOR FABRICATION" while the release gate is disabled (spec §30.2).
+3. **Build the design model** (`esp.hopper.build_design_model`): the input set becomes an EDM and the rule packages of the domain package (`hopper-shell`, `hopper-structure`) derive the rest (ADR-0007). Explicit values always win over rules. Record every derived value with its rule and inputs, and every value that is only `assumed`.
+4. **Calculate the key values independently** (`esp.hopper.key_values`): inside top opening, wall slopes, valley angle and capacity, by methods separate from the rules. They must agree with the derived values; a disagreement blocks the design.
+5. **Evaluate the constraints** of the rule packages (Phase 1: tier heights, minimum valley angle). A constraint that is not met blocks the design. A met constraint whose rule is not approved or whose inputs are only assumed is reported as "met, not approved".
+6. **Build the CAD operation plan** (`esp.hopper.build_operation_plan`) from the design model with the general capabilities and the drawing layout of the design pattern. The drawing status is always "DRAFT – NOT FOR FABRICATION" while the release gate is disabled (spec §30.2).
 7. **Write open issues** for every unapproved rule and criterion, every missing value, and every engineering question found (for example the joint allowances in ADR-0004).
-8. **Store** the resolved input set, calculation and operation plan as draft artifacts, and validate the output against the output schema.
+8. **Store** the design model, key values and operation plan as draft artifacts, and validate the output against the output schema. After the CAD run, the pipeline checks the model against the plan and evaluates the constraints again on values measured on the model.
 
-The procedure makes no design choices of its own. Version 0.1.0 permits no `selected` values (spec §10.7): every value comes from the input set or from a domain-package rule.
+The procedure makes no design choices of its own. Version 0.3.0 permits no `selected` values (spec §10.7): every value comes from the input set or from a domain-package rule.
 
 ## 7. Tool usage
 
@@ -67,8 +67,8 @@ The procedure makes no design choices of its own. Version 0.1.0 permits no `sele
 |:---|:---|:---|
 | `artifact.read` | Read the input set revision | file path given to `iaiep-hopper` |
 | `esp.hopper.validate_input_set` | Validate the input set | `iaiep_esp.hopper.inputs.HopperCase.load` |
-| `esp.hopper.resolve_rules` | Apply the stiffening and support rules | `iaiep_esp.hopper.rules.resolve` |
-| `esp.hopper.calculate` | Independent calculation | `iaiep_esp.hopper.calculation.calculate` |
+| `esp.hopper.build_design_model` | Input set to EDM; rules derive the values | `iaiep_esp.hopper.edm.derived_edm` |
+| `esp.hopper.key_values` | Independent key values | `iaiep_esp.hopper.key_values.key_values` |
 | `esp.hopper.build_operation_plan` | CAD operation plan for the worker | `iaiep_esp.hopper.plan.build_plan` |
 | `artifact.create_draft` | Store the outputs as draft artifacts | `report.json` and output files in `--out` |
 
@@ -78,16 +78,15 @@ These tool IDs are planned; they become registered tools with the walking skelet
 
 - Design rules, criteria, profile data and material values come only from the input set and the ESP domain package (`domains/esp`). This skill contains no hopper criteria, limits or formulas.
 - Rules and criteria marked not approved stay not approved; the skill never treats them as approved (spec §30.2, E-02).
-- Numerical results come only from the calculation tool; the model does not calculate or estimate values.
+- Numerical results come only from the rule engine and the key-value tool; the model does not calculate or estimate values.
 - Changing a dimension, a rule or a criterion to make a check pass is not allowed. Report the failure.
 
 ## 9. Validation
 
 - The output is valid against `schemas/output.schema.json`.
-- The resolved input set validates against the domain-package model, and resolving it again changes nothing (rule resolution is idempotent).
-- Every value with a `rule:` source appears in `rule_applications`.
-- Every design criterion in the design basis appears in `criteria`.
-- Re-running with identical inputs and versions gives an identical resolved input set, calculation and operation plan (spec §25, GE-07).
+- The design model validates; every `derived` value names its rule and inputs and appears in `rule_applications`.
+- Every constraint of the rule packages appears in `criteria`.
+- Re-running with identical inputs and versions gives an identical design model, key values and operation plan (spec §25, GE-07).
 
 ## 10. Failure and escalation
 
@@ -108,6 +107,7 @@ Unapproved rules and criteria do not block a draft; they are reported and block 
 
 ## 12. Limitations
 
-- The operation plan consists of general weldment operations (ADR-0005); the worker contains no hopper geometry. The drawing definition covers the overview sheet only (no sections or details yet).
-- Support brackets are simplified (ADR-0004); accessories (inspection doors, level studs, covers) are not modelled yet.
+- The operation plan is built by general capabilities from the design model, rule files and the design pattern `hopper-trough` (ADR-0007); there is no hopper geometry code. The drawing layout covers the overview sheet only (no sections or details yet).
+- The configuration is still taken from the input set and the pattern; the model does not propose it yet (ADR-0007 step 5).
+- Support brackets are simplified (ADR-0004). Accessories (inspection doors, level indicator nozzles with protective covers) are library items placed at positions given in the input set; corner plates and heating are not modelled yet.
 - The stiffening rules and the valley-angle criterion are derived from a reference delivery and are not approved.

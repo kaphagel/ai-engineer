@@ -108,3 +108,5 @@ Each step keeps the reference case and the 12-variant sweep at "all checks pass"
   - `group` is not implemented yet (no drawing needs it so far; it comes with the drawing set).
 - Step 4 partly: views, dimensions, notes and title block now come from the plan's drawing definition; the worker's drawing code is generic. Still open: sections, details and several sheets (the drawing set).
 - Measurements that the old worker computed from parameters (valley angle, capacity) are no longer reported by the worker; the platform takes them from the plan geometry and labels them "plan". Wall slopes are now measured on the model's plates.
+
+**2026-11-27: plan generator to be replaced.** The generator above is still a programmed hopper (fixed topology, rules in code, a second hand-written hopper as the check). ADR-0007 (proposed) replaces it with an EDM, rules as data per sub-assembly, a component library and generic geometric capabilities; the worker, the plan schema and option 2A stay. Steps 5 and 6 above move to ADR-0007.

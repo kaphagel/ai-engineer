@@ -28,7 +28,7 @@ from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from iaiep_esp.hopper.calculation import calculate
+from iaiep_esp.hopper.edm import derived_edm
 from iaiep_esp.hopper.inputs import HopperCase
 
 SIZING_SCHEMA_VERSION = 1
@@ -248,10 +248,11 @@ def size_hopper(
         except ValidationError as e:
             tried.append(f"{height:g} mm: {e.errors()[0]['msg']}")
         else:
-            calc = calculate(case)
-            if calc.valley_angle_deg >= min_valley and calc.capacity_m3 >= required_m3:
+            derived = derived_edm(case)[0].values()
+            valley, capacity = float(derived["valley_angle_deg"]), float(derived["capacity_m3"])  # type: ignore[arg-type]
+            if valley >= min_valley and capacity >= required_m3:
                 break
-            tried.append(f"{height:g} mm: valley {calc.valley_angle_deg:.1f}°, capacity {calc.capacity_m3:.1f} m³")
+            tried.append(f"{height:g} mm: valley {valley:.1f}°, capacity {capacity:.1f} m³")
         height += rules.height_step_mm
     else:
         raise SizingError(
@@ -297,8 +298,8 @@ def size_hopper(
     ]
     approval = "approved" if rules.approved else "not approved"
     outcome.criteria = [
-        f"valley angle {calc.valley_angle_deg:.2f}° >= {min_valley:g}° ({approval})",
-        f"capacity {calc.capacity_m3:.2f} m³ >= {required_m3:.2f} m³ required ({approval})",
+        f"valley angle {valley:.2f}° >= {min_valley:g}° ({approval})",
+        f"capacity {capacity:.2f} m³ >= {required_m3:.2f} m³ required ({approval})",
     ]
     if tried:
         outcome.criteria.append("lower heights rejected: " + "; ".join(tried))
