@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from iaiep_esp.hopper.inputs import HopperCase
+from iaiep_esp.hopper.plan import build_plan
 from iaiep_esp.hopper.sizing import HopperSizing, SizingError, size_hopper
 
 ROOT = Path(__file__).parents[3]
@@ -59,6 +60,16 @@ def test_the_sized_hopper_has_the_identity_of_the_sizing_not_of_the_base_case(
     case = _size(run, sizing)
     assert case.uuid == sizing.uuid != HopperCase.load(SIZING.parent / sizing.base_case).uuid
     assert case.designations == sizing.designations
+
+
+def test_the_sized_hopper_builds_and_asks_for_accessory_positions(
+    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
+) -> None:
+    base = HopperCase.load(SIZING.parent / sizing.base_case)
+    outcome = size_hopper(run[0], run[1], sizing, base)
+    assert base.components and not outcome.case.components  # base positions fit only the base geometry
+    assert build_plan(outcome.case).parts
+    assert any("level indicators" in i and "positions are not chosen" in i for i in outcome.open_issues)
 
 
 def test_an_unsettled_critical_field_needs_a_decision(

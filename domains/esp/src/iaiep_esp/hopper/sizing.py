@@ -45,10 +45,10 @@ STICKY = "mechanical.sticky_dust"
 REQUIRED = (PLATE, DENSITY, DUST, CHAMBERS, STICKY)
 
 # Found in the documents but not modelled by the hopper template yet (hopper step 6).
-ACCESSORIES = {
-    "casing.hopper_heating.included": "hopper heating",
-    "casing.inspection_door.included": "inspection doors",
-    "hopper_accessories.level_indicator.included": "level indicators",
+ACCESSORIES = {  # field -> (what, is it a library item that can be placed)
+    "casing.hopper_heating.included": ("hopper heating", False),
+    "casing.inspection_door.included": ("inspection doors", True),
+    "hopper_accessories.level_indicator.included": ("level indicators", True),
 }
 
 
@@ -208,6 +208,8 @@ def size_hopper(
     data = base.model_dump()
     data["data_classification"] = classification
     data["uuid"], data["designations"] = sizing.uuid, sizing.designations
+    # The base case's accessory positions fit only its own panels; for the sized geometry they are chosen anew.
+    data["components"] = []
     data["design_basis"]["min_valley_angle_deg"] = {
         "value": min_valley,
         "source": f"{rule}: minimum valley angle for {'sticky' if sticky else 'non-sticky'} dust",
@@ -325,10 +327,16 @@ def size_hopper(
         "No strength check: the plate thickness comes from the documents and the stiffening from the base case; "
         "design pressure and temperature are not used."
     )
-    for name, what in ACCESSORIES.items():
+    for name, (what, placeable) in ACCESSORIES.items():
         item = items.get(name)
         if item and item["status"] == "found" and item["value"] == "yes":
-            issues.append(f"The documents require {what} ({_cite(item)}); not modelled yet (hopper step 6).")
+            if placeable:
+                issues.append(
+                    f"The documents require {what} ({_cite(item)}); their positions are not chosen for this geometry: "
+                    "add them to the input set (`components`)."
+                )
+            else:
+                issues.append(f"The documents require {what} ({_cite(item)}); not modelled yet.")
     issues += [f"From the extraction: {i['description']}" for i in result.get("open_issues", [])]
     return outcome
 
