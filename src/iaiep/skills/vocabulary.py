@@ -16,10 +16,14 @@ VOCABULARY = frozenset(
         "approval.grant",
         "rule.approve",
         "calculation.run",
+        # Organisation and work (ADR-0014)
+        "project.create",
+        "requirement.analyse",
+        "design.produce",
+        "cad.produce",
+        "verification.perform",
         # ESP domain package
         "esp.hopper.validate_input_set",
-        "esp.hopper.resolve_rules",
-        "esp.hopper.calculate",
         "esp.hopper.build_ekm_record",
         "esp.hopper.key_values",
         "esp.hopper.build_operation_plan",

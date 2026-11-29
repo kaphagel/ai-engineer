@@ -1,14 +1,34 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-29 (Phase 0 complete: spikes P0-1 to P0-5, ADR-0009 to ADR-0013; KKS confirmed as company practice; demo regression fixed; gaps G-1 to G-10 recorded; before that, 2026-11-28: v4.0 system description adopted as the only governing document, ADR-0008; existing code refactored to EKM records with persistent UUIDs and draft reference designations and frozen; v4 Phase 0 started)
-**Current phase:** v4 Phase 0 complete (P0-1 to P0-5: ADR-0009 to ADR-0013); Phase 1 – Organisational foundation not started
+**Last updated:** 2026-11-29 (Phase 1 built: organisation, tasks, permissions and audit in PostgreSQL, ADR-0014; Phase 0 complete: spikes P0-1 to P0-5, ADR-0009 to ADR-0013; KKS confirmed as company practice; demo regression fixed; gaps G-1 to G-10 recorded; before that, 2026-11-28: v4.0 system description adopted as the only governing document, ADR-0008; existing code refactored to EKM records with persistent UUIDs and draft reference designations and frozen; v4 Phase 0 started)
+**Current phase:** v4 Phase 1 – Organisational foundation (in progress, ADR-0014); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (hopper pipeline, worker, rules, library, requirement-analysis runner, TSD importer) is kept, refactored to the v4 concepts and frozen until v4 Phases 3–4. All tests pass; the reference hopper runs with 85 checks, 0 failed; the synthetic casing with 48 checks, 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-28)
+## Where we left off (session 2026-11-29): Phase 1 started
+
+**Phase 1 – organisational foundation ([ADR-0014](adr/0014-phase-1-organisational-foundation.md)).** Product-owner decisions (29 Nov): no user interface yet (debug messages; the final product will be a modified VS Code as "engineering manager"), agents use the local Ollama server, local demo users (`--as MEMBER`, no login), demo = a hopper project through the departments.
+
+Built:
+
+- `config/organisation.toml`: four departments, six roles, two demo people (product owner, engineering owner) and four agents (intake, design, CAD, verification). Validated on load; approval and release can never be held by an agent.
+- `config/workflows/esp-hopper.toml`: intake → design → CAD → independent verification → human approval gate.
+- PostgreSQL (`iaiep.db`, forward-only SQL migrations, `iaiep-db migrate`): organisation, projects, tasks, artifacts with SHA-256, task inputs, and an **append-only event log** (a trigger refuses updates and deletes).
+- `iaiep.work` (core, no equipment knowledge): engine (assignment by department, permission and competency; independence of verification; human-only approval; every refusal logged; interrupted tasks failed and retryable; input files checked against their recorded hashes), services registered by entry points, and `iaiep-org` (load, members, create, run, approve/reject, retry, status, history, provenance).
+- `iaiep_esp.services`: the four ESP services wrap the existing pipeline. The verification agent rebuilds the plan from the input set and re-runs the general checks on the delivered files, and checks the files against the hashes the CAD run reported.
+- Tests (`tests/unit/test_work.py`, 9 tests) run against a throw-away schema; CI now has a PostgreSQL service. The dev container no longer starts NATS (a remnant of spec v3.0); its model default is `qwen3:30b-a3b-16k` with `LLM_CONTEXT_TOKENS=16384`. **Rebuild the dev container** to apply this; until then pass both variables explicitly.
+- Vocabulary clean-up: the unused tool IDs `esp.hopper.resolve_rules` and `esp.hopper.calculate` (replaced in skill 0.3.0) were removed.
+
+Results:
+
+- **Replay demo (A2 without the model, A3, A4):** all four agent tasks done (F-3 passed, CAD 75 checks with 0 failed, verification conforms). The CAD agent and the product owner were refused at the approval gate (both logged); the engineering owner approved. Provenance shows for every file the task, agent, time, input hashes and the skill or generator version; it starts at the hashes of the project's input files.
+- **Live run on Ollama (A2): not yet passed.** The live intake (skill 0.2.1) submitted only 1 of 23 fields in its tool call, although its reasoning covered all of them (about 11,000 of 16,384 tokens, so not a context limit). The runner flagged the other 22 as missing, nothing was invented, F-3 failed and the project stopped before design, as intended. A retry gave the same result. A control run on the same day with the **0.2.0 skill text passed (23/23, 0 invented)**: the text-only changes of 0.2.1 (v3 → v4 references, 28 Nov) changed the model's behaviour. Lesson: a skill text change is a behaviour change and needs a live evaluation before use (ADR-0006). **Decision needed** (product owner): restore the proven 0.2.0 wording, or make the runner ask the model again when fields are missing (robust against wording sensitivity, needs a few live runs). 0.2.1 also still contains one v3 reference ("spec §1.2") missed by the clean-up.
+- **Retry bug found and fixed:** a retried task collided with the file records of its failed attempt. Tasks now count attempts; every attempt has its own folder (`<task>/<attempt>/`), its files stay recorded with the producing version (v4 §10.2), and later tasks read only the latest attempt. Test added.
+
+## Earlier: where we left off (session 2026-11-28)
 
 **v4.0 adopted (ADR-0008).** The product owner replaced spec v3.0 by the v4.0 system description: no mix, no backwards compatibility. Decisions:
 
@@ -180,6 +200,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 | [adr/0011-standards-register.md](adr/0011-standards-register.md) and [standards-register.md](standards-register.md) | Spike P0-5: editions in use, current editions, access. |
 | [adr/0012-ekm-storage.md](adr/0012-ekm-storage.md) | Spike P0-4: EKM in PostgreSQL; findings on provenance and relationships for Phase 2. |
 | [adr/0013-designation-policy-concept-prototype.md](adr/0013-designation-policy-concept-prototype.md) | Spike P0-2: IEC 81346 principles internally, KKS as additional scheme; conditions for working without licences. |
+| [adr/0014-phase-1-organisational-foundation.md](adr/0014-phase-1-organisational-foundation.md) | Phase 1 design and acceptance criteria A1–A6: organisation as data, durable tasks and events, permissions, the hopper workflow. |
 | [adr/0007-edm-rules-library-generative-hopper.md](adr/0007-edm-rules-library-generative-hopper.md) | Design model (now EKM record), rules as data, component library, general capabilities. |
 | [archive/IAIEP_Comprehensive_Specification_v3.0.md](archive/IAIEP_Comprehensive_Specification_v3.0.md) | Superseded spec v3.0 (and the v4.0 source docx), kept for history only. |
 | Earlier specification versions | v1.2 is in git history (removed from `doc/` on 2026-11-23); v1.1 is in `archive/`. The history sections of this status file refer to v1.2. |
@@ -290,8 +311,8 @@ uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
 
 ### Roadmap (v4 §14, ADR-0008)
 
-0. **Phase 0 – Architecture validation** (now): spikes P0-1 to P0-5, each closed by an ADR (see "Where we left off").
-1. **Phase 1 – Organisational foundation:** EOM, departments, agent roles, projects, tasking, permissions and audit; the skill registry and controlled execution (Appendix C.5).
+0. ~~**Phase 0 – Architecture validation**~~ done 29 Nov (ADR-0009 to ADR-0013).
+1. **Phase 1 – Organisational foundation** (now, ADR-0014): EOM, departments, agent roles, projects, tasking, permissions and audit; the skill registry and controlled execution (Appendix C.5).
 2. **Phase 2 – Engineering information foundation:** UUID registry, EKM store, SysML v2 integration, IEC 81346 structures, revision links.
 3. **Phase 3 – ESP engineering pilot:** process basis, calculations, ESP system model, product structures; F-3 on real cases (the requirement-analysis runner and TSD importer are the starting point).
 4. **Phase 4 – CAD and simulation:** the frozen hopper pipeline resumes (accessories, conveyor, drawing set; ADR-0007 steps 5–6), AP242 exchange, OpenFOAM; F-1, F-2, F-4 to F-7 and GE-01 to GE-08, then the go/no-go ADR (Appendix B.4).

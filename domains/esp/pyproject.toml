@@ -15,6 +15,12 @@ iaiep-hopper-size = "iaiep_esp.hopper.sizing:main"
 iaiep-tsd = "iaiep_esp.tsd.cli:main"
 iaiep-tsd-extract = "iaiep_esp.tsd.extract:main"
 
+[project.entry-points."iaiep.services"]
+"esp.requirement-analysis" = "iaiep_esp.services:requirement_analysis"
+"esp.hopper-sizing" = "iaiep_esp.services:hopper_sizing"
+"esp.hopper-cad" = "iaiep_esp.services:hopper_cad"
+"esp.hopper-verification" = "iaiep_esp.services:hopper_verification"
+
 [tool.uv.sources]
 iaiep = { workspace = true }
 

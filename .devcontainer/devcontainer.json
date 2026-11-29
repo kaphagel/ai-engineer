@@ -11,12 +11,10 @@
   "remoteEnv": {
     "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
   },
-  "postCreateCommand": "uv sync",
-  "forwardPorts": ["postgres:5432", "nats:4222", "nats:8222"],
+  "postCreateCommand": "uv sync && uv run iaiep-db migrate",
+  "forwardPorts": ["postgres:5432"],
   "portsAttributes": {
-    "postgres:5432": { "label": "PostgreSQL" },
-    "nats:4222": { "label": "NATS" },
-    "nats:8222": { "label": "NATS monitoring" }
+    "postgres:5432": { "label": "PostgreSQL" }
   },
   "customizations": {
     "vscode": {

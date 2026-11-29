@@ -1,0 +1,51 @@
+# Workflow: an ESP hopper from customer documents to an approved draft design (ADR-0014, v4 §7.1).
+# Each task names the department and permission it needs and the service an agent runs; the approval task is a
+# human gate. "verifies" names the tasks whose outputs the verification checks: its assignee must belong to another
+# department than theirs (v4 §11.1, AD-11).
+id = "esp-hopper"
+version = "0.1.0"
+domain = "esp"
+description = "ESP hopper: requirement analysis, sizing and design, CAD, independent verification, approval"
+# Project parameters the services read (paths relative to the repository root).
+required_parameters = ["case", "sizing"]
+optional_parameters = ["replay", "expected"]
+
+[[tasks]]
+key = "intake"
+title = "Requirement analysis of the customer documents"
+department = "management"
+permission = "requirement.analyse"
+service = "esp.requirement-analysis"
+
+[[tasks]]
+key = "design"
+title = "Hopper sizing and design (input set)"
+department = "mechanical"
+permission = "design.produce"
+service = "esp.hopper-sizing"
+depends_on = ["intake"]
+
+[[tasks]]
+key = "cad"
+title = "3D model, drawing, flat patterns and parts list"
+department = "cad"
+permission = "cad.produce"
+service = "esp.hopper-cad"
+depends_on = ["design"]
+
+[[tasks]]
+key = "verification"
+title = "Independent verification of the delivered files"
+department = "quality"
+permission = "verification.perform"
+service = "esp.hopper-verification"
+depends_on = ["cad"]
+verifies = ["design", "cad"]
+
+[[tasks]]
+key = "approval"
+title = "Engineering owner approval (draft, not for fabrication)"
+department = "quality"
+permission = "approval.grant"
+gate = true
+depends_on = ["verification"]

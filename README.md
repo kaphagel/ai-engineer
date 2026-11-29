@@ -7,12 +7,13 @@ AI-assisted engineering platform for industrial equipment, starting with electro
 - **Governing document:** [doc/IAIEP_System_Description_v4.0.md](doc/IAIEP_System_Description_v4.0.md) (adopted by ADR-0008; spec v3.0 is archived)
 - **Architecture decisions:** [doc/adr/](doc/adr/)
 
-Current phase: v4 Phase 0, architecture validation (SysML v2 environment, IEC 81346 designation policy, AP242
-toolchain, EKM technology; ADR-0008). The earlier hopper prototype is kept, refactored to the v4 concepts and frozen
-until Phases 3–4: the hopper is an EKM record (persistent UUIDs, draft reference designations) whose rules derive the
-design; general capabilities turn it into an operation plan that a generic FreeCAD weldment worker executes
-(`workers/freecad`, ADR-0005, ADR-0007). AI skills live in `skills/<namespace>/<name>/` (Appendix C.5); the
-requirement-analysis skill extracts the hopper inputs from customer documents (ADR-0006).
+Current phase: v4 Phase 1, the virtual organisation (ADR-0014); Phase 0 is complete (ADR-0009 to ADR-0013). The
+organisation (departments, roles, people and AI agents) is data in `config/organisation.toml`; projects follow
+workflows in `config/workflows/`, and every task, artifact (with SHA-256) and decision is recorded in PostgreSQL with
+an append-only event log. Agents run registered services; the ESP services wrap the hopper pipeline: the
+requirement-analysis skill (ADR-0006), sizing, the EKM record and general CAD capabilities executed by a generic
+FreeCAD weldment worker (`workers/freecad`, ADR-0005, ADR-0007), and an independent verification. There is no user
+interface yet: the commands log what happens.
 
 Development environment: open the folder in VS Code and choose **Dev Containers: Reopen in Container**. Then:
 
@@ -30,7 +31,24 @@ Build the FreeCAD worker image first (again after any change in `workers/freecad
 docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad
 ```
 
-Hopper from customer documents to drawing (synthetic case): requirement-analysis skill → sizing → model, drawing PDF,
+The virtual organisation runs a hopper project end to end (synthetic case). `replay` reuses a recorded model run;
+leave it out to have the intake agent call the model in `.env` (about 15 minutes on CPU):
+
+```bash
+uv run iaiep-org load                                   # migrate the database, load config/organisation.toml
+C=skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1
+uv run iaiep-org create --workflow esp-hopper --name demo --as product_owner --classification public \
+    --param case=$C/case.json --param sizing=domains/esp/examples/hopper_sizing_synthetic.toml \
+    --param replay=tests/evaluation/requirement-analysis/tsd-synthetic-1/run-2026-11-23.record.json
+uv run iaiep-org run demo                               # intake -> design -> CAD -> verification, then waits
+uv run iaiep-org approve demo approval --as engineering_owner --comment "draft accepted"
+uv run iaiep-org status demo                            # also: history, provenance
+```
+
+Outputs go to `out/projects/<name>-<id>/<task>/`. An AI agent or a person without the approval right is refused, and
+the refusal is logged.
+
+The same pipeline without the organisation, step by step: requirement-analysis skill → sizing → model, drawing PDF,
 STEP, DXF flat patterns, BOM and checks. `--replay` reuses a recorded model run (about 1.5 minutes in total); leave it
 out for a live run against the model in `.env` (about 15 minutes, see `.env.example`).
 

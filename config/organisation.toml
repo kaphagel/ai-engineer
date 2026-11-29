@@ -1,0 +1,109 @@
+# The virtual engineering organisation (EOM, v4 §4; ADR-0014). Demo organisation for the concept prototype:
+# demo people, not real employees. Load with:  uv run iaiep-org load
+schema_version = 1
+name = "IAIEP demo engineering company"
+
+[[departments]]
+id = "management"
+name = "Engineering / Project Management"
+
+[[departments]]
+id = "mechanical"
+name = "Mechanical Engineering"
+
+[[departments]]
+id = "cad"
+name = "CAD / Design Engineering"
+
+[[departments]]
+id = "quality"
+name = "Quality & Verification"
+
+# Roles grant permissions from the platform vocabulary (iaiep.skills.vocabulary). Approval and release are
+# human authority: an agent may not hold a role that grants them (v4 §4.4).
+[[roles]]
+id = "project_manager"
+name = "Project manager"
+permissions = ["project.create", "project.read", "artifact.read"]
+
+[[roles]]
+id = "engineering_owner"
+name = "Engineering owner (approves designs)"
+permissions = ["project.read", "artifact.read", "approval.grant", "rule.approve"]
+
+[[roles]]
+id = "requirement_analyst"
+name = "Requirement analyst"
+permissions = ["requirement.analyse", "document.read", "source.cite", "artifact.create_draft"]
+
+[[roles]]
+id = "mechanical_designer"
+name = "Mechanical designer"
+permissions = ["design.produce", "calculation.run", "artifact.read", "artifact.create_draft"]
+
+[[roles]]
+id = "cad_designer"
+name = "CAD designer"
+permissions = ["cad.produce", "artifact.read", "artifact.create_draft"]
+
+[[roles]]
+id = "verifier"
+name = "Independent verifier"
+permissions = ["verification.perform", "artifact.read", "artifact.create_draft"]
+
+[[members]]
+id = "product_owner"
+uuid = "81ab6468-7696-45c9-9ab4-20cd82134cfb"
+name = "Product owner (demo)"
+kind = "human"
+department = "management"
+roles = ["project_manager"]
+
+[[members]]
+id = "engineering_owner"
+uuid = "1ff16d18-ef2b-4553-b365-df26e6735ab2"
+name = "Engineering owner (demo)"
+kind = "human"
+department = "quality"
+roles = ["engineering_owner"]
+competencies = ["esp"]
+
+[[members]]
+id = "intake_agent"
+uuid = "dacfb2a4-3ca4-48cc-921b-07d4bb0c7f6a"
+name = "Intake agent"
+kind = "agent"
+department = "management"
+roles = ["requirement_analyst"]
+competencies = ["esp"]
+service = "esp.requirement-analysis"
+
+[[members]]
+id = "design_agent"
+uuid = "1001f12b-e647-4da0-b4cb-3012835d73c7"
+name = "Hopper design agent"
+kind = "agent"
+department = "mechanical"
+roles = ["mechanical_designer"]
+competencies = ["esp"]
+service = "esp.hopper-sizing"
+
+[[members]]
+id = "cad_agent"
+uuid = "a555b3eb-db9d-4bfd-af01-1ea7fa71fa4a"
+name = "CAD agent"
+kind = "agent"
+department = "cad"
+roles = ["cad_designer"]
+competencies = ["esp"]
+service = "esp.hopper-cad"
+
+[[members]]
+id = "verification_agent"
+uuid = "5ab73dd8-21a8-46db-84a5-6cc8d7f09921"
+name = "Verification agent"
+kind = "agent"
+department = "quality"
+roles = ["verifier"]
+competencies = ["esp"]
+service = "esp.hopper-verification"

@@ -2,7 +2,8 @@
 
 ## 0.2.1 – 2026-11-28 (draft)
 
-- Text only: references point to the v4.0 system description (ADR-0008) instead of spec v3.0; the target example names the real target schema `esp.tsd-design-basis`. Procedure and schemas unchanged; the 0.2.0 evaluation record still applies to the procedure.
+- Text only: references point to the v4.0 system description (ADR-0008) instead of spec v3.0; the target example names the real target schema `esp.tsd-design-basis`. Procedure and schemas unchanged.
+- **Evaluation (29 Nov, live, synthetic case, `qwen3:30b-a3b-16k` on CPU): F-3 FAILED twice.** Both runs reasoned over all 23 fields but submitted only 1 field in the tool call; the runner flagged the other 22 as missing, nothing was invented. On the same day the 0.2.0 text passed (23/23, 0 invented). The wording change alone changed the model's behaviour: a skill text change is a behaviour change and needs a live evaluation before use. **Do not use 0.2.1 for live runs**; fix pending (PROJECT_STATUS).
 
 ## 0.2.0 – 2026-11-23 (draft)
 
