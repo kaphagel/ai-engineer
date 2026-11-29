@@ -48,7 +48,7 @@ No values are given here: the TSDs are confidential (D-15).
 
 | Hopper input | Source | Notes |
 |:---|:---|:---|
-| `drawing.*` (title, number, revision, author, owner) | Missing | The project number is in sheet 'Project Data' but not read: the sheet also holds personal data. Drawing numbering stays interim (D-06). |
+| `drawing.*` (title, number, revision, author, owner) | Missing | The project number is in sheet 'Project Data' but not read: the sheet also holds personal data. Drawing numbering stays interim until the company standard is checked (v4 §9.1, Phase 4). |
 | `general_tolerances`, `standard_notes` | Missing | Company drawing standard, not project data |
 
 ## Consistency checks made by the importer
