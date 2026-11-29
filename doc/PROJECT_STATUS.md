@@ -172,6 +172,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 
 | Document | Purpose |
 |:---|:---|
+| [system-overview.md](system-overview.md) | Plain-language overview with Mermaid diagrams, for non-engineers. |
 | [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md) | The governing document (v4.0, adopted by ADR-0008), with Appendix B (acceptance criteria) and Appendix C (carried decisions). |
 | [adr/0008-adopt-system-description-v4.md](adr/0008-adopt-system-description-v4.md) | Adoption of v4.0: Phase 0 spikes, EKM records, persistent identity, reference designations. |
 | [adr/0009-ap242-toolchain.md](adr/0009-ap242-toolchain.md) | Spike P0-3: what the worker writes as AP242, nested structure and identity as user-defined attributes. |

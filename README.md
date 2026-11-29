@@ -2,6 +2,7 @@
 
 AI-assisted engineering platform for industrial equipment, starting with electrostatic precipitators (ESP).
 
+- **How it works, in plain language (diagrams):** [doc/system-overview.md](doc/system-overview.md)
 - **Current status and next steps:** [doc/PROJECT_STATUS.md](doc/PROJECT_STATUS.md)
 - **Governing document:** [doc/IAIEP_System_Description_v4.0.md](doc/IAIEP_System_Description_v4.0.md) (adopted by ADR-0008; spec v3.0 is archived)
 - **Architecture decisions:** [doc/adr/](doc/adr/)
