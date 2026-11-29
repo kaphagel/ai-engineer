@@ -1,4 +1,4 @@
-# Design pattern: trough hopper shell (ADR-0007). An optional starting point (spec §12.3), not a template in
+# Design pattern: trough hopper shell (ADR-0007). An optional starting point (v4 AD-10), not a template in
 # code: the elements are built by general capabilities from the parameters and the derived values of the
 # rule packages listed here. Section edges of the rectangles: 0 = -y side, 1 = +x end, 2 = +y side, 3 = -x end.
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
@@ -315,7 +315,7 @@ text = "SUPPORT BRACKETS SIMPLIFIED. CORNER JOINTS, COPES AND WELDS NOT SHOWN."
 text = "DOORS AND LEVEL PROBES BOUGHT-IN, SHOWN AS ENVELOPES."
 when = "has_bought_in"
 
-# Standard notes come from the design basis (spec §12.8); never chosen by the pattern.
+# Standard notes come from the design basis (E-03); never chosen by the pattern.
 [[drawing_layout.notes]]
 text = "{item}"
 each = "standard_notes"

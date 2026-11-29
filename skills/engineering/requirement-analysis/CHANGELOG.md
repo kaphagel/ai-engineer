@@ -1,5 +1,9 @@
 # Changelog: engineering.requirement-analysis
 
+## 0.2.1 – 2026-11-28 (draft)
+
+- Text only: references point to the v4.0 system description (ADR-0008) instead of spec v3.0; the target example names the real target schema `esp.tsd-design-basis`. Procedure and schemas unchanged; the 0.2.0 evaluation record still applies to the procedure.
+
 ## 0.2.0 – 2026-11-23 (draft)
 
 - Procedure: values and units are reported exactly as written, never with an added unit; conversion is done by the platform unit library (the Phase 1 runtime). Quotes are contiguous and include the unit. Ambiguous and conflicting fields list every candidate with its own source.

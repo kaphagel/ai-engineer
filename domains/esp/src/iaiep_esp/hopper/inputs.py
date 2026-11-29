@@ -54,7 +54,7 @@ class Criterion(_Model):
 
 
 class HopperParameters(_Model):
-    """Geometry parameters of template esp.hopper. Lengths in mm (v4 §10.4)."""
+    """Geometry parameters of the hopper. Lengths in mm (v4 §10.4)."""
 
     top_length_outside_mm: Length
     top_width_outside_mm: Length

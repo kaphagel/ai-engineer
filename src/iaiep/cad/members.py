@@ -387,8 +387,6 @@ def _box(
 
 # --- wall brackets -------------------------------------------------------------------------------------
 
-BRACKET_FUNCTIONS = ("wall",)
-
 
 def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     """Plates between the column stubs of ``columns`` and their host plates.

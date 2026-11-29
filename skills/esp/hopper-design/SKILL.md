@@ -24,8 +24,8 @@ Produce a candidate hopper design from a validated input set: an input set with 
 ## 3. When not to use
 
 - To extract inputs from documents: use `engineering.requirement-analysis`.
-- To run CAD or create drawings: `cad.freecad-parametric-modelling` and `cad.techdraw-generation` (v4 Phase 4). Until then the `iaiep-hopper` command runs these steps together with this procedure.
-- To verify the result: `engineering.verification` (independent of this skill).
+- To run CAD or create drawings: the CAD skills of v4 Phase 4 (not yet defined). Until then the `iaiep-hopper` command runs these steps together with this procedure.
+- To verify the result: independent verification (v4 §11.1), never this skill.
 - For conveyors, casing or other components: their own skills.
 
 ## 4. Required inputs
@@ -45,7 +45,7 @@ See `schemas/output.schema.json`.
 - `status`: `completed` or `blocked`, with the reason when blocked.
 - `candidate`: references to the EKM record (with every derived value's rule and inputs), the independent key values and the CAD operation plan (plan generator `esp.hopper`, executed by the worker template `weldment`), with the template ID and version.
 - `rule_applications`: every value derived by a rule rather than given explicitly, with the rule ID and version and its approval state.
-- `criteria`: every design criterion evaluated (Phase 1: minimum valley angle), with the value, whether it is met and whether it is approved.
+- `criteria`: every design criterion evaluated (currently the minimum valley angle), with the value, whether it is met and whether it is approved.
 - `open_issues`: questions for the engineering owner.
 
 ## 6. Procedure
@@ -54,16 +54,16 @@ See `schemas/output.schema.json`.
 2. **Check readiness.** The input set must be validated by the engineering owner, and every value must carry a source. If it is not validated, the run may continue only as an exploratory draft, and this is stated in the output.
 3. **Build the EKM record** (`esp.hopper.build_ekm_record`): the input set becomes an EKM and the rule packages of the domain package (`hopper-shell`, `hopper-structure`) derive the rest (ADR-0007). Explicit values always win over rules. Record every derived value with its rule and inputs, and every value that is only `assumed`. The record carries the hopper's UUID and reference designations (ADR-0008).
 4. **Calculate the key values independently** (`esp.hopper.key_values`): inside top opening, wall slopes, valley angle and capacity, by methods separate from the rules. They must agree with the derived values; a disagreement blocks the design.
-5. **Evaluate the constraints** of the rule packages (Phase 1: tier heights, minimum valley angle). A constraint that is not met blocks the design. A met constraint whose rule is not approved or whose inputs are only assumed is reported as "met, not approved".
+5. **Evaluate the constraints** of the rule packages (currently tier heights and the minimum valley angle). A constraint that is not met blocks the design. A met constraint whose rule is not approved or whose inputs are only assumed is reported as "met, not approved".
 6. **Build the CAD operation plan** (`esp.hopper.build_operation_plan`) from the EKM record with the general capabilities and the drawing layout of the design pattern. Every part gets a persistent UUID and the product designation of its owner (ADR-0008). The drawing status is always "DRAFT – NOT FOR FABRICATION" while release is disabled (Appendix C.6).
 7. **Write open issues** for every unapproved rule and criterion, every missing value, and every engineering question found (for example the joint allowances in ADR-0004).
 8. **Store** the EKM record, key values and operation plan as draft artifacts, and validate the output against the output schema. After the CAD run, the pipeline checks the model against the plan and evaluates the constraints again on values measured on the model.
 
-The procedure makes no design choices of its own. Version 0.4.0 permits no `selected` values (Appendix C.4): every value comes from the input set or from a domain-package rule.
+The procedure makes no design choices of its own. This version permits no `selected` values (Appendix C.4): every value comes from the input set or from a domain-package rule.
 
 ## 7. Tool usage
 
-| Tool | Purpose | Phase 1 implementation |
+| Tool | Purpose | Current implementation |
 |:---|:---|:---|
 | `artifact.read` | Read the input set revision | file path given to `iaiep-hopper` |
 | `esp.hopper.validate_input_set` | Validate the input set | `iaiep_esp.hopper.inputs.HopperCase.load` |

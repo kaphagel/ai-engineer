@@ -20,7 +20,7 @@ import json
 import re
 import time
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -164,21 +164,13 @@ class ModelClient(Protocol):
 
 
 class OpenAICompatibleClient:
-    """One chat-completion call with one tool, through the provider-neutral interface (ADR-0002, D-16).
+    """One chat-completion call with one tool, through the provider-neutral interface (ADR-0002, D-16)."""
 
-    With ``on_text``, the response is streamed and its text (for reasoning models such as qwen3 on Ollama, the
-    model's reasoning) is passed to ``on_text`` as it arrives."""
-
-    def __init__(
-        self, settings: LLMSettings, timeout_s: float = 3600, on_text: Callable[[str], None] | None = None
-    ) -> None:
+    def __init__(self, settings: LLMSettings, timeout_s: float = 3600) -> None:
         self.settings = settings
-        self.on_text = on_text
         self._client = OpenAI(base_url=settings.base_url, api_key=settings.api_key, timeout=timeout_s)
 
     def submit(self, messages: list[dict[str, str]], tool: dict[str, Any]) -> ModelResponse:
-        if self.on_text is not None:
-            return self._submit_streaming(messages, tool, self.on_text)
         t0 = time.monotonic()
         response = self._client.chat.completions.create(
             model=self.settings.model,
@@ -194,46 +186,6 @@ class OpenAICompatibleClient:
             content=message.content or "",
             prompt_tokens=response.usage.prompt_tokens if response.usage else None,
             completion_tokens=response.usage.completion_tokens if response.usage else None,
-            seconds=round(time.monotonic() - t0, 1),
-        )
-
-    def _submit_streaming(
-        self, messages: list[dict[str, str]], tool: dict[str, Any], on_text: Callable[[str], None]
-    ) -> ModelResponse:
-        t0 = time.monotonic()
-        stream = self._client.chat.completions.create(
-            model=self.settings.model,
-            messages=cast(list[ChatCompletionMessageParam], messages),
-            tools=[cast(ChatCompletionFunctionToolParam, tool)],
-            tool_choice="auto",
-            temperature=0,
-            stream=True,
-            stream_options={"include_usage": True},
-        )
-        content: list[str] = []
-        names: dict[int, str] = {}
-        arguments: dict[int, list[str]] = {}
-        prompt_tokens = completion_tokens = None
-        for chunk in stream:
-            if chunk.usage:
-                prompt_tokens, completion_tokens = chunk.usage.prompt_tokens, chunk.usage.completion_tokens
-            if not chunk.choices:
-                continue
-            delta = chunk.choices[0].delta
-            if delta.content:
-                content.append(delta.content)
-                on_text(delta.content)
-            for call in delta.tool_calls or []:
-                if call.function and call.function.name:
-                    names[call.index] = call.function.name
-                if call.function and call.function.arguments:
-                    arguments.setdefault(call.index, []).append(call.function.arguments)
-        submitted = [i for i, name in sorted(names.items()) if name == TOOL_NAME]
-        return ModelResponse(
-            tool_arguments="".join(arguments.get(submitted[0], [])) if submitted else None,
-            content="".join(content),
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
             seconds=round(time.monotonic() - t0, 1),
         )
 

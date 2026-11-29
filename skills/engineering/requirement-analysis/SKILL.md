@@ -36,7 +36,7 @@ See `schemas/input.schema.json`.
 
 - `project_id`.
 - `source_artifacts`: the documents to read, each with artifact ID, exact revision, data classification and document kind. Only listed artifacts may be read.
-- `target`: the input-set schema to fill (ID and version, for example `esp.hopper-input-set` version 1) and the list of fields with their quantity type, expected unit and criticality (`critical` or `non_critical`). The engineering owner classifies criticality (spec §1.2, F-3).
+- `target`: the input-set schema to fill (ID and version, for example `esp.tsd-design-basis` version 1) and the list of fields with their quantity type, expected unit and criticality (`critical` or `non_critical`). The engineering owner classifies criticality (spec §1.2, F-3).
 
 ## 5. Outputs
 
