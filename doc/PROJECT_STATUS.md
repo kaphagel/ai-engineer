@@ -1,14 +1,54 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-29 (Phase 1 built: organisation, tasks, permissions and audit in PostgreSQL, ADR-0014; Phase 0 complete: spikes P0-1 to P0-5, ADR-0009 to ADR-0013; KKS confirmed as company practice; demo regression fixed; gaps G-1 to G-10 recorded; before that, 2026-11-28: v4.0 system description adopted as the only governing document, ADR-0008; existing code refactored to EKM records with persistent UUIDs and draft reference designations and frozen; v4 Phase 0 started)
-**Current phase:** v4 Phase 1 – Organisational foundation (in progress, ADR-0014); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (hopper pipeline, worker, rules, library, requirement-analysis runner, TSD importer) is kept, refactored to the v4 concepts and frozen until v4 Phases 3–4. All tests pass; the reference hopper runs with 85 checks, 0 failed; the synthetic casing with 48 checks, 0 failed.
+**Last updated:** 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (110 unit, 2 integration); the reference hopper runs with 85 checks, 0 failed; the synthetic casing with 48 checks, 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-29): Phase 1 started
+## Where we left off (session 2026-11-29, evening): drawing set plan, hopper restructure step 1 started
+
+**Product-owner goal (29 Nov):** complete the drawing creation system, get the hopper drawing set correct against the reference, then apply the same system to a new subsystem with data only. This brings Phase 4 CAD work forward while Phase 1 is built; requirement analysis and TSD work stay frozen.
+
+**Principles agreed in this session** (ADR-0007, restated so they are not lost):
+
+- The core (`src/iaiep/`: builder, capabilities, placement, rules, checks; the FreeCAD worker; the drawing code) knows no equipment. A subsystem is data: an EKM record, rule files, a pattern, library items and a designation policy (TOML).
+- A new subsystem needs code only when its geometry needs a building block (capability) or a mounting type that does not exist yet. That code is written once, in general form, and reused by every later subsystem; no code for one equipment type.
+- A standard part that fits an existing mounting (`wall_opening`, `nozzle`) is added as a library item file plus a `[[components]]` entry, no code. A new kind of mounting is a one-time general change in `iaiep.ekm.library` and `iaiep.cad.placement`. Library items are fixed-size until parametric families exist (G-2).
+- Drawings follow the IAIEP drawing profile ([ADR-0016](adr/0016-drawing-profile.md), v4 Appendix C.7): ISO 5457/7200/5456-2/5455/128/3098/129-1, **ISO 2553 weld symbols**, EN ISO 5817 level C and EN ISO 13920 B/F assumed (E-03), ISO 7573/6433. No company CATIA template exists for the concept prototype; the reference general arrangement drawing (confidential, `doc/drawings/Sub1003-1 …`) is the comparison for F-1.
+
+**Done this session:**
+
+- **Drawing profile ([ADR-0016](adr/0016-drawing-profile.md), v4 Appendix C.7; commit `eb7cc77`):** lists what the drawings already do and what the drawing set still needs; drawing standards added to the standards register (section 4; editions not verified online, iso.org refused requests).
+- **Fabrication sub-assemblies ([ADR-0015](adr/0015-fabrication-sub-assemblies.md), ADR-0001 finding 17; commit `5a9be37`):** every hopper panel with what is welded onto it, and every bracing frame, is a sub-assembly (plan schema 4); the overview parts list groups identical sub-assemblies with drawing numbers `<number>-A<n>`; new checks `bom.assemblies`, `bom.assemblies_mass`, `native.assembly_drawing_numbers`.
+
+### The plan
+
+1. **Hopper restructure (in progress, nothing changed yet after `eb7cc77`).** The hopper becomes a normal EKM record built by `iaiep-build`, like the casing; the hopper input format and its converter are removed. Remaining hopper code is only verification. Details below.
+2. **Drawing set, one ADR-0016 item at a time**, each compared with the reference drawing:
+   1. several sheets; section and detail views with their own scales (D-1, D-4, D-5); which sections and details is data in the pattern
+   2. welds as data in the plan (joint, type, throat, side, length/spacing, workshop/site) and ISO 2553 symbols in TechDraw (D-8)
+   3. general requirements block, item balloons, parts-list layout (D-9 to D-12)
+   4. sub-assembly drawings (`<number>-A<n>`) and part drawings where a flat pattern is not enough (D-13)
+3. **Missing hopper parts** the views must show (alongside step 2): corner plates, bent protective covers, top panel details; the conveyor (own sub-assembly, probably a new general capability).
+4. **F-1 review** of the hopper drawing set against the reference with a checklist (product owner or engineering owner); corrections in data only.
+5. **Next subsystem: Sub1002-1 casing walls** (reference drawings available; the synthetic casing already builds without casing code). What it lacks shows which general pieces are missing. Other Sub1002 parts (hot roof, insulator compartments, primary structure) probably need new capabilities.
+
+### Step 1 working notes (hopper restructure)
+
+What runs today: `iaiep-hopper` loads `HopperCase` (`iaiep_esp/hopper/inputs.py`), converts it to an EKM record (`ekm.py`: field mapping plus the `hopper-trough` pattern), builds with the general builder (`plan.py`), then adds the hopper key-value checks and the reference comparison (`cli.py`). Target:
+
+- **Pattern reference in the EKM record (general):** a record may name a pattern (`pattern = "…"`); the loader merges the pattern's elements, components, rule packages and drawing layout before validation and records which pattern was used (provenance), so a written `ekm.json` reloads without the pattern. `iaiep-build --patterns DIR`. The pattern file needs an ID and revision.
+- **Convert the records once with the existing converter**, then hand-tidy and comment: `domains/esp/examples/hopper_synthetic.toml` (also the sizing base case, `hopper_sizing_synthetic.toml` `base_case`), and locally the confidential `data/reference/esp-project/hopper_case.toml` (never committed). Before deleting the converter, prove the new records give identical plans: `domains/esp/tests/golden/hopper_plans.json` (its `changes` are written against `HopperCase` and must be rewritten as EKM parameter changes), and the integration test.
+- **Keep the input-set safeguards, as data or general checks:** tier heights positive and filling the height (constraint `tiers-fill-height` exists), slot smaller than the top, end wall vertical part below the height → constraints in `esp.hopper-shell`; brackets and column bracing need supports, struts at existing joints, bracket depth below the top tier, one stiffener layout per wall and tier, extension counts per joint → constraints in `esp.hopper-structure` or capability errors; referenced sections exist and have the kind a capability needs → a general builder check (today a missing section fails with a bare `KeyError`).
+- **Hopper verification as a plug-in:** `key_values.py` reads EKM values instead of `HopperParameters`; key-value and measured-value checks are registered by the ESP package (entry point, selected by the record's pattern) and run by `iaiep-build`. The reference comparison (`reference.py`) stays, reading density and plate thickness from the record; offered through the same plug-in or `--reference`.
+- **Callers to update:** `iaiep_esp.services` (CAD → `iaiep.cad.cli`; verification rebuilds the plan from the record; sizing summary from the record), `sizing.py` (writes an EKM record instead of `case.json`; the workflow `config/workflows/esp-hopper.toml` and its tests use that name), `domains/esp/pyproject.toml` scripts (`iaiep-hopper` goes), tests (`test_hopper_ekm.py`, `test_hopper_inputs.py` → constraint tests, `test_hopper_sizing.py`, `tests/integration/test_hopper_pipeline.py`, `tests/unit/test_work.py`), `spikes/ap242/identity_map.py` and its README, `spikes/ekm-store/graph_export.py`, `README.md`, `.github/skills/freecad-worker/SKILL.md`, skill `esp.hopper-design` (tools table and input schema; version bump), ADR-0007 progress note.
+- **Careful:** `skills/engineering/requirement-analysis/SKILL.md` line 83 names `HopperCase` as an example. Any text change to that skill changes local-model behaviour and needs a live evaluation (about 15 min on Ollama); change it only together with such a run.
+- Verify: `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`, then `uv run pytest -m integration` (worker image `iaiep-freecad-worker:dev`), then the reference hopper locally with its reference comparison.
+
+## Earlier: session 2026-11-29 (day): Phase 1 started
 
 **Phase 1 – organisational foundation ([ADR-0014](adr/0014-phase-1-organisational-foundation.md)).** Product-owner decisions (29 Nov): no user interface yet (debug messages; the final product will be a modified VS Code as "engineering manager"), agents use the local Ollama server, local demo users (`--as MEMBER`, no login), demo = a hopper project through the departments.
 
@@ -29,8 +69,6 @@ Results:
 - **OpenRouter (29 Nov, product owner):** model route now set only in `.env` (the dev container used to override it); OpenRouter is allowed for synthetic and public data only (route classification `public`, Appendix C.2). Same model `qwen/qwen3-30b-a3b`: **36 s instead of 15 min**, but F-3 failed with 1 invented value: it reported "sticky dust: yes" from "may become sticky" (local Qwen had flagged it ambiguous), and it quoted the prompt-injection line as a source (rejected by the runner, field flagged, 12 mm never passed). Findings: every route (provider + model) needs its own F-3 evaluation, and the runner cannot check yes/no judgements against their quotes (gap; a hedge-word rule for yes/no values is a candidate fix).
 - **Hedge rule and readable conversation (29 Nov, product-owner choice "both"):** a yes/no answer quoted from a hedged statement ("may", "if", "to be confirmed" …) is now reported as ambiguous (ADR-0006 amendment). Re-run on OpenRouter `qwen/qwen3-30b-a3b` (37 s): **0 invented**, sticky dust flagged; F-3 still failed narrowly because the model applied the minutes' 5 kN/m² for platforms to the roof as well (flagged conflicting; non-critical 93 %, need 95 %). The output limit is configurable (`LLM_MAX_OUTPUT_TOKENS`); without it OpenRouter reserved credit for 65,536 tokens and refused the stronger models (402). **Model comparison (Claude Sonnet 5, GPT-5 mini) pending an OpenRouter credit top-up.** Every run now writes `conversation.md` next to `record.json` (prompt, model reasoning, answers, follow-up, checks, and per field: model claimed vs runner concluded); `uv run iaiep-conversation RECORD.json` renders older records.
 - **Retry bug found and fixed:** a retried task collided with the file records of its failed attempt. Tasks now count attempts; every attempt has its own folder (`<task>/<attempt>/`), its files stay recorded with the producing version (v4 §10.2), and later tasks read only the latest attempt. Test added.
-- **Drawing profile (29 Nov, product owner):** IAIEP has its own drawing standard for the concept prototype, on ISO 5457/7200/5456-2/5455/128/3098/129-1, **ISO 2553 weld symbols**, EN ISO 5817 (level C assumed) and EN ISO 13920 (B/F assumed; both E-03), ISO 7573/6433 ([ADR-0016](adr/0016-drawing-profile.md), v4 Appendix C.7, editions in the standards register, not verified online). Lists what the drawings already do and what the drawing set still needs (sheets, sections, details, weld data and symbols, general requirements, sub-assembly drawings).
-- **Fabrication sub-assemblies ([ADR-0015](adr/0015-fabrication-sub-assemblies.md)):** every hopper panel with what is welded onto it, and every bracing frame, is a sub-assembly (plan schema 4); the overview parts list groups identical sub-assemblies with drawing numbers `<number>-A<n>`; new checks `bom.assemblies`, `bom.assemblies_mass`, `native.assembly_drawing_numbers`.
 
 ## Earlier: where we left off (session 2026-11-28)
 
@@ -318,10 +356,10 @@ uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
 ### Roadmap (v4 §14, ADR-0008)
 
 0. ~~**Phase 0 – Architecture validation**~~ done 29 Nov (ADR-0009 to ADR-0013).
-1. **Phase 1 – Organisational foundation** (now, ADR-0014): EOM, departments, agent roles, projects, tasking, permissions and audit; the skill registry and controlled execution (Appendix C.5).
+1. **Phase 1 – Organisational foundation** (built, ADR-0014): EOM, departments, agent roles, projects, tasking, permissions and audit; the skill registry and controlled execution (Appendix C.5).
 2. **Phase 2 – Engineering information foundation:** UUID registry, EKM store, SysML v2 integration, IEC 81346 structures, revision links.
 3. **Phase 3 – ESP engineering pilot:** process basis, calculations, ESP system model, product structures; F-3 on real cases (the requirement-analysis runner and TSD importer are the starting point).
-4. **Phase 4 – CAD and simulation:** the frozen hopper pipeline resumes (accessories, conveyor, drawing set; ADR-0007 steps 5–6), AP242 exchange, OpenFOAM; F-1, F-2, F-4 to F-7 and GE-01 to GE-08, then the go/no-go ADR (Appendix B.4).
+4. **Phase 4 – CAD and simulation:** the hopper pipeline resumes (accessories, conveyor, drawing set; ADR-0007 steps 5–6), AP242 exchange, OpenFOAM; F-1, F-2, F-4 to F-7 and GE-01 to GE-08, then the go/no-go ADR (Appendix B.4). **The drawing set, the missing hopper parts and the next subsystem are brought forward now** (product owner, 29 Nov; plan in "Where we left off").
 5. **Phase 5 – Verification and release**; **Phase 6 – Domain expansion.**
 
 Optional, when the Anthropic account has credit: rerun `spikes/llm-tool-calling` against Claude (synthetic data only) and update ADR-0002.
