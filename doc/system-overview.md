@@ -116,8 +116,8 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    p0["0 · Check the<br/>standards and tools"]:::active
-    p1["1 · Build the<br/>virtual organisation"]:::planned
+    p0["0 · Check the<br/>standards and tools"]:::done
+    p1["1 · Build the<br/>virtual organisation"]:::active
     p2["2 · Build the shared<br/>engineering knowledge"]:::planned
     p3["3 · First complete<br/>precipitator pilot"]:::planned
     p4["4 · CAD and<br/>flow simulation"]:::planned
@@ -134,7 +134,8 @@ flowchart LR
 ```
 
 - **Done:** an early proof that a hopper can go from customer documents to a 3D model and drawing, on invented test data, with every value traceable.
-- **Now (step 0):** testing the standards and tools before building on them. The first test showed that the 3D exchange files can carry each part's permanent ID ([ADR-0009](adr/0009-ap242-toolchain.md)).
+- **Done (step 0):** the standards and tools were tested before building on them. The 3D exchange files can carry each part's permanent ID; requirements can be written, checked and read back in SysML v2; the shared knowledge will live in PostgreSQL; the company's KKS plant codes will be kept next to the internal structure ([ADR-0009](adr/0009-ap242-toolchain.md) to [ADR-0013](adr/0013-designation-policy-concept-prototype.md)).
+- **Next (step 1):** the virtual organisation: departments, roles, who may do and approve what, project tasks and an audit trail.
 - **Decision point:** after step 4, measured results on real past projects decide whether to continue. The questions include whether the drawings are good enough for the workshop, whether it saves at least half the engineering effort, and whether the AI never invents a value (Appendix B of the system description).
 
 Nothing produced by the platform is used for fabrication until qualified engineers have approved the design rules and the release process; until then every drawing is stamped "DRAFT – NOT FOR FABRICATION".
