@@ -11,6 +11,7 @@ from iaiep.extraction.evaluation import Expectation, evaluate
 from iaiep.extraction.requirement_analysis import (
     Check,
     ModelResponse,
+    ReplayClient,
     SkillRefusedError,
     SkillRunError,
     SourceArtifact,
@@ -113,6 +114,37 @@ def test_unverifiable_values_are_not_passed_on_as_found(skill: SkillPackage, sou
     assert checks["cited_page_correct"].details == ["heating: quote is on page 2 of SPEC, not page 1; corrected"]
     assert not checks["every_found_value_has_verbatim_source"].passed
     assert not checks["found_value_occurs_in_its_quote"].passed
+
+
+class Lapse:
+    """A model that submits only the first field, and the rest when asked again."""
+
+    def __init__(self) -> None:
+        self.requests: list[list[dict[str, str]]] = []
+
+    def submit(self, messages: list[dict[str, str]], tool: dict[str, Any]) -> ModelResponse:
+        self.requests.append(messages)
+        items = GOOD[:1] if len(self.requests) == 1 else GOOD[1:]
+        return ModelResponse(json.dumps({"items": items}), "", None, None, 0.0)
+
+
+def test_fields_left_out_are_asked_for_again_and_the_lapse_stays_visible(
+    skill: SkillPackage, source: SourceArtifact
+) -> None:
+    model = Lapse()
+    run = run_requirement_analysis(skill, "P1", [source], TARGET, model, SETTINGS, development=True)
+    items = {i["field"]: i for i in run.result["items"]}
+    assert [items[f]["status"] for f in ("height_mm", "density_t_m3", "heating")] == ["found"] * 3
+    assert "density_t_m3, heating" in model.requests[1][-1]["content"]  # the follow-up names what is missing
+    checks = {c.name: c for c in run.checks}
+    assert checks["every_target_field_reported_once"].passed
+    assert checks["all_fields_in_first_submission"].details == [
+        "not in the first submission, asked again: density_t_m3, heating"
+    ]
+    replayed = run_requirement_analysis(
+        skill, "P1", [source], TARGET, ReplayClient(run.record), SETTINGS, development=True
+    )
+    assert replayed.result == run.result  # the record holds both answers
 
 
 def test_unknown_duplicate_and_unreported_fields(skill: SkillPackage, source: SourceArtifact) -> None:

@@ -1,7 +1,7 @@
 # IAIEP skill manifest (v4 §8.3, Appendix C.5). name and description live in SKILL.md.
 skill_id: engineering.requirement-analysis
 display_name: Engineering Requirement Analysis
-version: 0.2.1
+version: 0.2.2
 status: draft
 
 owner:

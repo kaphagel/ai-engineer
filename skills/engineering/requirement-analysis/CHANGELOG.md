@@ -1,5 +1,10 @@
 # Changelog: engineering.requirement-analysis
 
+## 0.2.2 – 2026-11-29 (draft)
+
+- Text: the last spec v3.0 reference replaced (criticality: Appendix B.2).
+- Runtime (not part of the package): when the model's submission leaves target fields out, the runner asks once more for exactly those fields and merges the answer; the lapse is reported by the check `all_fields_in_first_submission`, and the record holds both answers (`follow_ups`) so a replay reproduces them.
+
 ## 0.2.1 – 2026-11-28 (draft)
 
 - Text only: references point to the v4.0 system description (ADR-0008) instead of spec v3.0; the target example names the real target schema `esp.tsd-design-basis`. Procedure and schemas unchanged.

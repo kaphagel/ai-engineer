@@ -36,3 +36,12 @@ The first live run on a synthetic case (`qwen3:30b-a3b`, CPU) produced a schema-
 - A unit written only in a table heading, away from the value, fails the unit check and gives `ambiguous`. That is the safe direction; revisit with real documents.
 - The development model needs 13–14 minutes per run of this size on CPU (about 4,400 prompt and 6,000 completion tokens, mostly reasoning).
 - The runner is Phase 1 orchestration. In Phase 2 the registry, permission intersection and immutable execution records replace the direct loading and the JSON record file; the checks, units, evaluation and package hash are kept.
+
+## Amendment 2026-11-29: follow-up request for fields left out
+
+Live runs with skill text 0.2.1 showed a new failure: the model reasoned over all 23 fields but submitted only one in its tool call, twice; the same model passed with the 0.2.0 text. A wording change alone changed the model's behaviour. The product owner chose to make the runner robust instead of tuning the wording:
+
+- When the submission leaves target fields out, the runner asks the model once more, in the same conversation, for exactly those fields, and merges the answer. Every merged value goes through the same checks.
+- The lapse stays visible: the check `all_fields_in_first_submission` fails and names the fields that were asked again.
+- The execution record holds both answers (`follow_ups`), so a replay reproduces the run.
+- Any change to a skill's text is a behaviour change and needs a live evaluation before use.

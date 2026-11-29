@@ -500,6 +500,61 @@ def _unique(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _follow_up(
+    client: ModelClient,
+    messages: list[dict[str, str]],
+    response: ModelResponse,
+    output: ModelOutput,
+    target: Target,
+    assembler: "_Assembler",
+    record: dict[str, Any],
+) -> ModelOutput:
+    """When the model's submission leaves target fields out, ask it once more for exactly those fields and merge
+    the answer. Local models sometimes reason over every field but submit only a few (skill 0.2.1, 29 Nov); the
+    follow-up makes the run independent of such lapses. The lapse stays visible as a failed check."""
+    first = Check("all_fields_in_first_submission")
+    assembler.checks[first.name] = first
+    reported = {mi.field for mi in output.items}
+    missing = [f.field for f in target.fields if f.field not in reported]
+    if not missing:
+        return output
+    first.fail(f"not in the first submission, asked again: {', '.join(missing)}")
+    request = (
+        f"Your call of {TOOL_NAME} did not report these target fields: {', '.join(missing)}. Call {TOOL_NAME} once "
+        "more and report exactly these fields, one item each, under the same rules (status found, missing, "
+        "ambiguous or conflicting; values and units as written; verbatim quotes). The fields you already reported "
+        "are kept as submitted."
+    )
+    follow_messages = [
+        *messages,
+        {"role": "assistant", "content": f"{TOOL_NAME}({response.tool_arguments or ''})"},
+        {"role": "user", "content": request},
+    ]
+    second = client.submit(follow_messages, tool_definition())
+    record["follow_ups"] = [
+        {
+            "missing": missing,
+            "request": request,
+            "response": {
+                "seconds": second.seconds,
+                "prompt_tokens": second.prompt_tokens,
+                "completion_tokens": second.completion_tokens,
+                "tool_arguments": second.tool_arguments,
+                "content": second.content,
+            },
+        }
+    ]
+    try:
+        more = _parse_output(second, Check("follow_up_tool_called"))
+    except (json.JSONDecodeError, ValidationError) as e:
+        first.fail(f"the follow-up answer does not match the tool schema: {str(e)[:200]}")
+        return output
+    added = [mi for mi in more.items if mi.field in missing]
+    if len(added) < len(more.items):
+        first.fail("the follow-up answer also reported fields that were not asked for; they are ignored")
+    return ModelOutput(items=[*output.items, *added], open_issues=[*output.open_issues, *more.open_issues])
+
+
 def _parse_output(response: ModelResponse, check: Check) -> ModelOutput:
     raw = response.tool_arguments
     if raw is None:
@@ -605,6 +660,7 @@ def run_requirement_analysis(
         output = _parse_output(response, assembler.checks["tool_called"])
     except (json.JSONDecodeError, ValidationError) as e:
         raise SkillRunError(f"the model output does not match the tool schema: {str(e)[:500]}", record) from e
+    output = _follow_up(client, messages, response, output, target, assembler, record)
     result = assembler.assemble(project_id, output)
     schema_errors = list(Draft202012Validator(skill.output_schema).iter_errors(result))
     for err in schema_errors:
@@ -643,10 +699,14 @@ def load_case(path: Path) -> Case:
 
 
 class ReplayClient:
-    """Returns the model response of an execution record instead of calling a model (CI)."""
+    """Returns the model responses of an execution record instead of calling a model (CI): the first response,
+    then the follow-up responses in order."""
 
     def __init__(self, record: dict[str, Any]) -> None:
-        self.response = ModelResponse(**record["response"])
+        self.responses = [ModelResponse(**record["response"])]
+        self.responses += [ModelResponse(**f["response"]) for f in record.get("follow_ups", [])]
 
     def submit(self, messages: list[dict[str, str]], tool: dict[str, Any]) -> ModelResponse:
-        return self.response
+        if not self.responses:
+            raise RuntimeError("the record holds no further model response to replay")
+        return self.responses.pop(0)

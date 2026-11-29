@@ -33,7 +33,7 @@ def requirement_analysis(ctx: ServiceContext) -> ServiceResult:
         argv += ["--replay", str(ctx.path("replay"))]
         log.info("replaying a recorded model response (no model call)")
     else:
-        log.info("calling the model for the requirement analysis; this can take about 15 minutes on CPU")
+        log.info("calling the model for the requirement analysis (local CPU models can take about 15 minutes)")
     code = extract.main(argv)
     outputs = files_in(ctx.workdir)
     if "result.json" not in outputs:

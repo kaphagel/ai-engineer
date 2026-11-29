@@ -8,17 +8,13 @@ services:
     volumes:
       - ..:/workspace:cached
     command: sleep infinity
-    # Secrets such as ANTHROPIC_API_KEY come from the git-ignored ../.env, if it exists.
+    # The model route (LLM_*) and secrets come from the git-ignored ../.env (see .env.example). Values under
+    # "environment" would override ../.env, so the model route is deliberately not set there.
     env_file:
       - path: ../.env
         required: false
     environment:
       DATABASE_URL: postgresql://iaiep:iaiep@postgres:5432/iaiep
-      # Development model server (ADR-0002); override by setting these in ../.env.
-      LLM_BASE_URL: ${LLM_BASE_URL:-http://192.168.10.41:11434/v1}
-      # Ollama ignores num_ctx on its OpenAI endpoint: use the 16k tag and declare its context (ADR-0006).
-      LLM_MODEL: ${LLM_MODEL:-qwen3:30b-a3b-16k}
-      LLM_CONTEXT_TOKENS: ${LLM_CONTEXT_TOKENS:-16384}
     depends_on:
       postgres:
         condition: service_healthy
