@@ -26,7 +26,7 @@ Conceptual system description – architecture baseline for further specificatio
 | 2.0 | Knowledge-driven generative engineering, flexible engineering design model, hybrid agents, CAD/CFD integration and human approval gates. |
 | 3.0 | Comprehensive architecture and implementation specification for an AI coding agent, with a governed AI skill layer (archived: `archive/IAIEP_Comprehensive_Specification_v3.0.md`). |
 | 4.0 | Formalises the virtual engineering organisation and matrix structure; introduces IEC 81346, ISO 10303-242 (AP242) and SysML v2 as complementary standards foundations; defines EOM and EKM concepts. Replaces v3.0 entirely (ADR-0008). Appendix B (phase acceptance criteria) and Appendix C (decisions carried into this baseline) added on adoption. |
-| 4.0, amendment 1 (29 Nov 2026) | Appendix C.7: IAIEP drawing profile (ISO 5457, ISO 7200, ISO 5456-2, ISO 5455, ISO 128, ISO 3098, ISO 129-1, ISO 2553 weld symbols, EN ISO 5817, EN ISO 13920, ISO 7573, ISO 6433), ADR-0016. |
+| 4.0, amendment 1 (29 Nov 2026) | Appendix C.7: IAIEP drawing profile (ISO 5457, ISO 7200, ISO 5456-2, ISO 5455, ISO 128, ISO 3098, ISO 129-1, ISO 2553 weld symbols, EN ISO 5817, EN ISO 13920, ISO 7573, ISO 6433; model as master, drawing scope and document kinds on ISO 16792, ISO 29845, IEC 61355-1), ADR-0016. |
 
 Detailed specifications are developed per phase and recorded as ADRs in `adr/`. Where an ADR and this document disagree, this document governs until it is revised.
 
@@ -542,5 +542,6 @@ IAIEP has its own drawing standard, built on the conventions of standards widely
 | Weld quality | EN ISO 5817, level C assumed until E-03 |
 | General tolerances | EN ISO 13920, classes B and F assumed until E-03 |
 | Parts list; item references | ISO 7573 by fabrication sub-assembly; ISO 6433 |
+| Model as master; drawing scope; document kinds | ISO 16792; ISO 29845; IEC 61355-1. One 3D model per record; every drawing is generated from it with a scope (the record, a sub-assembly or a part); a part may appear in several drawings under one UUID; each parts list shows direct children and points to their drawings; a drawing register per record |
 
-The drawing set is a general arrangement drawing (elevations, top view, isometric view, sections, details, parts list, general requirements), one drawing per fabrication sub-assembly, part drawings where a flat pattern is not enough, and DXF flat patterns (C.3). Every drawing element is generated from data; corrections are made in the data, never in the drawing (F-1). A company or customer drawing standard (E-05) replaces the affected items by ADR.
+The drawing set is a general arrangement drawing (elevations, top view, isometric view, sections, details, parts list, general requirements), one drawing per fabrication sub-assembly (sub-assemblies may be nested), part drawings where a flat pattern is not enough, and DXF flat patterns (C.3). Drawings are made per subsystem first; an ESP general arrangement follows when subsystem records are connected by interfaces. Every drawing element is generated from data; corrections are made in the data, never in the drawing (F-1). A company or customer drawing standard (E-05) replaces the affected items by ADR.

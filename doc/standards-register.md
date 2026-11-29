@@ -64,6 +64,9 @@ Conventions used as the basis of IAIEP's own drawing profile; no conformance is 
 | ISO 7573 Parts lists | 2008 | Parts list | Purchase | unknown |
 | ISO 6433 Part references | 2012 | Item balloons | Purchase | unknown |
 | ISO 16016 Protection notices for restricting the use of documents and products | 2016 | Rights notice | Purchase | unknown |
+| ISO 16792 Technical product documentation, digital product definition data practices | 2021 | 3D model as master; drawings derived from it (US equivalent ASME Y14.41) | Purchase | unknown |
+| ISO 29845 Technical product documentation, document types | 2011 | General arrangement, assembly, part drawings, parts lists | Purchase | unknown |
+| IEC 61355-1 Classification and designation of documents for plants, systems and equipment | 2008 (Ed. 2) | Document kinds in the drawing register | Purchase | unknown |
 
 EN ISO 5817 (weld quality level, level C assumed) is in section 3.
 

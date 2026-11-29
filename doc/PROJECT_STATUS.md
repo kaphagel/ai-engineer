@@ -18,6 +18,7 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 - A new subsystem needs code only when its geometry needs a building block (capability) or a mounting type that does not exist yet. That code is written once, in general form, and reused by every later subsystem; no code for one equipment type.
 - A standard part that fits an existing mounting (`wall_opening`, `nozzle`) is added as a library item file plus a `[[components]]` entry, no code. A new kind of mounting is a one-time general change in `iaiep.ekm.library` and `iaiep.cad.placement`. Library items are fixed-size until parametric families exist (G-2).
 - Drawings follow the IAIEP drawing profile ([ADR-0016](adr/0016-drawing-profile.md), v4 Appendix C.7): ISO 5457/7200/5456-2/5455/128/3098/129-1, **ISO 2553 weld symbols**, EN ISO 5817 level C and EN ISO 13920 B/F assumed (E-03), ISO 7573/6433. No company CATIA template exists for the concept prototype; the reference general arrangement drawing (confidential, `doc/drawings/Sub1003-1 …`) is the comparison for F-1.
+- **3D first (ADR-0016 D-15 to D-17; ISO 16792, ISO 29845, IEC 61355-1):** one 3D model per record is the master; the general arrangement, sub-assembly and part drawings are generated views of it, each scoped to one node of the product structure. Overlap (a part in several drawings) is intended; nothing is drawn twice. Drawings per subsystem now; an ESP general arrangement later, as a view of an ESP model assembled from the subsystem models (after G-4).
 
 **Done this session:**
 
@@ -28,6 +29,7 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 1. **Hopper restructure (in progress, nothing changed yet after `eb7cc77`).** The hopper becomes a normal EKM record built by `iaiep-build`, like the casing; the hopper input format and its converter are removed. Remaining hopper code is only verification. Details below.
 2. **Drawing set, one ADR-0016 item at a time**, each compared with the reference drawing:
+   0. **one model, many drawings (D-15 to D-17):** nested sub-assemblies (ADR-0015 amendment), a drawing scope per document (record, sub-assembly or part), one PDF per scope generated from the same model, parts lists showing direct children with their drawing numbers, a generated drawing register and delivery list. The ESP-level general arrangement waits for subsystem interfaces (G-4).
    1. several sheets; section and detail views with their own scales (D-1, D-4, D-5); which sections and details is data in the pattern
    2. welds as data in the plan (joint, type, throat, side, length/spacing, workshop/site) and ISO 2553 symbols in TechDraw (D-8)
    3. general requirements block, item balloons, parts-list layout (D-9 to D-12)

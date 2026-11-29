@@ -24,3 +24,7 @@ The reference general arrangement drawing lists the hopper by fabrication sub-as
 - The `group` operation of ADR-0005 is not needed: grouping is a property of the parts, not an operation.
 - Generator `esp.hopper` 0.12.0, builder `iaiep.ekm-build` 0.4.0, worker template `weldment` 0.5.0; regression plans updated (only the new `assembly` fields; geometry unchanged).
 - Sub-assembly drawings, the parts list layout of ADR-0016 (D-11) and mirrored hands follow with the drawing set.
+
+## Amendment planned (29 Nov 2026, evening)
+
+Sub-assemblies must nest (ADR-0016 D-15): the reference hopper's lower part is a sub-assembly made of bottom panel sub-assemblies, each with its own drawing. Planned: a sub-assembly may name its parent sub-assembly; the overview parts list shows the top level, each sub-assembly's parts list its direct children; UUIDs and grouping of identical sub-assemblies as today. Not built yet.
