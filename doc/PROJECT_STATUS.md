@@ -312,6 +312,25 @@ Optional, when the Anthropic account has credit: rerun `spikes/llm-tool-calling`
 
 ## 4. Open questions and notes
 
+### Known gaps against v4 (reviewed 29 Nov), by phase
+
+Answers to the product owner's questions of 29 Nov: what exists, what is missing, and where it belongs. None blocks Phase 0.
+
+| # | Gap | Today | v4 basis | Phase |
+|:---|:---|:---|:---|:---|
+| G-1 | **Shared catalogue of rolled sections and materials** | Sections (UPN160, L75x50x6, …) and materials are written into every input set or record again (`[profiles.*]`, `[sections.*]`) | §10.4 (controlled property definitions), AD-10 | 2 (with the EKM store) |
+| G-2 | **Platform-wide component library and parametric families** | Library items (doors, level nozzles) are per domain package and of fixed size; a different size is another item | AD-10, §13 (domain packs) | 2 (decide where libraries live, ADR); families in 4 |
+| G-3 | **Links to standards clauses** | Rules carry a free-text `source`; materials such as EN 10025 are text, not linked entries | §5.2, §10.3, §11.3 | 2 (EKM relationships), with the standards register (P0-5) |
+| G-4 | **Subsystem interfaces** | Each record is sized on its own; the hopper does not know the casing above it; relationship kinds `interfaces_with`, `constrained_by`, `validated_by` exist but are unused | §5.2, §7.2, SysML v2 interfaces (§6.1) | 2 (EKM, P0-1/P0-4 results); used in 3 |
+| G-5 | **Design alternatives** | One candidate per record; no side-by-side comparison | §7.3 | 3 |
+| G-6 | **Multi-aspect designations** | Product aspect only, draft placeholder codes | §6.2, E-06 | 0 (P0-2 policy), 2 (structures) |
+| G-7 | **AI proposes the configuration** | AI reads documents only; configuration and accessory positions come from the input set (ADR-0007 step 5 not built) | §8.3 (agent prepares, service executes) | 3–4 |
+| G-8 | **AI assistance for drawings** (for example layout, choice of sections and details) | Not planned; needs a product-owner decision. If wanted, it goes the same route as G-7: a proposal as data, checked and approved, never direct editing | §8.3, §11.3 | decision before 4 |
+| G-9 | **CAD independence** | Plan, rules, library and most checks are CAD-neutral; the worker (about 1,400 lines: execution, measurement, BOM, flat patterns, drawing) and two native-model checks are FreeCAD-specific; drawings are the expensive part to port | §9.1; production CAD decision still open | 4 (with F-2) |
+| G-10 | **AP242 identity and structure** in the worker (ADR-0009) | Proven in the spike, not implemented | §6.3, §10.1 | 4 |
+
+### Earlier questions and notes
+
 - For the engineering owner: stiffener top extensions, bottom clearances and beam end extensions differ per tier in the reference (template inputs, ADR-0004 step 2). Is there a rule behind them? Also: which profile standard (thicknesses, kg/m table) applies, and the steel density (7850 assumed)? Is the hopper height measured to the underside of the top beams (assumed, with a 5 mm gap to the top plates)? Please review the stiffener spacing rules derived from the reference (max spacing per tier, heavy stiffeners on the column lines) for approval.
 - Drawing: a long general-tolerance text overlaps the scale field in the title block (cosmetic, to fix).
 - For the engineering owner: the reference shortens the middle-tier end panel by about 20 mm more than the template's joint rule, and the bottom-tier side panel by about 2.5 mm (ADR-0004). Which joint detail causes this?
