@@ -1,7 +1,7 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-28 (v4.0 system description adopted as the only governing document, ADR-0008; existing code refactored to EKM records with persistent UUIDs and draft reference designations and frozen; v4 Phase 0 started)
-**Current phase:** v4 Phase 0 – Architecture validation (spikes P0-1 to P0-5 not started)
+**Last updated:** 2026-11-29 (spike P0-3 AP242 toolchain done, ADR-0009; before that, 2026-11-28: v4.0 system description adopted as the only governing document, ADR-0008; existing code refactored to EKM records with persistent UUIDs and draft reference designations and frozen; v4 Phase 0 started)
+**Current phase:** v4 Phase 0 – Architecture validation (P0-3 done, ADR-0009; P0-1, P0-2, P0-4, P0-5 open)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (hopper pipeline, worker, rules, library, requirement-analysis runner, TSD importer) is kept, refactored to the v4 concepts and frozen until v4 Phases 3–4. All tests pass; the reference hopper runs with 85 checks, 0 failed; the synthetic casing with 48 checks, 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
@@ -19,7 +19,7 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 **Next: v4 Phase 0 spikes** (ADR-0008 §2), each closed by an ADR, then Phase 1 (EOM):
 
-1. **P0-3 AP242 toolchain** (cheapest, partly answerable now): FreeCAD 1.1.4 writes schema `AP242DIS` (`write.step.schema`); check with an independent reader what the file contains (schema identifier, assembly structure, product names, whether the part UUID can travel), and import into CATIA (first look at F-2).
+1. ~~**P0-3 AP242 toolchain**~~ **done 29 Nov, [ADR-0009](adr/0009-ap242-toolchain.md)** (`spikes/ap242/`): the worker writes AP242DIS (edition-1 generation; OCCT 7.8.1 cannot write newer AP242) as a flat list of 192 part products without UUIDs, designations, materials, colours or PMI. Proven route: nested structure record → owner → part from `App::Part` groups, and identity as user-defined attributes `iaiep_uuid`/`iaiep_reference_designation` added by a deterministic pure-Python post-processor; OCCT reads the result unchanged. Implementation is Phase 4 work. **Open:** CATIA import (F-2) and whether CATIA shows the attributes; no CATIA access for now. Pythonocc in the worker image cannot create XDE documents.
 2. **P0-1 SysML v2 environment**: evaluate candidate environments and APIs; express the synthetic hopper requirements (requirement-analysis output) and the ESP system breakdown in SysML v2 textual notation; validate and read back from Python.
 3. **P0-4 EKM technology**: load the hopper EKM record and its relationships into candidate stores (relational with JSON, graph, RDF) and compare a change-impact query (v4 §7.2).
 4. **P0-5 Standards edition register** (`doc/standards-register.md`): editions and licensing of SysML v2, IEC 81346 and ISO 10303-242.
@@ -174,6 +174,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 |:---|:---|
 | [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md) | The governing document (v4.0, adopted by ADR-0008), with Appendix B (acceptance criteria) and Appendix C (carried decisions). |
 | [adr/0008-adopt-system-description-v4.md](adr/0008-adopt-system-description-v4.md) | Adoption of v4.0: Phase 0 spikes, EKM records, persistent identity, reference designations. |
+| [adr/0009-ap242-toolchain.md](adr/0009-ap242-toolchain.md) | Spike P0-3: what the worker writes as AP242, nested structure and identity as user-defined attributes. |
 | [adr/0007-edm-rules-library-generative-hopper.md](adr/0007-edm-rules-library-generative-hopper.md) | Design model (now EKM record), rules as data, component library, general capabilities. |
 | [archive/IAIEP_Comprehensive_Specification_v3.0.md](archive/IAIEP_Comprehensive_Specification_v3.0.md) | Superseded spec v3.0 (and the v4.0 source docx), kept for history only. |
 | Earlier specification versions | v1.2 is in git history (removed from `doc/` on 2026-11-23); v1.1 is in `archive/`. The history sections of this status file refer to v1.2. |
