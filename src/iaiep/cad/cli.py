@@ -23,6 +23,7 @@ from iaiep.cad.build import Built, build
 from iaiep.cad.checks import designation_check, rule_checks, run_checks
 from iaiep.cad.drawing_def import drawing_definition
 from iaiep.cad.plan import Plan
+from iaiep.cad.report import assembly_markdown, section_text
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep.designation import Policy, find_policies
@@ -32,8 +33,8 @@ from iaiep.rules.engine import Evaluation, RuleError
 from iaiep.rules.model import RulePackage, find_packages
 
 BUILDER_ID = "iaiep.ekm-build"
-BUILDER_VERSION = "0.3.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.4.0"}
+BUILDER_VERSION = "0.4.0"
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.5.0"}
 JOB_SCHEMA_VERSION = 2
 
 
@@ -43,6 +44,7 @@ def build_plan(ekm: EkmRecord, built: Built) -> Plan:
         generator=generator,
         name=ekm.id.replace("-", "_"),
         parts=built.parts,
+        assemblies=built.assemblies,
         cuts=built.cuts,
         regions=built.regions,
         drawing=drawing_definition(ekm, built, generator),
@@ -161,13 +163,14 @@ def _markdown(ekm: EkmRecord, report: dict[str, Any], checks: list[CheckResult],
         "|:---|:---|:---|",
         *[f"| {c.id} | {c.status.value} | {c.detail} |" for c in checks],
         "",
-        "## Parts list",
+        *assembly_markdown(result),
+        "## Parts list (all parts)",
         "",
         "| Item | Mark | Qty | Description | Section | Mass kg |",
         "|:---|:---|:---|:---|:---|:---|",
         *[
             f"| {i['item']} | {i['mark']} | {i['quantity']} | {i['description']} | "
-            f"{i.get('section') or 'PL ' + format(i.get('thickness_mm', 0), 'g')} | {i['total_mass_kg']:.1f} |"
+            f"{section_text(i)} | {i['total_mass_kg']:.1f} |"
             for i in result.get("bom", [])
         ],
         "",

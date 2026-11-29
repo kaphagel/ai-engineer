@@ -197,3 +197,16 @@ def test_a_door_that_does_not_fit_its_panel_is_refused() -> None:
     data["components"][0] |= {"panel": "EndOutlet-T1", "u_mm": 684, "v_mm": 600}  # narrow lower end wall
     with pytest.raises(ValueError, match="does not fit on EndOutlet-T1"):
         build_plan(HopperCase.model_validate(data))
+
+
+def test_every_panel_with_its_welded_parts_and_every_bracing_frame_is_a_sub_assembly() -> None:
+    plan = build_plan(HopperCase.load(EXAMPLES / "hopper_synthetic.toml"))
+    parts = {p.name: p for p in plan.parts}
+    panels = [p.name for p in plan.parts if p.role == "panel"]
+    assert [a.id for a in plan.assemblies] == [*panels, "Bracing-M1375", "Bracing-P1375"]
+    descriptions = {a.id: a.description for a in plan.assemblies}
+    assert (descriptions["SideLeft-T1"], descriptions["Bracing-P1375"]) == ("Side wall panel, tier 1", "Bracing frame")
+    assert parts["Stiff-SideLeft-T1-01"].assembly == parts["Beam-SideLeft-J1"].assembly == "SideLeft-T1"
+    assert parts["level_1-pipe"].assembly == "SideLeft-T2"  # welded nozzle of a library item joins its panel
+    assert parts["Truss-P1375-web"].assembly == "Bracing-P1375"
+    assert [p.name for p in plan.parts if p.assembly is None] == ["door_side", "door_end", "level_1", "level_2"]

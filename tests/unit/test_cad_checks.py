@@ -10,7 +10,7 @@ import pytest
 
 from iaiep.cad import plan_geometry as pg
 from iaiep.cad.build import build
-from iaiep.cad.checks import bom_checks, designation_check, model_checks, rule_checks
+from iaiep.cad.checks import assembly_checks, bom_checks, designation_check, model_checks, rule_checks
 from iaiep.cad.cli import build_plan
 from iaiep.cad.members import distribute
 from iaiep.cad.plan import Plan, Plate
@@ -158,3 +158,41 @@ def test_designations_are_checked_against_the_draft_policy(casing: tuple[EkmReco
     assert designation_check(ekm, {}).status is CheckStatus.FAIL
     with pytest.raises(ValueError, match="letter code and number"):
         EkmRecord.model_validate({**ekm.model_dump(), "designations": {"product": "-CS"}})
+
+
+def test_the_overview_parts_list_must_group_exactly_the_planned_sub_assemblies(
+    casing: tuple[EkmRecord, Any, Plan],
+) -> None:
+    _, _, plan = casing
+    bom = [
+        {"mark": p.name, "parts": [p.name], "unit_mass_kg": 2.0, "total_mass_kg": 2.0, "quantity": 1}
+        for p in plan.parts
+    ]
+    walls = [p.name for p in plan.parts if p.assembly == "Casing-walls"]
+    loose = [p.name for p in plan.parts if p.assembly is None]
+    assert [a.id for a in plan.assemblies] == ["Casing-walls"] and loose == ["door_side", "door_end"]
+    listed: dict[str, Any] = {
+        "items": [
+            {
+                "mark": "A1",
+                "assemblies": ["Casing-walls"],
+                "quantity": 1,
+                "parts": [{"mark": n, "quantity": 1} for n in walls],
+                "unit_mass_kg": 2.0 * len(walls),
+                "total_mass_kg": 2.0 * len(walls),
+            }
+        ],
+        "loose": [{"mark": n, "quantity": 1, "total_mass_kg": 2.0} for n in loose],
+    }
+    assert failed(assembly_checks(plan, bom, listed)) == []
+    wrong = copy.deepcopy(listed)
+    wrong["items"][0]["parts"].pop()  # a wall part neither in the sub-assembly nor loose
+    wrong["items"][0]["unit_mass_kg"] -= 2.0
+    assert failed(assembly_checks(plan, bom, wrong)) == ["bom.assemblies", "bom.assemblies_mass"]
+
+
+def test_a_bought_in_item_is_never_welded_into_a_sub_assembly(casing: tuple[EkmRecord, Any, Plan]) -> None:
+    _, _, plan = casing
+    parts = [p.model_copy(update={"assembly": "Casing-walls"}) if p.name == "door_side" else p for p in plan.parts]
+    with pytest.raises(ValueError, match="door_side is delivered loose"):
+        Plan.model_validate({**plan.model_dump(), "parts": [p.model_dump() for p in parts]})

@@ -539,12 +539,12 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     struts (profile, division (none: every division), level_offset_mm, overhang_mm beyond the inner wall face,
     plate_projection_mm (end plate beyond the member end), end_plate_mm [length, height, thickness]);
     trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm);
-    zone, role, mark_prefix, description, plate_role, plate_description, material, density_kg_m3,
-    names (formats with {tag}, {division}, {end}, {part})."""
+    zone (formats with {tag}: one zone per position), role, mark_prefix, description, plate_role, plate_description,
+    material, density_kg_m3, names (formats with {tag}, {division}, {end}, {part})."""
     shell = ctx.shells[args["host"]]
     d = _unit(tuple(float(v) for v in args["direction"]))  # type: ignore[arg-type]
     c = _cross(d, UP)  # the axis the positions are measured on
-    zone = str(args["zone"])
+    zone = ""
     divisions = list(shell.bounds[1:-1])
 
     def tube(name: str, profile: str, origin: Vec3, length: float) -> None:
@@ -594,6 +594,7 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
 
     for s in (float(v) for v in args["at"]):
         tag = f"{s:+.0f}".replace("+", "P").replace("-", "M")
+        zone = str(args["zone"]).format(tag=tag)
         for strut in args.get("struts", []):
             for division in [strut["division"]] if strut.get("division") is not None else range(1, len(divisions) + 1):
                 z = divisions[int(division) - 1] + float(strut.get("level_offset_mm", 0.0))

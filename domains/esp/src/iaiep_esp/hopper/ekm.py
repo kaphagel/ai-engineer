@@ -121,7 +121,7 @@ def _components(case: HopperCase) -> list[Component]:
             designations=c.designations,
             item=c.item,
             revision=c.revision,
-            assembly="Accessories",
+            assembly="{zone}",
             placement=Placement(element="shell", part=c.panel, u_mm=c.u_mm, v_mm=c.v_mm, axis_tilt_deg=c.axis_tilt_deg),
             status="specified",
             rationale=f"input set: {c.source}",

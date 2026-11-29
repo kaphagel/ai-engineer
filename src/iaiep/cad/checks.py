@@ -10,12 +10,16 @@ Equipment-independent; used by ``iaiep-build`` and by domain pipelines (for exam
 - Design: every rule constraint, again on values measured on the model where given, with its approval state; values
   only assumed in the EKM record are reported as such; designations against the record's designation policy.
 - Identity: every part's UUID is listed in the BOM and stored in the native model (ADR-0008).
+- Sub-assemblies: the overview parts list groups exactly the planned sub-assemblies by their parts, with the right
+  quantities and masses, lists every other part loose, and its drawing numbers are on the drawing (ADR-0015).
 
 An export that reports success is not proof of a correct output (ADR-0001): the files themselves are opened.
 """
 
+import html
 import re
 import zipfile
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -50,9 +54,11 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
     ]
     checks += model_checks(plan, result["measurements"], result.get("geometry_signature", {}).get("plates", []))
     checks += bom_checks(plan, result["bom"])
+    checks += assembly_checks(plan, result["bom"], result["assemblies"])
     checks += dxf_checks(plan, result["bom"], result["flat_patterns"], out_dir)
     checks += pdf_checks(plan, out_dir / result["files"]["drawing_pdf"])
-    checks += native_checks(plan, out_dir / result["files"]["model"])
+    drawing_numbers = [a["drawing_number"] for a in result["assemblies"]["items"]]
+    checks += native_checks(plan, out_dir / result["files"]["model"], drawing_numbers)
     return checks
 
 
@@ -229,6 +235,51 @@ def bom_checks(plan: Plan, bom: list[dict[str, Any]]) -> list[CheckResult]:
     return checks
 
 
+def assembly_checks(plan: Plan, bom: list[dict[str, Any]], listed: dict[str, Any]) -> list[CheckResult]:
+    """Recomputes the grouping from the plan and the part marks of the BOM, independent of the worker's grouping."""
+    src = "sub-assemblies vs plan"
+    mark = {n: i["mark"] for i in bom for n in i.get("parts") or i["panels"]}
+    unit = {i["mark"]: i["unit_mass_kg"] for i in bom}
+    content = {a.id: Counter(mark[p.name] for p in plan.parts if p.assembly == a.id) for a in plan.assemblies}
+    problems = []
+    seen = [a for item in listed["items"] for a in item["assemblies"]]
+    if sorted(seen) != sorted(content):
+        problems.append(f"listed {sorted(seen)}, planned {sorted(content)}")
+    masses_ok = True
+    for item in listed["items"]:
+        parts = Counter({p["mark"]: p["quantity"] for p in item["parts"]})
+        problems += [f"{item['mark']}: {a} has other parts" for a in item["assemblies"] if content.get(a) != parts]
+        if item["quantity"] != len(item["assemblies"]):
+            problems.append(f"{item['mark']}: quantity {item['quantity']} for {len(item['assemblies'])}")
+        mass = sum(unit[m] * q for m, q in parts.items())
+        masses_ok &= (
+            abs(mass - item["unit_mass_kg"]) <= 0.05 and abs(mass * item["quantity"] - item["total_mass_kg"]) <= 0.1
+        )
+    groups = {tuple(sorted(c.items())) for c in content.values()}
+    if len(groups) != len(listed["items"]):
+        problems.append(f"{len(listed['items'])} items for {len(groups)} different sub-assemblies")
+    loose = Counter(mark[p.name] for p in plan.parts if p.assembly is None)
+    if Counter({x["mark"]: x["quantity"] for x in listed["loose"]}) != loose:
+        problems.append(f"loose parts listed {listed['loose']}, planned {dict(loose)}")
+    total = sum(i["total_mass_kg"] for i in listed["items"]) + sum(x["total_mass_kg"] for x in listed["loose"])
+    bom_total = sum(i["total_mass_kg"] for i in bom)
+    n = len(plan.assemblies)
+    return [
+        _check(
+            "bom.assemblies",
+            not problems,
+            "; ".join(problems) or f"{n} sub-assemblies in {len(groups)} items, {sum(loose.values())} parts loose",
+            src,
+        ),
+        _check(
+            "bom.assemblies_mass",
+            masses_ok and abs(total - bom_total) <= max(MASS_RELATIVE_TOL * bom_total, 0.1),
+            f"overview {total:.1f} kg, BOM {bom_total:.1f} kg" + ("" if masses_ok else "; item masses differ"),
+            src,
+        ),
+    ]
+
+
 def dxf_checks(
     plan: Plan, bom: list[dict[str, Any]], patterns: list[dict[str, Any]], out_dir: Path
 ) -> list[CheckResult]:
@@ -285,8 +336,10 @@ def pdf_checks(plan: Plan, path: Path) -> list[CheckResult]:
     return checks
 
 
-def native_checks(plan: Plan, path: Path) -> list[CheckResult]:
-    """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera."""
+def native_checks(plan: Plan, path: Path, drawing_numbers: Sequence[str] = ()) -> list[CheckResult]:
+    """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera, and its drawing page
+    lists every sub-assembly drawing number. (The PDF cannot show that: TechDraw exports the text of SVG symbols,
+    such as the parts list, as outlines; ADR-0001 finding 17.)"""
     src = "native model"
     try:
         with zipfile.ZipFile(path) as fcstd:
@@ -304,7 +357,18 @@ def native_checks(plan: Plan, path: Path) -> list[CheckResult]:
             hidden.append(part.name)
     camera = re.search(r"height ([0-9.]+)", gui)
     fitted = camera is not None and float(camera.group(1)) > 100.0
+    page_text = html.unescape(document)  # the parts list is an SVG stored as an escaped property value
+    absent = [n for n in drawing_numbers if f">{n}<" not in page_text]
+    numbers = [
+        _check(
+            "native.assembly_drawing_numbers",
+            not absent,
+            f"not on the drawing: {absent}" if absent else f"all {len(drawing_numbers)} on the parts list",
+            src,
+        )
+    ]
     return [
+        *(numbers if drawing_numbers else []),
         _check("native.parts_visible", not hidden, f"hidden: {hidden[:6]}" if hidden else "all parts visible", src),
         _check("native.camera_fitted", fitted, f"camera height {camera.group(1) if camera else '?'} mm", src),
         _check(

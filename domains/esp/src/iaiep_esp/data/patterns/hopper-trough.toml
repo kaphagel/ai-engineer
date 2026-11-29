@@ -1,13 +1,15 @@
 # Design pattern: trough hopper shell (ADR-0007). An optional starting point (v4 AD-10), not a template in
 # code: the elements are built by general capabilities from the parameters and the derived values of the
 # rule packages listed here. Section edges of the rectangles: 0 = -y side, 1 = +x end, 2 = +y side, 3 = -x end.
+# Fabrication sub-assemblies (ADR-0015): every panel with what is welded onto it in the workshop ("{zone}": the plate
+# a part stands on), and every bracing frame.
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
 [[elements]]
 id = "shell"
 designations = { product = "-SH1" }
 capability = "shell_from_sections"
-assembly = "Hopper shell"
+assembly = "{zone}"
 
 [elements.args]
 levels = "=shell_levels_mm"
@@ -36,7 +38,7 @@ walls = [
 id = "tier_beams"
 designations = { product = "-BM1" }
 capability = "edge_members"
-assembly = "Hopper shell"
+assembly = "{zone}"
 sequence = 1
 when = "has_tier_beams"
 
@@ -55,7 +57,7 @@ zone_label = "{kind} wall tier {tier}"
 id = "top_beams"
 designations = { product = "-BM2" }
 capability = "edge_members"
-assembly = "Hopper shell"
+assembly = "{zone}"
 sequence = 2
 when = "has_top_beams"
 
@@ -75,7 +77,7 @@ zone_label = "{kind} wall tier {tier}"
 id = "supports"
 designations = { product = "-SU1" }
 capability = "column_stubs"
-assembly = "Supports"
+assembly = "{zone}"
 sequence = 4
 when = "has_supports"
 
@@ -108,7 +110,7 @@ base_description = "Base plate at support"
 id = "brackets"
 designations = { product = "-BR1" }
 capability = "wall_brackets"
-assembly = "Supports"
+assembly = "{zone}"
 sequence = 5
 when = "has_brackets"
 
@@ -139,7 +141,7 @@ bar = { a = "beside", n = ["wall(z_bottom + level)", "wall(z_bottom + level) + l
 id = "stiffeners"
 designations = { product = "-ST1" }
 capability = "face_pattern"
-assembly = "Hopper shell"
+assembly = "{zone}"
 sequence = 3
 when = "has_stiffeners"
 
@@ -160,7 +162,8 @@ zone_label = "{kind} wall tier {tier}"
 id = "bracing"
 designations = { product = "-BC1" }
 capability = "spans"
-assembly = "Bracing"
+assembly = "{zone}"
+assembly_description = "Bracing frame"
 sequence = 6
 when = "has_bracing"
 
@@ -170,7 +173,7 @@ direction = [0, 1, 0]
 at = "=bracing_x_mm"
 struts = "=bracing_struts"
 trusses = "=bracing_trusses"
-zone = "Bracing"
+zone = "Bracing-{tag}"
 role = "bracing"
 mark_prefix = "R"
 description = "Bracing tube"

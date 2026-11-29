@@ -37,6 +37,16 @@ def part_uuid(owner: UUID, part_name: str) -> UUID:
     return uuid.uuid5(owner, f"part:{part_name}")
 
 
+def assembly_uuid(record: UUID, assembly_id: str) -> UUID:
+    return uuid.uuid5(record, f"assembly:{assembly_id}")
+
+
+# Fabrication sub-assembly of a part (ADR-0015): a name (all the parts of the element or component form, or join, the
+# sub-assembly of that name), or "{zone}": each part joins the sub-assembly of the plate it stands on, and a plate
+# standing on itself (a shell panel) starts one. Bought-in items are always delivered loose.
+ASSEMBLY_HELP = "fabrication sub-assembly: a name, or {zone} for the plate the part stands on"
+
+
 class _Model(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -99,7 +109,9 @@ class Element(_Model):
     uuid: UUID | None = None
     designations: Designations = {}  # relative to the record's designations
     capability: str = Field(min_length=1)
-    assembly: str = Field(min_length=1)  # sub-assembly, for the BOM and the drawing set
+    assembly: str = Field(min_length=1, description=ASSEMBLY_HELP)
+    # Description of the sub-assemblies the element starts, when they do not stand on a plate of the same name.
+    assembly_description: str | None = None
     args: dict[str, Any]
     sequence: int | None = None  # position of its parts in the parts list (default: element order)
     when: str | None = None  # expression: the element is built only when it is true
@@ -126,7 +138,7 @@ class Component(_Model):
     designations: Designations = {}  # relative to the record's designations
     item: str  # library item ID
     revision: str
-    assembly: str = Field(min_length=1)
+    assembly: str = Field(min_length=1, description=ASSEMBLY_HELP)
     placement: Placement
     status: Literal["selected", "specified"]
     rationale: str = Field(min_length=1)  # why here (Appendix C.4: selected values carry their reason)

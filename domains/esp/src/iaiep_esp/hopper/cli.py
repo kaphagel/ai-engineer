@@ -19,6 +19,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from iaiep.cad.checks import designation_check, rule_checks, run_checks
+from iaiep.cad.report import assembly_markdown
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep.ekm.library import find_items
@@ -108,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     (args.out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (args.out / "report.md").write_text(
-        _markdown(case, key, result.get("bom", []), checks, reference, differences, report), encoding="utf-8"
+        _markdown(case, key, result, checks, reference, differences, report), encoding="utf-8"
     )
 
     failed = [c for c in checks if c.failed]
@@ -125,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
 def _markdown(
     case: HopperCase,
     key: KeyValues,
-    bom: list[dict[str, Any]],
+    result: dict[str, Any],
     checks: list[CheckResult],
     reference: Reference | None,
     differences: list[Difference],
@@ -133,7 +134,7 @@ def _markdown(
 ) -> str:
     failed = sum(c.failed for c in checks)
     masses: dict[str, float] = {}
-    for item in bom:
+    for item in result.get("bom", []):
         names = {"plate": "plates", "fitting": "other plates", "bought_in": "bought-in items"}
         kind = names.get(item["kind"], "members")
         masses[kind] = masses.get(kind, 0.0) + item["total_mass_kg"]
@@ -164,6 +165,7 @@ def _markdown(
         f"Simplified model: copes, cut-outs and corner connections are not modelled, so parts overlap at "
         f"{len(report['connection_overlaps'])} connections (listed in report.json, not counted as errors).",
     ]
+    lines += ["", *assembly_markdown(result)]
     if reference:
         lines += [
             "",

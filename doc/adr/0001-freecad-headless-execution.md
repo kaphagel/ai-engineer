@@ -56,6 +56,10 @@ Findings from the Phase 1 worker (19 Nov 2026):
 
 For the CAD MCP service (spec §12.3, Phase 6), their tool design is a useful reference: every tool returns one result shape (success, output, error, data); an unknown object name returns the closest existing names; inspection tools (`describe_model`, `list_faces`) let the model check a result instead of assuming it. Their execution of model-written Python and their self-rewriting skills are not compatible with spec §12.3 and §6.8 and are not adopted.
 
+Finding from the sub-assembly parts list (29 Nov 2026, ADR-0015):
+
+17. **Text of SVG symbols in the PDF.** TechDraw exports the text of an SVG symbol (the worker's parts list and notes panel) as outlines, not as text, so a PDF text check cannot read it. Checks of that text read the drawing page in the native file instead, where the symbol is stored as an escaped SVG property value (`native.assembly_drawing_numbers`).
+
 ## Decision
 
 - The CAD worker runs FreeCAD 1.1.4 from the official AppImage, extracted into a container image with a non-root user. The AppImage is verified by its published SHA-256 checksum.

@@ -19,7 +19,7 @@ from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 V = App.Vector
 
@@ -47,9 +47,10 @@ def run(job, out_dir):
     bom += _fitting_bom(fittings, start=len(bom))
     bom += _bought_in_bom(bought, start=len(bom))
     _add_identities(bom, {p["name"]: p["spec"] for p in parts})
+    assemblies = _assemblies(plan, bom, title_block["drawing_number"])
     flat_patterns = _write_flat_patterns(plate_bom, title_block["drawing_number"], out_dir)
     dw.log("model, measurements and flat patterns done")
-    drawing_result = _make_drawing(doc, ordered, plan["drawing"], bom, measurements)
+    drawing_result = _make_drawing(doc, ordered, plan["drawing"], bom, assemblies, measurements)
 
     name = plan["name"]
     step_path = os.path.join(out_dir, f"{name}.step")
@@ -63,6 +64,7 @@ def run(job, out_dir):
         "plan_generator": plan["generator"],
         "measurements": measurements,
         "bom": bom,
+        "assemblies": assemblies,
         "flat_patterns": flat_patterns,
         "drawing": drawing_result,
         "files": {
@@ -360,6 +362,54 @@ def _bought_in_bom(parts, start):
     return items
 
 
+def _assemblies(plan, bom, drawing_number):
+    """The overview parts list by fabrication sub-assembly (ADR-0015). Sub-assemblies with the same parts (marks and
+    quantities) share one item with its own drawing number; parts in no sub-assembly are listed loose by mark. The
+    hand of mirrored sub-assemblies is not compared."""
+    by_mark = {i["mark"]: i for i in bom}
+    mark_of = {n: i["mark"] for i in bom for n in (i.get("parts") or i["panels"])}
+    contents = {a["id"]: {} for a in plan.get("assemblies", [])}
+    loose = {}
+    for p in plan["parts"]:
+        counts = contents[p["assembly"]] if p.get("assembly") else loose
+        counts[mark_of[p["name"]]] = counts.get(mark_of[p["name"]], 0) + 1
+    groups = {}
+    for a in plan.get("assemblies", []):
+        key = tuple(sorted(contents[a["id"]].items(), key=lambda kv: by_mark[kv[0]]["item"]))
+        groups.setdefault(key, []).append(a)
+    items = []
+    for key, members in groups.items():
+        n = len(items) + 1
+        unit_mass = sum(by_mark[m]["unit_mass_kg"] * q for m, q in key)
+        items.append(
+            {
+                "item": n,
+                "mark": f"A{n}",
+                "description": members[0]["description"],
+                "drawing_number": f"{drawing_number}-A{n}",
+                "assemblies": [a["id"] for a in members],
+                "assembly_uuids": [a["uuid"] for a in members],
+                "quantity": len(members),
+                "parts": [{"mark": m, "quantity": q} for m, q in key],
+                "unit_mass_kg": round(unit_mass, 2),
+                "total_mass_kg": round(unit_mass * len(members), 2),
+            }
+        )
+    loose_items = [
+        {"mark": m, "quantity": q, "total_mass_kg": round(by_mark[m]["unit_mass_kg"] * q, 2)}
+        for m, q in sorted(loose.items(), key=lambda kv: by_mark[kv[0]]["item"])
+    ]
+    return {"items": items, "loose": loose_items}
+
+
+def _section_text(item):
+    if item["kind"] == "plate":
+        return f"PL {item['thickness_mm']:g}"
+    if item["kind"] in ("fitting", "bought_in"):
+        return item["section"]
+    return f"{item['section']} L={item['length_mm']:.0f}"
+
+
 def _openings(plate):
     """Size of each opening in the plate, in its own plane (width along u, height along v), and position of
     its lower-left corner."""
@@ -397,31 +447,32 @@ DIM_ROW = 10.0  # paper mm between dimension rows
 DIM_FIRST = 8.0  # first dimension row beyond the view
 DIM_TEXT = 7.0  # room for the text beyond the outermost row
 
-PARTS_LIST_HEADER = ["Item", "Mark", "Qty", "Description", "Section", "Mass kg"]
-PARTS_LIST_COLUMNS = [12.0, 14.0, 10.0, 62.0, 42.0, 22.0]
+PARTS_LIST_HEADER = ["Item", "Mark", "Qty", "Description", "Drawing / section", "Mass kg"]
+PARTS_LIST_COLUMNS = [12.0, 14.0, 10.0, 62.0, 48.0, 22.0]
 VIEW_OBJECTS = {"front": "ViewFront", "top": "ViewTop", "side": "ViewLeft", "iso": "ViewIso"}
 
 
-def _make_drawing(doc, parts, definition, bom, m):
+def _make_drawing(doc, parts, definition, bom, assemblies, m):
     sources = [part["obj"] for part in parts]
     ex, ey, ez = m["overall_mm"]
     views_def = {v["name"]: v for v in definition["views"]}
     iso = views_def["iso"]
+    by_mark = {i["mark"]: i for i in bom}
     rows = [
         [
-            str(i["item"]),
-            i["mark"],
-            str(i["quantity"]),
-            i["description"],
-            f"PL {i['thickness_mm']:g}"
-            if i["kind"] == "plate"
-            else i["section"]
-            if i["kind"] in ("fitting", "bought_in")
-            else f"{i['section']} L={i['length_mm']:.0f}",
-            f"{i['total_mass_kg']:.1f}",
+            str(a["item"]),
+            a["mark"],
+            str(a["quantity"]),
+            a["description"],
+            a["drawing_number"],
+            f"{a['total_mass_kg']:.1f}",
         ]
-        for i in bom
+        for a in assemblies["items"]
     ]
+    for loose in assemblies["loose"]:
+        i = by_mark[loose["mark"]]
+        row = [i["mark"], str(loose["quantity"]), i["description"], _section_text(i), f"{loose['total_mass_kg']:.1f}"]
+        rows.append([str(len(rows) + 1), *row])
     panel_svg, panel_w, panel_h = pnl.side_panel_svg(PARTS_LIST_HEADER, rows, PARTS_LIST_COLUMNS, definition["notes"])
     dims = definition["dimensions"]
     layout = lay.plan_layout(

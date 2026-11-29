@@ -1,9 +1,10 @@
-"""Operation plan for the CAD worker, version 3 (ADR-0005, ADR-0007, ADR-0008; v4 §9.1, GE-04).
+"""Operation plan for the CAD worker, version 4 (ADR-0005, ADR-0007, ADR-0008, ADR-0015; v4 §9.1, GE-04).
 
 A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
 tubes, bought-in items (an envelope solid with catalogue data), and cuts by a half-space or a prism (openings),
 plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items;
-version 3 gives every part a persistent UUID and the reference designation of its owner.
+version 3 gives every part a persistent UUID and the reference designation of its owner; version 4 adds the
+fabrication sub-assemblies the parts are welded into.
 A plan builder (``iaiep.cad.build`` from an EKM, or ``iaiep_esp.hopper.plan``) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
@@ -14,7 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PLAN_SCHEMA_VERSION = 3
+PLAN_SCHEMA_VERSION = 4
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
@@ -42,6 +43,8 @@ class _Part(_Model):
     # Persistent identity and full product designation, set by the plan builder from the part's owner (ADR-0008).
     uuid: UUID | None = None
     reference_designation: str | None = None
+    # The fabrication sub-assembly the part is welded into in the workshop; none: the part is delivered loose.
+    assembly: str | None = None
 
 
 class Plate(_Part):
@@ -143,6 +146,15 @@ class Region(_Model):
     sections: list[list[Vec3]] = Field(min_length=2)
 
 
+class Assembly(_Model):
+    """A fabrication sub-assembly: parts welded together in the workshop and delivered as one piece, with its own
+    drawing (ADR-0015). Its parts name it in ``assembly``."""
+
+    id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    uuid: UUID
+    description: str = Field(min_length=1)
+
+
 class View(_Model):
     name: Literal["front", "top", "side", "iso"]
     direction: Vec3
@@ -177,6 +189,7 @@ class Plan(_Model):
     generator: dict[str, str]  # id and version of the plan generator
     name: str = Field(pattern=r"^[a-z0-9_-]+$")  # base name of the model files
     parts: list[Part]
+    assemblies: list[Assembly] = []
     cuts: list[Cut] = []
     regions: list[Region] = []
     drawing: DrawingDefinition
@@ -193,6 +206,21 @@ class Plan(_Model):
         errors += [f"part {p.name} has no uuid" for p in self.parts if p.uuid is None]
         if len(uuids) != len(set(uuids)):
             errors.append("part UUIDs must be unique")
+        assemblies = [a.id for a in self.assemblies]
+        if len(assemblies) != len(set(assemblies)):
+            errors.append("sub-assembly IDs must be unique")
+        used = {p.assembly for p in self.parts} - {None}
+        errors += [
+            f"part {p.name}: no sub-assembly {p.assembly!r}"
+            for p in self.parts
+            if p.assembly not in {None, *assemblies}
+        ]
+        errors += [f"sub-assembly {a} has no parts" for a in assemblies if a not in used]
+        errors += [
+            f"bought-in item {p.name} is delivered loose, not in a sub-assembly"
+            for p in self.parts
+            if isinstance(p, BoughtIn) and p.assembly
+        ]
         if errors:
             raise ValueError("; ".join(errors))
         return self

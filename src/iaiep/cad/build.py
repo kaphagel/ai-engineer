@@ -5,6 +5,7 @@ parameters). The builder evaluates the arguments and calls the capability in ele
 refer to earlier ones (for example stiffeners to the shell they stand on). It knows no equipment.
 """
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -12,11 +13,11 @@ from uuid import UUID
 
 from iaiep.cad import members
 from iaiep.cad.placement import place
-from iaiep.cad.plan import BoughtIn, Cut, Plate, Profile, Region, Tube
+from iaiep.cad.plan import Assembly, BoughtIn, Cut, Plate, Profile, Region, Tube
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, shell_from_sections
 from iaiep.designation import Aspect
 from iaiep.ekm.library import LibraryItem
-from iaiep.ekm.model import EkmRecord, Element, part_uuid, resolve_args
+from iaiep.ekm.model import EkmRecord, Element, assembly_uuid, part_uuid, resolve_args
 from iaiep.rules.expressions import Value, evaluate
 
 
@@ -30,6 +31,8 @@ class Built:
     bought_in: list[BoughtIn] = field(default_factory=list)
     shells: dict[str, Shell] = field(default_factory=dict)
     element_parts: dict[str, list[str]] = field(default_factory=dict)  # element ID -> part names
+    assemblies: list[Assembly] = field(default_factory=list)  # fabrication sub-assemblies, in parts-list order
+    assembly_descriptions: dict[str, str] = field(default_factory=dict)  # from the elements' assembly_description
 
     @property
     def parts(self) -> list[Plate | Profile | Tube | BoughtIn]:
@@ -62,12 +65,16 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
         before = len(built.plates)
         ctx.profiles, ctx.fittings = [], []
         CAPABILITIES[element.capability](element, resolve_args(element.args, values), built, ctx)
-        owner = (ekm.uuid_of(element), ekm.designation_of(element, Aspect.PRODUCT))
+        owner = (ekm.uuid_of(element), ekm.designation_of(element, Aspect.PRODUCT), element.assembly)
         built.plates[before:] = _identify(built.plates[before:], *owner)
         ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)
         sequence = element.sequence if element.sequence is not None else index
         staged.append((sequence, index, ctx.profiles, ctx.fittings))
         built.element_parts[element.id] = [p.name for p in [*built.plates[before:], *ctx.profiles, *ctx.fittings]]
+        if element.assembly_description:
+            for p in [*built.plates[before:], *ctx.profiles, *ctx.fittings]:
+                if p.assembly:
+                    built.assembly_descriptions.setdefault(p.assembly, element.assembly_description)
         plates = {p.name: p for p in built.plates[before:]}
         for c in (c for c in ekm.components if c.placement.element == element.id):
             item = (library or {}).get(c.item)
@@ -82,7 +89,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             u, v = (float(resolve_args(x, env)) for x in (where.u_mm, where.v_mm))
             tilt = None if where.axis_tilt_deg is None else float(resolve_args(where.axis_tilt_deg, env))
             placed = place(c.id, item, plates[where.part], u, v, tilt)
-            ident = (ekm.uuid_of(c), ekm.designation_of(c, Aspect.PRODUCT), c.id)
+            ident = (ekm.uuid_of(c), ekm.designation_of(c, Aspect.PRODUCT), c.assembly, c.id)
             placed.bought_in = _identify(placed.bought_in, *ident)
             placed.tubes = _identify(placed.tubes, *ident)
             placed.plates = _identify(placed.plates, *ident)
@@ -99,18 +106,56 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
         built.fittings += fittings
     built.profiles += component_profiles
     built.fittings += component_fittings
+    built.assemblies = _assemblies(ekm, built.parts, built.assembly_descriptions)
     return built
 
 
-def _identify[P: Plate | Profile | Tube | BoughtIn](
-    parts: list[P], owner: UUID, designation: str | None, prefix: str = ""
-) -> list[P]:
-    """The parts with their persistent UUID and the owner's full product designation (ADR-0008). The UUID comes from
-    the owner's UUID and the part's name within the owner: a component's part names start with the component ID,
-    which is removed so that renaming the component keeps its parts' identities."""
-    update = {"reference_designation": designation}
+def _assembly_id(template: str, part: Plate | Profile | Tube | BoughtIn) -> str | None:
+    """The part's fabrication sub-assembly from its owner's ``assembly`` (see ``iaiep.ekm.model.ASSEMBLY_HELP``)."""
+    if isinstance(part, BoughtIn):
+        return None
+    text = template.replace("{zone}", part.zone)
+    if "{" in text or "}" in text:
+        raise ValueError(f"part {part.name}: sub-assembly {template!r} may only use {{zone}}")
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", text).strip("-")
+
+
+def _assemblies(
+    ekm: EkmRecord, parts: list[Plate | Profile | Tube | BoughtIn], descriptions: Mapping[str, str]
+) -> list[Assembly]:
+    """The sub-assemblies in the order of their first part. One standing on a part of the same name (a panel) is
+    described like that part; any other by its element's ``assembly_description``, or by its name."""
+    by_name = {p.name: p for p in parts}
+    ordered = dict.fromkeys(p.assembly for p in parts if p.assembly)
     return [
-        cast(P, p.model_copy(update={**update, "uuid": part_uuid(owner, p.name.removeprefix(prefix))})) for p in parts
+        Assembly(
+            id=a,
+            uuid=assembly_uuid(ekm.uuid, a),
+            description=by_name[a].description if a in by_name else descriptions.get(a, a.replace("-", " ")),
+        )
+        for a in ordered
+    ]
+
+
+def _identify[P: Plate | Profile | Tube | BoughtIn](
+    parts: list[P], owner: UUID, designation: str | None, assembly: str, prefix: str = ""
+) -> list[P]:
+    """The parts with their persistent UUID, the owner's full product designation (ADR-0008) and their fabrication
+    sub-assembly (ADR-0015). The UUID comes from the owner's UUID and the part's name within the owner: a component's
+    part names start with the component ID, which is removed so that renaming the component keeps its parts'
+    identities."""
+    return [
+        cast(
+            P,
+            p.model_copy(
+                update={
+                    "reference_designation": designation,
+                    "uuid": part_uuid(owner, p.name.removeprefix(prefix)),
+                    "assembly": _assembly_id(assembly, p),
+                }
+            ),
+        )
+        for p in parts
     ]
 
 

@@ -24,6 +24,7 @@ def build_plan(case: HopperCase, library: Mapping[str, LibraryItem] | None = Non
         generator=generator,
         name="hopper",
         parts=built.parts,
+        assemblies=built.assemblies,
         cuts=built.cuts,
         regions=built.regions,
         drawing=drawing_definition(ekm, built, generator),
