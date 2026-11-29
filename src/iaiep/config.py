@@ -29,6 +29,9 @@ class LLMSettings:
     max_classification: Classification = "public"
     # Context window of the served model, if known: prompts that would not fit are refused, not truncated.
     context_tokens: int | None = None
+    # Upper limit of the model's output (reasoning and result) per call: bounds cost and time, and is reserved in the
+    # context check. Without it, routers such as OpenRouter reserve credit for the model's maximum output.
+    max_output_tokens: int = 8000
 
     def permits(self, classification: Classification) -> bool:
         return classification != "restricted" and CLASSIFICATIONS.index(classification) <= CLASSIFICATIONS.index(
@@ -50,10 +53,14 @@ class LLMSettings:
         context = env.get("LLM_CONTEXT_TOKENS", "").strip()
         if context and (not context.isdigit() or int(context) <= 0):
             raise ConfigError(f"LLM_CONTEXT_TOKENS must be a positive whole number, not {context!r}")
+        output = env.get("LLM_MAX_OUTPUT_TOKENS", "").strip()
+        if output and (not output.isdigit() or int(output) <= 0):
+            raise ConfigError(f"LLM_MAX_OUTPUT_TOKENS must be a positive whole number, not {output!r}")
         return cls(
             base_url=env["LLM_BASE_URL"].strip(),
             model=env["LLM_MODEL"].strip(),
             api_key=env.get("LLM_API_KEY", "").strip() or "not-set",
             max_classification=classification,
             context_tokens=int(context) if context else None,
+            max_output_tokens=int(output) if output else 8000,
         )

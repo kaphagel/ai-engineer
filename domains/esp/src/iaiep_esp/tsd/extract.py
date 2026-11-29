@@ -4,8 +4,9 @@
 
 Runs the draft skill ``engineering.requirement-analysis`` (development run) on the case's sources with the model
 configured by LLM_BASE_URL, LLM_MODEL, LLM_API_KEY, LLM_ROUTE_CLASSIFICATION and LLM_CONTEXT_TOKENS, or replays a
-recorded run. Writes result.json (the skill output), record.json (the execution record) and, with expectations,
-evaluation.json. Exit code: 0 done (and F-3 passed, if evaluated), 1 F-3 failed, 2 refused or failed.
+recorded run. Writes result.json (the skill output), record.json (the execution record), conversation.md (the
+record as a readable conversation with the model, see iaiep-conversation) and, with expectations, evaluation.json.
+Exit code: 0 done (and F-3 passed, if evaluated), 1 F-3 failed, 2 refused or failed.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from iaiep.config import ConfigError, LLMSettings
+from iaiep.extraction.conversation import render
 from iaiep.extraction.evaluation import Expectation, evaluate
 from iaiep.extraction.requirement_analysis import (
     ModelClient,
@@ -90,16 +92,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except SkillRunError as e:
         (args.out / "record.json").write_text(json.dumps(e.record, indent=2, ensure_ascii=False) + "\n")
-        print(f"FAILED: {e} (record in {args.out / 'record.json'})", file=sys.stderr)
+        (args.out / "conversation.md").write_text(render(e.record) + "\n", encoding="utf-8")
+        print(f"FAILED: {e} (record and conversation in {args.out})", file=sys.stderr)
         return 2
 
     (args.out / "result.json").write_text(json.dumps(run.result, indent=2, ensure_ascii=False) + "\n")
     (args.out / "record.json").write_text(json.dumps(run.record, indent=2, ensure_ascii=False) + "\n")
+    (args.out / "conversation.md").write_text(render(run.record, run.result) + "\n", encoding="utf-8")
     response = run.record["response"]
     print(
         f"model: {response['seconds']} s, {response['prompt_tokens']} prompt + "
         f"{response['completion_tokens']} completion tokens"
     )
+    print(f"conversation with the model: {args.out / 'conversation.md'}")
     print("summary: " + ", ".join(f"{k} {v}" for k, v in run.result["summary"].items()))
     for check in run.checks:
         print(f"check {'ok  ' if check.passed else 'FAIL'} {check.name}" + "".join(f"\n  {d}" for d in check.details))

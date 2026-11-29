@@ -45,3 +45,18 @@ Live runs with skill text 0.2.1 showed a new failure: the model reasoned over al
 - The lapse stays visible: the check `all_fields_in_first_submission` fails and names the fields that were asked again.
 - The execution record holds both answers (`follow_ups`), so a replay reproduces the run.
 - Any change to a skill's text is a behaviour change and needs a live evaluation before use.
+
+## Amendment 2026-11-29: hedged yes/no answers, output limit, readable conversation
+
+On OpenRouter the same model reported "sticky dust: yes" from "the ash *may* become sticky": an invented fact that the
+quote checks could not catch, because a yes/no value does not occur in its quote. The product owner chose a runner rule:
+
+- A yes/no value whose quote contains a hedge word (may, might, could, possibly, likely, if, unless, depending, to be
+  confirmed, optional and similar; English only, heuristic) is reported as ambiguous, not found. The check
+  `found_yes_no_not_hedged` names the field.
+- The model's output limit is configurable (`LLM_MAX_OUTPUT_TOKENS`, default 8000). It is sent as `max_tokens` (paid
+  providers reserve credit for the limit) and used in the prompt-size check.
+- The record also holds the model's reasoning when the server returns it separately (`reasoning`). Every run writes
+  `conversation.md` next to `record.json`: the prompt, the answers, the follow-up, the checks and a per-field table of
+  what the model claimed against what the runner concluded (`iaiep-conversation RECORD.json` renders older records).
+  Like the record, it contains the source text and keeps the sources' classification (D-15).

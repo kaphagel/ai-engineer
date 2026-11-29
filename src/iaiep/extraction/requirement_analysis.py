@@ -39,7 +39,6 @@ from iaiep.units import convert, normalize_unit, occurs_in, same_unit
 SKILL_ID = "engineering.requirement-analysis"
 TOOL_NAME = "submit_extraction"
 _CHARS_PER_TOKEN_MIN, _CHARS_PER_TOKEN_MAX = 3.0, 5.0  # bounds for prompt-size estimates; see the execution records
-_OUTPUT_RESERVE_TOKENS = 8000  # reasoning and the submitted result
 
 type Status = Literal["found", "missing", "ambiguous", "conflicting"]
 type Criticality = Literal["critical", "non_critical"]
@@ -157,6 +156,7 @@ class ModelResponse:
     prompt_tokens: int | None
     completion_tokens: int | None
     seconds: float
+    reasoning: str = ""  # the model's thinking, if the server returns it separately (OpenRouter, Ollama)
 
 
 class ModelClient(Protocol):
@@ -178,10 +178,13 @@ class OpenAICompatibleClient:
             tools=[cast(ChatCompletionFunctionToolParam, tool)],
             tool_choice="auto",
             temperature=0,
+            max_tokens=self.settings.max_output_tokens,
         )
         message = response.choices[0].message
         calls = [c for c in message.tool_calls or [] if c.type == "function" and c.function.name == TOOL_NAME]
+        reasoning = getattr(message, "reasoning", None) or getattr(message, "reasoning_content", None)
         return ModelResponse(
+            reasoning=reasoning if isinstance(reasoning, str) else "",
             tool_arguments=calls[0].function.arguments if calls else None,
             content=message.content or "",
             prompt_tokens=response.usage.prompt_tokens if response.usage else None,
@@ -296,6 +299,15 @@ def _as_number(value: float | str | bool | None) -> float | None:
     return float(m[1].replace(",", ".")) if m else None
 
 
+# Words that make a statement possible, conditional or provisional rather than a fact. A yes/no answer quoted from such
+# a statement is a judgement, which the runner cannot verify; it is reported as ambiguous. English only.
+_HEDGE = re.compile(
+    r"\b(may|might|could|possibly|potentially|perhaps|probably|likely|if|unless|depending|subject to|"
+    r"to be confirmed|tbc|tbd|optional|optionally)\b",
+    re.IGNORECASE,
+)
+
+
 def _yes_no(value: float | str | bool | None) -> str | None:
     if isinstance(value, bool):
         return "yes" if value else "no"
@@ -317,6 +329,7 @@ class _Assembler:
                 "cited_page_correct",
                 "found_value_occurs_in_its_quote",
                 "found_unit_occurs_in_its_quote",
+                "found_yes_no_not_hedged",
                 "no_value_on_non_found_item",
                 "units_convertible",
                 "output_schema_valid",
@@ -398,6 +411,12 @@ class _Assembler:
 
         if tf.quantity == "boolean":
             yn = _yes_no(mi.value_as_stated)
+            hedged = sorted({m.group(0).lower() for s in sources for m in _HEDGE.finditer(s["quote"])})
+            if yn is not None and hedged:
+                self.checks["found_yes_no_not_hedged"].fail(f"{tf.field}: {yn!r} from a quote with {', '.join(hedged)}")
+                return ambiguous(
+                    f"{claimed} is a judgement: the quoted statement is not definite ({', '.join(hedged)})"
+                )
             return (
                 ambiguous(f"{claimed} is not yes or no")
                 if yn is None
@@ -541,6 +560,7 @@ def _follow_up(
                 "completion_tokens": second.completion_tokens,
                 "tool_arguments": second.tool_arguments,
                 "content": second.content,
+                "reasoning": second.reasoning,
             },
         }
     ]
@@ -609,7 +629,7 @@ def run_requirement_analysis(
 
     messages = build_messages(skill, target, sources, documents)
     chars = sum(len(m["content"]) for m in messages) + len(json.dumps(tool_definition()))
-    if settings.context_tokens and chars / _CHARS_PER_TOKEN_MIN + _OUTPUT_RESERVE_TOKENS > settings.context_tokens:
+    if settings.context_tokens and chars / _CHARS_PER_TOKEN_MIN + settings.max_output_tokens > settings.context_tokens:
         raise SkillRefusedError(
             f"the prompt (about {chars} characters) may not fit the model context of {settings.context_tokens} "
             "tokens; it would be truncated"
@@ -647,6 +667,7 @@ def run_requirement_analysis(
         "completion_tokens": response.completion_tokens,
         "tool_arguments": response.tool_arguments,
         "content": response.content,
+        "reasoning": response.reasoning,
     }
     if response.prompt_tokens is not None and response.prompt_tokens < chars / _CHARS_PER_TOKEN_MAX:
         raise SkillRunError(

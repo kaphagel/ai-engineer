@@ -45,8 +45,13 @@ uv run iaiep-org approve demo approval --as engineering_owner --comment "draft a
 uv run iaiep-org status demo                            # also: history, provenance
 ```
 
-Outputs go to `out/projects/<name>-<id>/<task>/`. An AI agent or a person without the approval right is refused, and
+Outputs go to `out/projects/<name>-<id>/<task>/<attempt>/`. An AI agent or a person without the approval right is refused, and
 the refusal is logged.
+
+To check what the model was asked and what it answered, open `conversation.md` next to `record.json` (the intake
+task's folder, or the `--out` folder of `iaiep-tsd-extract`): the instructions and documents sent, the model's
+reasoning (if the provider returns it), its answers and the runner's follow-up, the runner's checks, and per field what
+the model claimed against what the runner concluded. Older records: `uv run iaiep-conversation RECORD.json`.
 
 The same pipeline without the organisation, step by step: requirement-analysis skill → sizing → model, drawing PDF,
 STEP, DXF flat patterns, BOM and checks. `--replay` reuses a recorded model run (about 1.5 minutes in total); leave it

@@ -2,6 +2,8 @@
 
 ## 0.2.2 – 2026-11-29 (draft)
 
+- Runtime (not part of the package, ADR-0006 amendment): a yes/no value quoted from a hedged statement ("may", "if", "to be confirmed" …) is reported as ambiguous (check `found_yes_no_not_hedged`). The record holds the model's reasoning, and every run writes a readable `conversation.md`.
+- **Evaluation (29 Nov, live, synthetic case, OpenRouter `qwen/qwen3-30b-a3b`, 37 s): F-3 FAILED, 0 invented.** Without the hedge rule the route had invented "sticky dust: yes"; with it the field is flagged. Remaining miss: the model applied the minutes' 5 kN/m² for platforms to the roof as well and flagged the roof live load as conflicting (non-critical correct 93 %, need 95 %). Safe, but not a pass.
 - Text: the last spec v3.0 reference replaced (criticality: Appendix B.2).
 - Runtime (not part of the package): when the model's submission leaves target fields out, the runner asks once more for exactly those fields and merges the answer; the lapse is reported by the check `all_fields_in_first_submission`, and the record holds both answers (`follow_ups`) so a replay reproduces them.
 

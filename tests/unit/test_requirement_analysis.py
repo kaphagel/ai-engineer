@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from iaiep.config import LLMSettings
+from iaiep.extraction.conversation import render
 from iaiep.extraction.evaluation import Expectation, evaluate
 from iaiep.extraction.requirement_analysis import (
     Check,
@@ -125,7 +126,7 @@ class Lapse:
     def submit(self, messages: list[dict[str, str]], tool: dict[str, Any]) -> ModelResponse:
         self.requests.append(messages)
         items = GOOD[:1] if len(self.requests) == 1 else GOOD[1:]
-        return ModelResponse(json.dumps({"items": items}), "", None, None, 0.0)
+        return ModelResponse(json.dumps({"items": items}), "", None, None, 0.0, f"thinking {len(self.requests)}")
 
 
 def test_fields_left_out_are_asked_for_again_and_the_lapse_stays_visible(
@@ -145,6 +146,25 @@ def test_fields_left_out_are_asked_for_again_and_the_lapse_stays_visible(
         skill, "P1", [source], TARGET, ReplayClient(run.record), SETTINGS, development=True
     )
     assert replayed.result == run.result  # the record holds both answers
+
+
+def test_the_conversation_shows_both_exchanges_and_the_runner_verdict(
+    skill: SkillPackage, source: SourceArtifact
+) -> None:
+    run = run_requirement_analysis(skill, "P1", [source], TARGET, Lapse(), SETTINGS, development=True)
+    text = render(run.record, run.result)
+    assert "| heating | **found** True “Heating is required.” (SPEC p2) | **found** yes |" in text  # follow-up answer
+    assert text.count("### Reasoning") == 2 and "thinking 2" in text
+    assert "## Runner follow-up question" in text and "Hopper height: 3,5 m." in text  # the document as sent
+    assert "- **FAIL** all_fields_in_first_submission" in text
+
+
+def test_a_yes_from_a_hedged_statement_is_ambiguous(skill: SkillPackage, source: SourceArtifact) -> None:
+    source.path.write_text(DOC.replace("Heating is required.", "Heating may be required."))
+    items, checks = run(skill, source, [*GOOD[:2], item("heating", True, None, "Heating may be required.", page=2)])
+    assert items["heating"]["status"] == "ambiguous"
+    assert "not definite (may)" in items["heating"]["note"]
+    assert checks["found_yes_no_not_hedged"].details == ["heating: 'yes' from a quote with may"]
 
 
 def test_unknown_duplicate_and_unreported_fields(skill: SkillPackage, source: SourceArtifact) -> None:

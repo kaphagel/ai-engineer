@@ -29,3 +29,11 @@ def test_model_route_classification_and_context() -> None:
     assert (route.permits("confidential"), route.permits("restricted"), route.context_tokens) == (True, False, 16384)
     with pytest.raises(ConfigError, match="LLM_ROUTE_CLASSIFICATION"):
         LLMSettings.from_env(env | {"LLM_ROUTE_CLASSIFICATION": "restricted"})
+
+
+def test_output_limit_is_configurable_and_validated() -> None:
+    env = {"LLM_BASE_URL": "http://llm/v1", "LLM_MODEL": "m"}
+    assert LLMSettings.from_env(env).max_output_tokens == 8000
+    assert LLMSettings.from_env(env | {"LLM_MAX_OUTPUT_TOKENS": "16000"}).max_output_tokens == 16000
+    with pytest.raises(ConfigError, match="LLM_MAX_OUTPUT_TOKENS"):
+        LLMSettings.from_env(env | {"LLM_MAX_OUTPUT_TOKENS": "lots"})
