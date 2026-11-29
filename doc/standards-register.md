@@ -45,7 +45,31 @@ This register records which editions IAIEP refers to and whether they are availa
 | EN 10279 Hot-rolled steel channels, tolerances | 2000 | Section catalogue (examples) |
 | EN 10056-1 Equal and unequal leg angles, dimensions | 2017 | Section catalogue (examples) |
 
-## 4. Not verified
+## 4. Drawing standards (v4 Appendix C.7, ADR-0016)
+
+Conventions used as the basis of IAIEP's own drawing profile; no conformance is claimed.
+
+| Standard | Edition referred to | Used for | Access | Company copy |
+|:---|:---|:---|:---|:---|
+| ISO 5457 Technical product documentation, sizes and layout of drawing sheets | 1999 + A1:2010 | Sheets, borders, grid zones (FreeCAD template) | Purchase | unknown |
+| ISO 7200 Data fields in title blocks and document headers | 2004 | Title block | Purchase | unknown |
+| ISO 5456-2 Projection methods, orthographic representations | 1996 | First-angle projection | Purchase | unknown |
+| ISO 5455 Scales | 1979 | Preferred scales | Purchase | unknown |
+| ISO 128 series Technical product documentation, general principles of representation (parts 1, 2, 3) | 2020 | Lines, views, sections, details | Purchase | unknown |
+| ISO 3098 series Lettering | parts as in FreeCAD's ISO font | Lettering | Purchase | unknown |
+| ISO 129-1 Presentation of dimensions and tolerances | 2018 | Dimensions | Purchase | unknown |
+| ISO 2553 Welding and allied processes, symbolic representation on drawings, welded joints | 2019 (system A) | Weld symbols | Purchase | unknown |
+| EN ISO 13920 General tolerances for welded constructions | 2023 (replaced the 1996 edition) | General tolerances, classes B and F assumed (E-03) | Purchase | unknown |
+| ISO 2768-1 General tolerances, linear and angular | 1989 | Machined features only, if any | Purchase | unknown |
+| ISO 7573 Parts lists | 2008 | Parts list | Purchase | unknown |
+| ISO 6433 Part references | 2012 | Item balloons | Purchase | unknown |
+| ISO 16016 Protection notices for restricting the use of documents and products | 2016 | Rights notice | Purchase | unknown |
+
+EN ISO 5817 (weld quality level, level C assumed) is in section 3.
+
+## 5. Not verified
+
+- The editions in section 4: taken from general knowledge on 29 Nov 2026, because iso.org refused direct requests and no publisher page was read. Check before any formal statement, in particular EN ISO 13920 (2023) and the ISO 128 parts.
 
 - OMG formal document numbers and the exact finalization dates.
 - ISO publication dates of AP242 Ed. 1 and Ed. 2, and the schema identifier of Ed. 4.

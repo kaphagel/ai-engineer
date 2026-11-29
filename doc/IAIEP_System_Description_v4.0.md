@@ -26,6 +26,7 @@ Conceptual system description – architecture baseline for further specificatio
 | 2.0 | Knowledge-driven generative engineering, flexible engineering design model, hybrid agents, CAD/CFD integration and human approval gates. |
 | 3.0 | Comprehensive architecture and implementation specification for an AI coding agent, with a governed AI skill layer (archived: `archive/IAIEP_Comprehensive_Specification_v3.0.md`). |
 | 4.0 | Formalises the virtual engineering organisation and matrix structure; introduces IEC 81346, ISO 10303-242 (AP242) and SysML v2 as complementary standards foundations; defines EOM and EKM concepts. Replaces v3.0 entirely (ADR-0008). Appendix B (phase acceptance criteria) and Appendix C (decisions carried into this baseline) added on adoption. |
+| 4.0, amendment 1 (29 Nov 2026) | Appendix C.7: IAIEP drawing profile (ISO 5457, ISO 7200, ISO 5456-2, ISO 5455, ISO 128, ISO 3098, ISO 129-1, ISO 2553 weld symbols, EN ISO 5817, EN ISO 13920, ISO 7573, ISO 6433), ADR-0016. |
 
 Detailed specifications are developed per phase and recorded as ADRs in `adr/`. Where an ADR and this document disagree, this document governs until it is revised.
 
@@ -273,7 +274,7 @@ Agents communicate through structured engineering requests, task records, delive
 
 ## 9.1 CAD and product modelling
 
-FreeCAD and Blender are candidate tools for geometry creation, visualisation and automation. The architecture should distinguish editable native project files from neutral AP242 exchange files and rendered visualisations. CAD agents should operate against controlled engineering parameters and object identities, not rely solely on unstructured prompts.
+FreeCAD and Blender are candidate tools for geometry creation, visualisation and automation. The architecture should distinguish editable native project files from neutral AP242 exchange files and rendered visualisations. CAD agents should operate against controlled engineering parameters and object identities, not rely solely on unstructured prompts. Generated drawings follow the IAIEP drawing profile (Appendix C.7).
 
 ## 9.2 CFD and simulation
 
@@ -489,7 +490,7 @@ A second checkpoint after Phase 6 repeats F-1 to F-7 on a wider set of component
 
 # Appendix C – Decisions carried into this baseline
 
-Added on adoption (ADR-0008). These decisions were taken before this baseline, are not contradicted by it, and are relied on by the code. They keep their IDs. Each one implements a section of this document and can be revised by ADR.
+Added on adoption (ADR-0008). These decisions were taken before this baseline, are not contradicted by it, and are relied on by the code. They keep their IDs. Each one implements a section of this document and can be revised by ADR. C.7 was added after adoption, by ADR-0016.
 
 ## C.1 Data classification and confidential data (D-15; §12.2)
 
@@ -527,3 +528,19 @@ These decisions are not taken by the coding agent, by the architect, or by a per
 | E-06 | IEC 81346 designation policy: editions and parts, classification tables, aspect conventions, and the relation to designation systems the company and its customers use (for example RDS-PP or KKS) (§6.2) | Engineering owner, with a licensed copy of the standard |
 
 **Rule until these are decided:** real project data may be used as reference and test data (`confidential`). Values that depend on an open decision are `assumed` (C.4). All outputs are marked "DRAFT – NOT FOR FABRICATION". Release stays disabled until the engineering owner is appointed, E-01 to E-03 are decided for the component concerned and the product owner enables it. No output is used for fabrication.
+
+## C.7 Drawing profile (ADR-0016; §9.1)
+
+IAIEP has its own drawing standard, built on the conventions of standards widely used by European steel fabricators. No text, tables or figures of these standards are copied into the repository, and no drawing claims conformance to them (ADR-0013). Editions are listed in the standards register (ADR-0011).
+
+| Topic | Basis |
+|:---|:---|
+| Sheets; title block; projection | ISO 5457; ISO 7200 (status always "DRAFT – NOT FOR FABRICATION", C.6); first angle, ISO 5456-2 |
+| Scales; lines, views, sections and details; lettering | ISO 5455; ISO 128 series; ISO 3098 |
+| Dimensions | ISO 129-1 |
+| Weld symbols | ISO 2553 (system A); welds are data in the plan, never drawn by hand |
+| Weld quality | EN ISO 5817, level C assumed until E-03 |
+| General tolerances | EN ISO 13920, classes B and F assumed until E-03 |
+| Parts list; item references | ISO 7573 by fabrication sub-assembly; ISO 6433 |
+
+The drawing set is a general arrangement drawing (elevations, top view, isometric view, sections, details, parts list, general requirements), one drawing per fabrication sub-assembly, part drawings where a flat pattern is not enough, and DXF flat patterns (C.3). Every drawing element is generated from data; corrections are made in the data, never in the drawing (F-1). A company or customer drawing standard (E-05) replaces the affected items by ADR.
