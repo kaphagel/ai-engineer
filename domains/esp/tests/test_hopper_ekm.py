@@ -298,10 +298,23 @@ def test_every_panel_with_its_welded_parts_and_every_bracing_frame_is_a_sub_asse
     built = plan(raw())
     parts = {p.name: p for p in built.parts}
     panels = [p.name for p in built.parts if p.role == "panel"]
-    assert [a.id for a in built.assemblies] == [*panels, "Bracing-M1375", "Bracing-P1375"]
+    assert [a.id for a in built.assemblies] == ["LowerPart", *panels, "Bracing-M1375", "Bracing-P1375"]
+    parents = {a.id: a.parent for a in built.assemblies}
+    assert [a for a, p in parents.items() if p == "LowerPart"] == panels[:4]  # the bottom tier is nested
+    assert parents["LowerPart"] is None and parents["SideLeft-T2"] is None
     descriptions = {a.id: a.description for a in built.assemblies}
     assert (descriptions["SideLeft-T1"], descriptions["Bracing-P1375"]) == ("Side wall panel, tier 1", "Bracing frame")
     assert parts["Stiff-SideLeft-T1-01"].assembly == parts["Beam-SideLeft-J1"].assembly == "SideLeft-T1"
     assert parts["level_1-pipe"].assembly == "SideLeft-T2"  # welded nozzle of a library item joins its panel
     assert parts["Truss-P1375-web"].assembly == "Bracing-P1375"
     assert [p.name for p in built.parts if p.assembly is None] == ["door_side", "door_end", "level_1", "level_2"]
+
+
+def test_a_nesting_declaration_must_match_and_may_not_put_a_sub_assembly_in_two_parents() -> None:
+    data = raw()
+    data["assemblies"] = [{"id": "Upper", "description": "Upper part", "contains": ["*-T9"]}]
+    with pytest.raises(ValueError, match="Upper: no sub-assembly matches"):
+        plan(data)
+    data["assemblies"] = [{"id": "Left", "description": "Left walls", "contains": ["SideLeft-*"]}]
+    with pytest.raises(ValueError, match="SideLeft-T1 would be in both LowerPart and Left"):
+        plan(data)

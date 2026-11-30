@@ -58,7 +58,8 @@ For the CAD MCP service (spec §12.3, Phase 6), their tool design is a useful re
 
 Finding from the sub-assembly parts list (29 Nov 2026, ADR-0015):
 
-17. **Text of SVG symbols in the PDF.** TechDraw exports the text of an SVG symbol (the worker's parts list and notes panel) as outlines, not as text, so a PDF text check cannot read it. Checks of that text read the drawing page in the native file instead, where the symbol is stored as an escaped SVG property value (`native.assembly_drawing_numbers`).
+17. **Text of SVG symbols in the PDF.** TechDraw exports the text of an SVG symbol (the worker's parts list and notes panel) as outlines, not as text, so a PDF text check cannot read it. Checks of that text read the drawing page in the native file instead, where the symbol is stored as an escaped SVG property value (`native.drawing_pages`, formerly `native.assembly_drawing_numbers`).
+18. **Title block text in the PDF; field width.** The title block of the ISO 5457 "advanced" templates is also exported as outlines, so a drawing's own number is checked in the native file (the template's `EditableTexts`, `native.drawing_pages`). Its drawing number field holds about 22 characters at the template's text size; longer text runs into the next field without any error (check `title_block.fits`). Several pages in one document work: each page is exported from the GUI phase in turn (show, settle, export, hide), after all views of all pages were computed one at a time.
 
 ## Decision
 

@@ -1,14 +1,14 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-30 (plan step 1 done: the hopper is an EKM record built by `iaiep-build`, ADR-0007 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (113 unit, 2 integration); the reference hopper runs with 93 checks, 0 failed; the synthetic casing with 51 checks, 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (118 unit, 2 integration); the synthetic hopper runs with 105 checks, the reference hopper with 106, the synthetic casing with 55, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-30): plan step 1 done, next step 2 (drawing set)
+## Where we left off (session 2026-11-30): plan steps 1 and 2.0 done, next step 2.1 (sheets, sections, details)
 
 **Product-owner goal (29 Nov):** complete the drawing creation system, get the hopper drawing set correct against the reference, then apply the same system to a new subsystem with data only. This brings Phase 4 CAD work forward while Phase 1 is built; requirement analysis and TSD work stay frozen.
 
@@ -29,7 +29,7 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 1. **Hopper restructure: done (30 Nov).** The hopper is a normal EKM record built by `iaiep-build`, like the casing; the hopper input format, its converter and `iaiep-hopper` are removed. Remaining hopper code is only verification (`iaiep_esp.hopper.checks`, registered per pattern) and sizing. Summary in ADR-0007 "Progress" (2026-11-30).
 2. **Drawing set, one ADR-0016 item at a time**, each compared with the reference drawing:
-   0. **one model, many drawings (D-15 to D-17):** nested sub-assemblies (ADR-0015 amendment), a drawing scope per document (record, sub-assembly or part), one PDF per scope generated from the same model, parts lists showing direct children with their drawing numbers, a generated drawing register and delivery list. The ESP-level general arrangement waits for subsystem interfaces (G-4).
+   0. **Done (30 Nov), see ADR-0016 "Progress" and the ADR-0015 amendment.** One model, many drawings (D-15 to D-17): nested sub-assemblies (ADR-0015 amendment), a drawing scope per document (record, sub-assembly or part), one PDF per scope generated from the same model, parts lists showing direct children with their drawing numbers, a generated drawing register and delivery list. The ESP-level general arrangement waits for subsystem interfaces (G-4).
    1. several sheets; section and detail views with their own scales (D-1, D-4, D-5); which sections and details is data in the pattern
    2. welds as data in the plan (joint, type, throat, side, length/spacing, workshop/site) and ISO 2553 symbols in TechDraw (D-8)
    3. general requirements block, item balloons, parts-list layout (D-9 to D-12)
@@ -37,6 +37,13 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 3. **Missing hopper parts** the views must show (alongside step 2): corner plates, bent protective covers, top panel details; the conveyor (own sub-assembly, probably a new general capability).
 4. **F-1 review** of the hopper drawing set against the reference with a checklist (product owner or engineering owner); corrections in data only.
 5. **Next subsystem: Sub1002-1 casing walls** (reference drawings available; the synthetic casing already builds without casing code). What it lacks shows which general pieces are missing. Other Sub1002 parts (hot roof, insulator compartments, primary structure) probably need new capabilities.
+
+### Step 2.0 result (one model, many drawings, 30 Nov)
+
+- `iaiep-build` writes one PDF per scope (`<drawing number>.pdf`): the general arrangement and one assembly drawing per sub-assembly item, plus `register.md`/`register.json` (drawing register with scope and part UUIDs, delivery list, sub-drawing list). Synthetic hopper: 11 drawings (the lower part `-A1` contains the bottom panels `-A2`, `-A3`); the reference hopper gets the same structure.
+- Nesting is data: `[[assemblies]]` in the pattern (`esp.hopper-trough` 0.3.0: `LowerPart` contains `*-T1`). Plan schema 5, builder 0.6.0, worker template `weldment` 0.6.0.
+- Interim drawing numbers shortened to `<project>-<unit>-<sequence>` (`P0000-HOP-0001`; product owner, 30 Nov) so that `-A<n>` fits the title block field (check `title_block.fits`); the local reference record was changed the same way.
+- Seen on the PDFs, for step 2.1: sub-assembly drawings have no dimensions; views follow the hopper axes (sloped panels are foreshortened; a view normal to the panel is needed); the automatic sheet and scale choice leaves large empty sheets (for example a 2.6 m end panel on A1 at 1:10).
 
 ### Step 1 result (hopper restructure, 30 Nov)
 
@@ -287,7 +294,7 @@ v1.1 was reviewed, and v1.2 written. Main changes (full list in the spec's revis
 - CAD: **FreeCAD 1.1.4** (pinned), TechDraw for drawings.
 - Formats: **STEP AP242** (3D), **PDF** (issued drawings), **DXF** (geometry, flat patterns). No DWG.
 - Drawing standard: **ISO (EN ISO)**, first-angle projection, mm.
-- Title block, numbering (`P1234-ESP-HOP-DWG-0001`) and revision codes (A, B, C before release; 0, 1, 2 after): **interim**, until the company's CATIA standards are checked.
+- Title block, numbering (`P1234-HOP-0001`: project, unit, sequence; sub-assembly drawings `P1234-HOP-0001-A1`, ADR-0016 D-14; shortened on 30 Nov to fit the title block field) and revision codes (A, B, C before release; 0, 1, 2 after): **interim**, until the company's CATIA standards are checked.
 - Architecture: modular monolith (Python 3.12) plus a separate FreeCAD worker (FreeCAD bundles its own Python 3.11).
 - Storage: PostgreSQL 17 with pgvector; NATS JetStream; SeaweedFS for objects from Phase 6.
 - AI: provider-neutral interface (OpenAI-compatible). Primary: approved EU cloud provider. A **personal Claude key may be used for synthetic data only**.

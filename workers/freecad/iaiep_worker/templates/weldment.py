@@ -8,6 +8,7 @@ this module contains no equipment geometry.
 import hashlib
 import math
 import os
+import re
 
 import FreeCAD as App
 import Part
@@ -19,7 +20,7 @@ from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 
 V = App.Vector
 
@@ -50,7 +51,7 @@ def run(job, out_dir):
     assemblies = _assemblies(plan, bom, title_block["drawing_number"])
     flat_patterns = _write_flat_patterns(plate_bom, title_block["drawing_number"], out_dir)
     dw.log("model, measurements and flat patterns done")
-    drawing_result = _make_drawing(doc, ordered, plan["drawing"], bom, assemblies, measurements)
+    drawings = _make_drawings(doc, parts, plan, bom, assemblies, measurements)
 
     name = plan["name"]
     step_path = os.path.join(out_dir, f"{name}.step")
@@ -66,11 +67,12 @@ def run(job, out_dir):
         "bom": bom,
         "assemblies": assemblies,
         "flat_patterns": flat_patterns,
-        "drawing": drawing_result,
+        "drawing": drawings[0]["result"],
+        "drawings": [{k: v for k, v in d.items() if k != "result"} for d in drawings],
         "files": {
             "model": f"{name}.FCStd",
             "step": f"{name}.step",
-            "drawing_pdf": "drawing.pdf",
+            "drawings": [d["pdf"] for d in drawings],
             "flat_patterns": [fp["file"] for fp in flat_patterns],
         },
         "geometry_signature": _signature(ordered),
@@ -363,24 +365,47 @@ def _bought_in_bom(parts, start):
 
 
 def _assemblies(plan, bom, drawing_number):
-    """The overview parts list by fabrication sub-assembly (ADR-0015). Sub-assemblies with the same parts (marks and
-    quantities) share one item with its own drawing number; parts in no sub-assembly are listed loose by mark. The
-    hand of mirrored sub-assemblies is not compared."""
+    """The sub-assembly items (ADR-0015, ADR-0016 D-15). Sub-assemblies with the same direct parts (marks and
+    quantities) and the same nested sub-assemblies share one item with its own drawing number; parts in no
+    sub-assembly are listed loose by mark. Items are numbered in plan order (a parent before its children). The hand
+    of mirrored sub-assemblies is not compared."""
     by_mark = {i["mark"]: i for i in bom}
     mark_of = {n: i["mark"] for i in bom for n in (i.get("parts") or i["panels"])}
-    contents = {a["id"]: {} for a in plan.get("assemblies", [])}
+    specs = plan.get("assemblies", [])
+    parent = {a["id"]: a.get("parent") for a in specs}
+    direct = {a["id"]: {} for a in specs}
     loose = {}
     for p in plan["parts"]:
-        counts = contents[p["assembly"]] if p.get("assembly") else loose
+        counts = direct[p["assembly"]] if p.get("assembly") else loose
         counts[mark_of[p["name"]]] = counts.get(mark_of[p["name"]], 0) + 1
+    children = {a["id"]: [] for a in specs}
+    for a in specs:
+        if parent[a["id"]]:
+            children[parent[a["id"]]].append(a["id"])
+    keys = {}
+
+    def key(a):
+        if a not in keys:
+            parts = tuple(sorted(direct[a].items(), key=lambda kv: by_mark[kv[0]]["item"]))
+            nested = {}
+            for c in children[a]:
+                nested[key(c)] = nested.get(key(c), 0) + 1
+            keys[a] = (parts, tuple(sorted(nested.items(), key=repr)))
+        return keys[a]
+
     groups = {}
-    for a in plan.get("assemblies", []):
-        key = tuple(sorted(contents[a["id"]].items(), key=lambda kv: by_mark[kv[0]]["item"]))
-        groups.setdefault(key, []).append(a)
+    for a in specs:
+        groups.setdefault(key(a["id"]), []).append(a)
+    item_mark = {k: f"A{n}" for n, k in enumerate(groups, start=1)}
+
+    def unit_mass(k):
+        parts, nested = k
+        return sum(by_mark[m]["unit_mass_kg"] * q for m, q in parts) + sum(unit_mass(c) * q for c, q in nested)
+
     items = []
-    for key, members in groups.items():
-        n = len(items) + 1
-        unit_mass = sum(by_mark[m]["unit_mass_kg"] * q for m, q in key)
+    for n, (k, members) in enumerate(groups.items(), start=1):
+        parts, nested = k
+        unit = unit_mass(k)
         items.append(
             {
                 "item": n,
@@ -389,10 +414,15 @@ def _assemblies(plan, bom, drawing_number):
                 "drawing_number": f"{drawing_number}-A{n}",
                 "assemblies": [a["id"] for a in members],
                 "assembly_uuids": [a["uuid"] for a in members],
+                "parents": [parent[a["id"]] for a in members],
                 "quantity": len(members),
-                "parts": [{"mark": m, "quantity": q} for m, q in key],
-                "unit_mass_kg": round(unit_mass, 2),
-                "total_mass_kg": round(unit_mass * len(members), 2),
+                "top_level_quantity": sum(1 for a in members if not parent[a["id"]]),
+                "parts": [{"mark": m, "quantity": q} for m, q in parts],
+                "children": sorted(
+                    ({"mark": item_mark[c], "quantity": q} for c, q in nested), key=lambda c: int(c["mark"][1:])
+                ),
+                "unit_mass_kg": round(unit, 2),
+                "total_mass_kg": round(unit * len(members), 2),
             }
         )
     loose_items = [
@@ -447,34 +477,151 @@ DIM_ROW = 10.0  # paper mm between dimension rows
 DIM_FIRST = 8.0  # first dimension row beyond the view
 DIM_TEXT = 7.0  # room for the text beyond the outermost row
 
-PARTS_LIST_HEADER = ["Item", "Mark", "Qty", "Description", "Drawing / section", "Mass kg"]
+PARTS_LIST_HEADER = ["Item", "Mark", "Qty", "Description", "Drawing / section", "Mass kg"]  # direct children
 PARTS_LIST_COLUMNS = [12.0, 14.0, 10.0, 62.0, 48.0, 22.0]
 VIEW_OBJECTS = {"front": "ViewFront", "top": "ViewTop", "side": "ViewLeft", "iso": "ViewIso"}
 
 
-def _make_drawing(doc, parts, definition, bom, assemblies, m):
-    sources = [part["obj"] for part in parts]
-    ex, ey, ez = m["overall_mm"]
-    views_def = {v["name"]: v for v in definition["views"]}
-    iso = views_def["iso"]
+def _make_drawings(doc, parts, plan, bom, assemblies, m):
+    """One drawing per scope (ADR-0016 D-15): the general arrangement of the whole record, then one drawing per
+    sub-assembly item, showing the parts of its first sub-assembly with everything nested in it. Each parts list
+    shows the scope's direct children: sub-assembly items with their drawing numbers, and parts. All drawings are
+    views of the same model."""
+    definition = plan["drawing"]
+    title_block = definition["title_block"]
+    number = title_block["drawing_number"]
     by_mark = {i["mark"]: i for i in bom}
+    items = {a["mark"]: a for a in assemblies["items"]}
+    ordered = [p for p in parts if p["spec"]["op"] == "plate" and p["spec"]["flat_pattern"]]
+    ordered += [p for p in parts if p not in ordered]
+
     rows = [
         [
-            str(a["item"]),
             a["mark"],
-            str(a["quantity"]),
+            str(a["top_level_quantity"]),
             a["description"],
             a["drawing_number"],
-            f"{a['total_mass_kg']:.1f}",
+            _kg(a, a["top_level_quantity"]),
         ]
         for a in assemblies["items"]
+        if a["top_level_quantity"]
     ]
     for loose in assemblies["loose"]:
         i = by_mark[loose["mark"]]
-        row = [i["mark"], str(loose["quantity"]), i["description"], _section_text(i), f"{loose['total_mass_kg']:.1f}"]
-        rows.append([str(len(rows) + 1), *row])
-    panel_svg, panel_w, panel_h = pnl.side_panel_svg(PARTS_LIST_HEADER, rows, PARTS_LIST_COLUMNS, definition["notes"])
-    dims = definition["dimensions"]
+        rows.append(
+            [i["mark"], str(loose["quantity"]), i["description"], _section_text(i), f"{loose['total_mass_kg']:.1f}"]
+        )
+    ga = _make_page(
+        doc,
+        "",
+        [p["obj"] for p in ordered],
+        m["overall_mm"],
+        definition,
+        {**title_block},
+        rows,
+        definition["notes"],
+        definition["dimensions"],
+    )
+    drawings = [
+        {
+            "number": number,
+            "revision": title_block.get("revision_index", ""),
+            "kind": "general_arrangement",
+            "title": title_block.get("title", ""),
+            "scope": "record",
+            "assemblies": [],
+            "page": ga["page"],
+            "pdf": _pdf_name(number),
+            "sheet": ga["sheet"],
+            "scale": ga["scale"],
+            "parts_list": [r[3] for r in rows],
+            "result": ga,
+        }
+    ]
+
+    parent_number = {}
+    for a in assemblies["items"]:
+        for c in a["children"]:
+            parent_number[c["mark"]] = a["drawing_number"]
+    for a in assemblies["items"]:
+        first = a["assemblies"][0]
+        scope = _descendants(plan, first)
+        sources = [p for p in ordered if p["spec"].get("assembly") in scope]
+        rows = [
+            [
+                c["mark"],
+                str(c["quantity"]),
+                items[c["mark"]]["description"],
+                items[c["mark"]]["drawing_number"],
+                _kg(items[c["mark"]], c["quantity"]),
+            ]
+            for c in a["children"]
+        ]
+        for p in a["parts"]:
+            i = by_mark[p["mark"]]
+            rows.append(
+                [
+                    i["mark"],
+                    str(p["quantity"]),
+                    i["description"],
+                    _section_text(i),
+                    f"{i['unit_mass_kg'] * p['quantity']:.1f}",
+                ]
+            )
+        notes = [
+            f"REQUIRED {a['quantity']} OFF: {', '.join(a['assemblies'])}",
+            f"ASSEMBLY OF {parent_number.get(a['mark'], number)}",
+        ]
+        fields = {
+            **title_block,
+            "title": a["description"].upper(),
+            "supplementary_title_1": title_block.get("title", ""),
+            "drawing_number": a["drawing_number"],
+            "document_type": definition.get("assembly_document_type", "Assembly drawing"),
+        }
+        page = _make_page(
+            doc, f"{a['mark']}_", [p["obj"] for p in sources], _extents(sources), definition, fields, rows, notes, []
+        )
+        failed = [c for c in page["checks"] if c["status"] != "pass"]
+        detail = (
+            "; ".join(f"{c['id']}: {c['detail']}" for c in failed)
+            if failed
+            else f"{len(page['checks'])} checks passed (title block, views)"
+        )
+        page["checks"] = [
+            {
+                "id": f"drawing.{a['mark']}",
+                "status": "fail" if failed else "pass",
+                "detail": f"{a['drawing_number']} {page['sheet']} {page['scale']}: {detail}",
+            }
+        ]
+        drawings[0]["result"]["checks"] += page["checks"]
+        drawings.append(
+            {
+                "number": a["drawing_number"],
+                "revision": title_block.get("revision_index", ""),
+                "kind": "assembly",
+                "title": a["description"],
+                "scope": first,
+                "assemblies": a["assemblies"],
+                "page": page["page"],
+                "pdf": _pdf_name(a["drawing_number"]),
+                "sheet": page["sheet"],
+                "scale": page["scale"],
+                "parts_list": [r[3] for r in rows],
+            }
+        )
+    return drawings
+
+
+def _make_page(doc, prefix, sources, extents, definition, title_block, rows, notes, dims):
+    """One drawing page: front, top, side and isometric views of ``sources`` at a scale and on a sheet chosen to fit,
+    the planned dimensions, the parts list with notes, the title block and the status marking."""
+    ex, ey, ez = extents
+    views_def = {v["name"]: v for v in definition["views"]}
+    iso = views_def["iso"]
+    rows = [[str(n), *row] for n, row in enumerate(rows, start=1)]
+    panel_svg, panel_w, panel_h = pnl.side_panel_svg(PARTS_LIST_HEADER, rows, PARTS_LIST_COLUMNS, notes)
     layout = lay.plan_layout(
         front=(ex, ez),
         top=(ex, ey),
@@ -487,16 +634,16 @@ def _make_drawing(doc, parts, definition, bom, assemblies, m):
         },
     )
     scale = 1.0 / layout.scale_denominator
-    dw.log(f"layout {layout.sheet} {layout.scale_label}")
-    page, template = dw.create_page(doc, layout.sheet)
-    checks = dw.fill_title_block(template, {**definition["title_block"], "scale": layout.scale_label})
+    dw.log(f"{prefix or 'GA '}layout {layout.sheet} {layout.scale_label}")
+    page, template = dw.create_page(doc, layout.sheet, prefix)
+    checks = dw.fill_title_block(template, {**title_block, "scale": layout.scale_label})
 
     pv = layout.views
     views = {
         name: dw.add_view(
             doc,
             page,
-            VIEW_OBJECTS[name],
+            prefix + VIEW_OBJECTS[name],
             sources,
             tuple(views_def[name]["direction"]),
             tuple(views_def[name]["x_direction"]),
@@ -507,8 +654,8 @@ def _make_drawing(doc, parts, definition, bom, assemblies, m):
         for name in ("front", "top", "side", "iso")
     }
     if not dw.wait_for_views(doc, list(views.values())):
-        raise RuntimeError("TechDraw views were not computed in time")
-    dw.log("views computed")
+        raise RuntimeError(f"TechDraw views of {page.Name} were not computed in time")
+    dw.log(f"{page.Name}: views computed")
 
     for d in dims:
         placed = pv[d["view"]]
@@ -518,26 +665,52 @@ def _make_drawing(doc, parts, definition, bom, assemblies, m):
         checks.append(
             dw.add_distance(doc, page, views[d["view"]], d["name"], d["kind"], a, b, d["expected_mm"], offset)
         )
-    dw.log("dimensions added")
 
     panel = layout.side_panel
-    symbol = doc.addObject("TechDraw::DrawViewSymbol", "PartsListAndNotes")
+    symbol = doc.addObject("TechDraw::DrawViewSymbol", prefix + "PartsListAndNotes")
     symbol.Symbol = panel_svg
     page.addView(symbol)
     symbol.X, symbol.Y = (panel.x0 + panel.x1) / 2, (panel.y0 + panel.y1) / 2
     frame = lay.frame(layout.sheet)
-    dw.add_text(doc, page, "StatusMark", [definition["status"]], (frame.x0 + frame.x1) / 2, frame.y1 - 7, 7.0)
+    dw.add_text(doc, page, prefix + "StatusMark", [definition["status"]], (frame.x0 + frame.x1) / 2, frame.y1 - 7, 7.0)
     doc.recompute()
 
     checks += dw.view_checks(list(views.values()), layout.sheet, [lay.title_block(layout.sheet), panel])
     return {
+        "page": page.Name,
         "sheet": layout.sheet,
         "scale": layout.scale_label,
         "projection": "first angle",
         "standard_profile": "ISO (EN ISO)",
-        "notes": definition["notes"],
+        "notes": notes,
         "checks": checks,
     }
+
+
+def _descendants(plan, assembly):
+    """The sub-assembly and every sub-assembly nested in it, at any depth."""
+    found = {assembly}
+    grew = True
+    while grew:
+        more = {a["id"] for a in plan.get("assemblies", []) if a.get("parent") in found} - found
+        found |= more
+        grew = bool(more)
+    return found
+
+
+def _extents(parts):
+    box = parts[0]["obj"].Shape.optimalBoundingBox()
+    for p in parts[1:]:
+        box.add(p["obj"].Shape.optimalBoundingBox())
+    return box.XLength, box.YLength, box.ZLength
+
+
+def _kg(item, quantity):
+    return f"{item['unit_mass_kg'] * quantity:.1f}"
+
+
+def _pdf_name(number):
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", number) + ".pdf"
 
 
 def _signature(parts):

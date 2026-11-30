@@ -40,7 +40,7 @@ The details and evidence are in the ADRs; this file only lists the rules that ca
 11. Between PartDesign Bodies use `PartDesign::Boolean`, not `Part::Cut`/`Fuse`/`Common` (note 13).
 12. Do not use `FeaturePython` objects in files given to users: without our module they silently keep stale geometry (note 16, spikes/freecad-varset).
 13. STEP is AP242 via `Part.setStaticValue("write.step.schema", "AP242DIS")`.
-14. Template IDs and versions must match between `domains/esp/src/iaiep_esp/hopper/__init__.py`, `src/iaiep/cad/cli.py` (`WORKER_TEMPLATE`) and the worker template; plan schema versions between `src/iaiep/cad/plan.py` and `iaiep_worker/operations.py`. Every plan part has a persistent `uuid` (plan schema 3, ADR-0008); the worker stores it as the object property `IaiepUuid` and lists it on the BOM (`part_uuids`), and the checks `bom.identities` and `native.identities` verify both. Never derive a part's identity from FreeCAD object names.
+14. Template IDs and versions must match between `src/iaiep/cad/cli.py` (`WORKER_TEMPLATE`) and the worker template (`VERSION`); plan schema versions between `src/iaiep/cad/plan.py` and `iaiep_worker/operations.py`. Every plan part has a persistent `uuid` (plan schema 3, ADR-0008); the worker stores it as the object property `IaiepUuid` and lists it on the BOM (`part_uuids`), and the checks `bom.identities` and `native.identities` verify both. Never derive a part's identity from FreeCAD object names.
 
 ## Containers
 

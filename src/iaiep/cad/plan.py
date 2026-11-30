@@ -1,10 +1,11 @@
-"""Operation plan for the CAD worker, version 4 (ADR-0005, ADR-0007, ADR-0008, ADR-0015; v4 §9.1, GE-04).
+"""Operation plan for the CAD worker, version 5 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016; v4 §9.1, GE-04).
 
 A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
 tubes, bought-in items (an envelope solid with catalogue data), and cuts by a half-space or a prism (openings),
 plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items;
 version 3 gives every part a persistent UUID and the reference designation of its owner; version 4 adds the
-fabrication sub-assemblies the parts are welded into.
+fabrication sub-assemblies the parts are welded into; version 5 nests sub-assemblies (``parent``), and the worker
+draws one drawing per scope: the record and every sub-assembly (ADR-0016 D-15).
 The plan builder (``iaiep.cad.build`` from an EKM record) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
@@ -15,7 +16,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PLAN_SCHEMA_VERSION = 4
+PLAN_SCHEMA_VERSION = 5
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
@@ -148,11 +149,13 @@ class Region(_Model):
 
 class Assembly(_Model):
     """A fabrication sub-assembly: parts welded together in the workshop and delivered as one piece, with its own
-    drawing (ADR-0015). Its parts name it in ``assembly``."""
+    drawing (ADR-0015). Its parts name it in ``assembly``; a nested one names the sub-assembly it is welded or
+    bolted into in ``parent`` (ADR-0016 D-15)."""
 
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
     uuid: UUID
     description: str = Field(min_length=1)
+    parent: str | None = None
 
 
 class View(_Model):
@@ -182,6 +185,7 @@ class DrawingDefinition(_Model):
     dimensions: list[Dimension]
     notes: list[str]
     document_type: str = "Weldment drawing"
+    assembly_document_type: str = "Assembly drawing"  # the drawings of the sub-assemblies (ADR-0016 D-15)
 
 
 class Plan(_Model):
@@ -215,7 +219,19 @@ class Plan(_Model):
             for p in self.parts
             if p.assembly not in {None, *assemblies}
         ]
+        parents = {a.id: a.parent for a in self.assemblies}
+        errors += [
+            f"sub-assembly {a}: no parent {p!r}" for a, p in parents.items() if p is not None and p not in parents
+        ]
+        used |= {p for p in parents.values() if p is not None}
         errors += [f"sub-assembly {a} has no parts" for a in assemblies if a not in used]
+        for a in parents:
+            seen, p = {a}, parents[a]
+            while p is not None and p in parents and p not in seen:
+                seen.add(p)
+                p = parents[p]
+            if p == a:
+                errors.append(f"sub-assembly {a} contains itself")
         errors += [
             f"bought-in item {p.name} is delivered loose, not in a sub-assembly"
             for p in self.parts

@@ -3,11 +3,18 @@
 # rule packages listed here. A hopper record names it with pattern = "esp.hopper-trough".
 # Section edges of the rectangles: 0 = -y side, 1 = +x end, 2 = +y side, 3 = -x end.
 # Fabrication sub-assemblies (ADR-0015): every panel with what is welded onto it in the workshop ("{zone}": the plate
-# a part stands on), and every bracing frame.
+# a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
+# sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.2.0"
+version = "0.3.0"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
+
+# Panel sub-assemblies are named after their panel ("{wall}-T{tier}", tier 1 at the bottom).
+[[assemblies]]
+id = "LowerPart"
+description = "Hopper lower part"
+contains = ["*-T1"]
 
 [[elements]]
 id = "shell"

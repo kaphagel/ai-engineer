@@ -46,6 +46,7 @@ def assembly_uuid(record: UUID, assembly_id: str) -> UUID:
 # sub-assembly of that name), or "{zone}": each part joins the sub-assembly of the plate it stands on, and a plate
 # standing on itself (a shell panel) starts one. Bought-in items are always delivered loose.
 ASSEMBLY_HELP = "fabrication sub-assembly: a name, or {zone} for the plate the part stands on"
+ASSEMBLY_ID = r"^[A-Za-z0-9][A-Za-z0-9_-]*$"
 
 
 class _Model(BaseModel):
@@ -145,6 +146,17 @@ class Component(_Model):
     rationale: str = Field(min_length=1)  # why here (Appendix C.4: selected values carry their reason)
 
 
+class AssemblySpec(_Model):
+    """A sub-assembly made of other sub-assemblies (nesting, ADR-0015 amendment; ADR-0016 D-15). ``contains`` lists
+    patterns (``*`` and ``?``, as for file names) matched against the IDs of the other sub-assemblies, including those
+    declared before it; each match becomes its child. Elements may also name it in ``assembly`` to add parts of
+    their own (for example connecting plates)."""
+
+    id: str = Field(pattern=ASSEMBLY_ID)
+    description: str = Field(min_length=1)
+    contains: list[str] = Field(min_length=1)
+
+
 class Relationship(_Model):
     kind: Literal["derived_from", "constrained_by", "located_relative_to", "interfaces_with", "validated_by"]
     source: str
@@ -216,6 +228,7 @@ class EkmRecord(_Model):
     sections: dict[str, Section] = {}  # catalogue of rolled sections used by the elements
     elements: list[Element] = []
     components: list[Component] = []
+    assemblies: list[AssemblySpec] = []  # nested sub-assemblies, in nesting order (inner first)
     relationships: list[Relationship] = []
     drawing: dict[str, str] = {}  # title block fields
     drawing_layout: DrawingLayout | None = None
@@ -229,6 +242,9 @@ class EkmRecord(_Model):
         ids = [e.id for e in self.elements] + [c.id for c in self.components]
         if len(ids) != len(set(ids)):
             errors.append("element and component IDs must be unique")
+        declared = [a.id for a in self.assemblies]
+        if len(declared) != len(set(declared)):
+            errors.append("declared sub-assembly IDs must be unique")
         elements = {e.id for e in self.elements}
         errors += [
             f"component {c.id}: no element {c.placement.element!r}"
@@ -292,9 +308,10 @@ class EkmRecord(_Model):
 
     @classmethod
     def compose(cls, data: Mapping[str, Any], patterns: Mapping[str, "Pattern"] | None = None) -> "EkmRecord":
-        """The record of ``data``. If it names a pattern, the pattern's elements, components and rule packages come
-        before the record's own, its drawing layout applies unless the record has one, and ``based_on`` records the
-        pattern and its version. The composed record no longer names the pattern, so it reloads without it."""
+        """The record of ``data``. If it names a pattern, the pattern's elements, components, sub-assembly
+        declarations and rule packages come before the record's own, its drawing layout applies unless the record has
+        one, and ``based_on`` records the pattern and its version. The composed record no longer names the pattern, so
+        it reloads without it."""
         if PATTERN_KEY not in data:
             return cls.model_validate(data)
         name = data[PATTERN_KEY]
@@ -306,6 +323,7 @@ class EkmRecord(_Model):
         merged = {k: v for k, v in data.items() if k != PATTERN_KEY}
         merged["elements"] = [*p.elements, *data.get("elements", [])]
         merged["components"] = [*p.components, *data.get("components", [])]
+        merged["assemblies"] = [*p.assemblies, *data.get("assemblies", [])]
         merged["rule_packages"] = list(dict.fromkeys([*p.rule_packages, *data.get("rule_packages", [])]))
         if merged.get("drawing_layout") is None:
             merged["drawing_layout"] = p.drawing_layout
@@ -336,6 +354,7 @@ class Pattern(_Model):
     rule_packages: list[str] = []
     elements: list[Element] = []
     components: list[Component] = []
+    assemblies: list[AssemblySpec] = []
     drawing_layout: DrawingLayout | None = None
 
     @property

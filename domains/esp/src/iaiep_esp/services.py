@@ -74,8 +74,8 @@ def hopper_sizing(ctx: ServiceContext) -> ServiceResult:
 
 
 def hopper_cad(ctx: ServiceContext) -> ServiceResult:
-    """The general build on the FreeCAD worker: model, drawing, flat patterns, STEP and the CAD run's checks,
-    including the hopper verification registered for the pattern."""
+    """The general build on the FreeCAD worker: model, drawings with their register, flat patterns, STEP and the CAD
+    run's checks, including the hopper verification registered for the pattern."""
     record = ctx.inputs[f"design/{sizing.RECORD_FILE}"]
     code = build_cli.main([str(record), "--out", str(ctx.workdir)])
     outputs = files_in(ctx.workdir)

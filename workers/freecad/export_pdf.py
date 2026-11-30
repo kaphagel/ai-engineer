@@ -1,4 +1,4 @@
-"""Second worker phase: export the drawing page of the saved model as PDF.
+"""Second worker phase: export every drawing page of the saved model as its own PDF (ADR-0016 D-15).
 
 Runs in the FreeCAD GUI binary with QT_QPA_PLATFORM=offscreen, because PDF export exists only in
 TechDrawGui (ADR-0001). Adds the export check to $IAIEP_JOB_DIR/out/result.json and saves the model
@@ -58,13 +58,12 @@ def _start():
 
         dw.disable_face_detection()
         with open(RESULT_PATH, encoding="utf-8") as fh:
-            files = json.load(fh)["files"]
-        _state["pdf"] = os.path.join(OUT_DIR, files["drawing_pdf"])
-        doc = App.openDocument(os.path.join(OUT_DIR, files["model"]))
+            result = json.load(fh)
+        doc = App.openDocument(os.path.join(OUT_DIR, result["files"]["model"]))
         dw.use_millimetres(doc)  # dimension text is rendered at export
-        page = doc.getObject("Drawing")
-        _state.update(doc=doc, page=page, index=0, ready=True)
-        _state["views"] = [v for v in page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
+        pages = [(doc.getObject(d["page"]), os.path.join(OUT_DIR, d["pdf"])) for d in result["drawings"]]
+        _state.update(doc=doc, pages=pages, page_index=0, index=0, ready=True, exported=[])
+        _state["views"] = [v for page, _ in pages for v in page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
         _state["deadline"] = time.time() + TIMEOUT_S
         timer = QtCore.QTimer()
         timer.timeout.connect(_poll)
@@ -101,14 +100,14 @@ def _poll():
 
 def _show_page():
     try:
+        page, _ = _state["pages"][_state["page_index"]]
         # Recompute only the dimensions and annotations; a document recompute would start the views again.
         views = _state["views"]
-        for obj in _state["page"].Views:
+        for obj in page.Views:
             if obj not in views:
                 obj.recompute()
-        _log(f"touched views: {[v.Name for v in views if 'Touched' in v.State]}")
-        _state["page"].ViewObject.show()
-        _log("page shown")
+        page.ViewObject.show()
+        _log(f"page {page.Name} shown")
         QtCore.QTimer.singleShot(SETTLE_MS, _export)
     except Exception as exc:
         _fail(exc)
@@ -118,25 +117,33 @@ def _export():
     try:
         import TechDrawGui
 
-        _log("settled, checking views")
-        path, views = _state["pdf"], _state["views"]
+        page, path = _state["pages"][_state["page_index"]]
+        views = [v for v in page.Views if v in _state["views"]]
         # Exporting a page whose views are not computed silently gives a wrong PDF (ADR-0001).
         ready = _state["ready"] and all(v.getVisibleEdges() for v in views)
-        _log(f"views ready: {ready}, exporting")
         if ready:
-            TechDrawGui.exportPageAsPdf(_state["page"], path)
+            TechDrawGui.exportPageAsPdf(page, path)
         size = os.path.getsize(path) if os.path.exists(path) else 0
-        ok = ready and size > 1000
+        _state["exported"].append((os.path.basename(path), size, ready))
+        _log(f"{os.path.basename(path)}: {size} bytes, views ready: {ready}")
+        page.ViewObject.hide()
+        _state["page_index"] += 1
+        if _state["page_index"] < len(_state["pages"]):
+            QtCore.QTimer.singleShot(0, _show_page)
+            return
         # Save again from the GUI, so that the file also contains the GUI document, like a file saved
         # by a user: it opens on the 3D model in an isometric view that fits the model, and the drawing
         # opens on double-click. (Saved by freecadcmd alone, the 3D camera showed a 4 mm field of view.)
         _show_model(_state["doc"])
         _set_isometric_camera(_state["doc"])
-        _state["page"].ViewObject.hide()
         _state["doc"].save()
-        _finish(
-            {"id": "export.pdf", "status": "pass" if ok else "fail", "detail": f"{size} bytes, views ready: {ready}"}
-        )
+        bad = [
+            f"{name} ({size} bytes, views ready: {ok})"
+            for name, size, ok in _state["exported"]
+            if not ok or size <= 1000
+        ]
+        detail = f"not exported: {bad}" if bad else f"{len(_state['exported'])} PDFs exported"
+        _finish({"id": "export.pdf", "status": "fail" if bad else "pass", "detail": detail})
     except Exception as exc:
         _fail(exc)
 

@@ -44,14 +44,20 @@ REQUIRED_TITLE_FIELDS = (
 )
 
 
+# Characters that fit in a title block field of FreeCAD's ISO 5457 "advanced" templates at their text size (measured on
+# the exported PDF); longer text runs into the next field.
+FIELD_CHARACTERS = {"drawing_number": 22}
+
+
 def template_path(sheet):
     return os.path.join(App.getResourceDir(), f"Mod/TechDraw/Templates/ISO/{sheet}_Landscape_ISO5457_advanced.svg")
 
 
-def create_page(doc, sheet):
-    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+def create_page(doc, sheet, prefix=""):
+    """A drawing page named ``<prefix>Drawing`` (the general arrangement has no prefix)."""
+    template = doc.addObject("TechDraw::DrawSVGTemplate", prefix + "Template")
     template.Template = template_path(sheet)
-    page = doc.addObject("TechDraw::DrawPage", "Drawing")
+    page = doc.addObject("TechDraw::DrawPage", prefix + "Drawing")
     page.Template = template
     page.ProjectionType = "First angle"
     return page, template
@@ -78,6 +84,8 @@ def fill_title_block(template, fields):
     )
     mismatch = sorted(k for k, v in fields.items() if k in filled and filled[k] != v)
     checks.append(_check("title_block.matches_metadata", not mismatch, f"mismatch: {mismatch}" if mismatch else "ok"))
+    long = sorted(f"{k} ({len(filled[k])} > {n})" for k, n in FIELD_CHARACTERS.items() if len(filled.get(k, "")) > n)
+    checks.append(_check("title_block.fits", not long, f"too long: {long}" if long else "all fields fit"))
     return checks
 
 

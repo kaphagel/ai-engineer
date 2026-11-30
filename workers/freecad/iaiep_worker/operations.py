@@ -1,6 +1,6 @@
-"""Generic executor of operation plans, version 4 (ADR-0005, ADR-0007, ADR-0008, ADR-0015): plates, profiles, tubes,
-bought-in envelopes, and cuts by a half-space or a prism (openings). Sub-assemblies (version 4) do not change the
-geometry; the template lists them.
+"""Generic executor of operation plans, version 5 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016): plates,
+profiles, tubes, bought-in envelopes, and cuts by a half-space or a prism (openings). Sub-assemblies (version 4,
+nested in version 5) do not change the geometry; the template lists them and draws one drawing per sub-assembly.
 
 The plan is produced and validated on the platform (``iaiep.cad.plan``); this module only builds FreeCAD solids
 from it and knows nothing about the equipment. Object names are the part names with '-' replaced by '_'; the
@@ -14,7 +14,7 @@ import FreeCAD as App
 import Part
 
 V = App.Vector
-PLAN_SCHEMA_VERSION = 4
+PLAN_SCHEMA_VERSION = 5
 
 
 def execute(doc, plan):

@@ -10,8 +10,11 @@ Equipment-independent; used by ``iaiep-build`` and by domain pipelines (for exam
 - Design: every rule constraint, again on values measured on the model where given, with its approval state; values
   only assumed in the EKM record are reported as such; designations against the record's designation policy.
 - Identity: every part's UUID is listed in the BOM and stored in the native model (ADR-0008).
-- Sub-assemblies: the overview parts list groups exactly the planned sub-assemblies by their parts, with the right
-  quantities and masses, lists every other part loose, and its drawing numbers are on the drawing (ADR-0015).
+- Sub-assemblies: the items group exactly the planned sub-assemblies by their parts and nested sub-assemblies, with
+  the right quantities and masses, and every other part is listed loose (ADR-0015).
+- Drawings (ADR-0016 D-15, D-16): one general arrangement for the record and one drawing per sub-assembly item, every
+  sub-assembly in exactly one drawing; each parts list shows the drawing numbers of its direct sub-assemblies; each
+  page in the native model carries its own drawing number and those of its parts list; every PDF exists.
 
 An export that reports success is not proof of a correct output (ADR-0001): the files themselves are opened.
 """
@@ -55,10 +58,13 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
     checks += model_checks(plan, result["measurements"], result.get("geometry_signature", {}).get("plates", []))
     checks += bom_checks(plan, result["bom"])
     checks += assembly_checks(plan, result["bom"], result["assemblies"])
+    drawings = result.get("drawings", [])
+    checks += register_checks(plan, result["assemblies"], drawings, out_dir)
     checks += dxf_checks(plan, result["bom"], result["flat_patterns"], out_dir)
-    checks += pdf_checks(plan, out_dir / result["files"]["drawing_pdf"])
-    drawing_numbers = [a["drawing_number"] for a in result["assemblies"]["items"]]
-    checks += native_checks(plan, out_dir / result["files"]["model"], drawing_numbers)
+    checks += pdf_checks(plan, [out_dir / d["pdf"] for d in drawings])
+    children = expected_children(plan, result["assemblies"])
+    pages = {d["page"]: (d["number"], children.get(_scope(d), set())) for d in drawings}
+    checks += native_checks(plan, out_dir / result["files"]["model"], pages)
     return checks
 
 
@@ -236,48 +242,135 @@ def bom_checks(plan: Plan, bom: list[dict[str, Any]]) -> list[CheckResult]:
 
 
 def assembly_checks(plan: Plan, bom: list[dict[str, Any]], listed: dict[str, Any]) -> list[CheckResult]:
-    """Recomputes the grouping from the plan and the part marks of the BOM, independent of the worker's grouping."""
+    """Recomputes the grouping from the plan and the part marks of the BOM, independent of the worker's grouping:
+    sub-assemblies are identical when their direct parts and, recursively, their nested sub-assemblies are."""
     src = "sub-assemblies vs plan"
     mark = {n: i["mark"] for i in bom for n in i.get("parts") or i["panels"]}
     unit = {i["mark"]: i["unit_mass_kg"] for i in bom}
-    content = {a.id: Counter(mark[p.name] for p in plan.parts if p.assembly == a.id) for a in plan.assemblies}
+    direct = {a.id: Counter(mark[p.name] for p in plan.parts if p.assembly == a.id) for a in plan.assemblies}
+    parent = {a.id: a.parent for a in plan.assemblies}
+    children = {a: [c for c, p in parent.items() if p == a] for a in parent}
+
+    def key(a: str) -> tuple[Any, ...]:
+        nested = Counter(key(c) for c in children[a])
+        return tuple(sorted(direct[a].items())), tuple(sorted(nested.items(), key=repr))
+
+    def mass(a: str) -> float:
+        return float(sum(unit[m] * q for m, q in direct[a].items()) + sum(mass(c) for c in children[a]))
+
+    item_of = {a: item["mark"] for item in listed["items"] for a in item["assemblies"]}
     problems = []
     seen = [a for item in listed["items"] for a in item["assemblies"]]
-    if sorted(seen) != sorted(content):
-        problems.append(f"listed {sorted(seen)}, planned {sorted(content)}")
+    if sorted(seen) != sorted(direct):
+        problems.append(f"listed {sorted(seen)}, planned {sorted(direct)}")
     masses_ok = True
     for item in listed["items"]:
         parts = Counter({p["mark"]: p["quantity"] for p in item["parts"]})
-        problems += [f"{item['mark']}: {a} has other parts" for a in item["assemblies"] if content.get(a) != parts]
+        nested = Counter({c["mark"]: c["quantity"] for c in item.get("children", [])})
+        for a in item["assemblies"]:
+            if direct.get(a) != parts:
+                problems.append(f"{item['mark']}: {a} has other parts")
+            if Counter(item_of.get(c) for c in children.get(a, [])) != nested:
+                problems.append(f"{item['mark']}: {a} has other sub-assemblies")
+            masses_ok &= a in direct and abs(mass(a) - item["unit_mass_kg"]) <= 0.05
         if item["quantity"] != len(item["assemblies"]):
             problems.append(f"{item['mark']}: quantity {item['quantity']} for {len(item['assemblies'])}")
-        mass = sum(unit[m] * q for m, q in parts.items())
-        masses_ok &= (
-            abs(mass - item["unit_mass_kg"]) <= 0.05 and abs(mass * item["quantity"] - item["total_mass_kg"]) <= 0.1
-        )
-    groups = {tuple(sorted(c.items())) for c in content.values()}
+        top = sum(1 for a in item["assemblies"] if parent.get(a) is None)
+        if item.get("top_level_quantity", item["quantity"]) != top:
+            problems.append(
+                f"{item['mark']}: {item.get('top_level_quantity')} on the general arrangement, {top} planned"
+            )
+        masses_ok &= abs(item["unit_mass_kg"] * item["quantity"] - item["total_mass_kg"]) <= 0.1
+    groups = {key(a) for a in direct}
     if len(groups) != len(listed["items"]):
         problems.append(f"{len(listed['items'])} items for {len(groups)} different sub-assemblies")
     loose = Counter(mark[p.name] for p in plan.parts if p.assembly is None)
     if Counter({x["mark"]: x["quantity"] for x in listed["loose"]}) != loose:
         problems.append(f"loose parts listed {listed['loose']}, planned {dict(loose)}")
-    total = sum(i["total_mass_kg"] for i in listed["items"]) + sum(x["total_mass_kg"] for x in listed["loose"])
+    total = sum(mass(a) for a, p in parent.items() if p is None) + sum(x["total_mass_kg"] for x in listed["loose"])
     bom_total = sum(i["total_mass_kg"] for i in bom)
-    n = len(plan.assemblies)
+    nested_count = sum(1 for p in parent.values() if p is not None)
     return [
         _check(
             "bom.assemblies",
             not problems,
-            "; ".join(problems) or f"{n} sub-assemblies in {len(groups)} items, {sum(loose.values())} parts loose",
+            "; ".join(problems)
+            or f"{len(direct)} sub-assemblies ({nested_count} nested) in {len(groups)} items, "
+            f"{sum(loose.values())} parts loose",
             src,
         ),
         _check(
             "bom.assemblies_mass",
             masses_ok and abs(total - bom_total) <= max(MASS_RELATIVE_TOL * bom_total, 0.1),
-            f"overview {total:.1f} kg, BOM {bom_total:.1f} kg" + ("" if masses_ok else "; item masses differ"),
+            f"general arrangement {total:.1f} kg, BOM {bom_total:.1f} kg"
+            + ("" if masses_ok else "; item masses differ"),
             src,
         ),
     ]
+
+
+def expected_children(plan: Plan, listed: dict[str, Any]) -> dict[str | None, set[str]]:
+    """The drawing numbers each scope's parts list must show (its direct sub-assemblies), by scope: ``None`` for the
+    record (general arrangement), else the sub-assembly ID."""
+    number = {a: item["drawing_number"] for item in listed["items"] for a in item["assemblies"]}
+    out: dict[str | None, set[str]] = {None: set(), **{a.id: set() for a in plan.assemblies}}
+    for a in plan.assemblies:
+        out.setdefault(a.parent, set()).add(number.get(a.id, f"? ({a.id})"))
+    return out
+
+
+def register_checks(
+    plan: Plan, listed: dict[str, Any], drawings: list[dict[str, Any]], out_dir: Path
+) -> list[CheckResult]:
+    """One general arrangement for the record and one drawing per sub-assembly item, every sub-assembly in exactly
+    one drawing, unique numbers, every PDF present (ADR-0016 D-15, D-16); each drawing's parts list shows the drawing
+    numbers of its scope's direct sub-assemblies, recomputed from the plan."""
+    src = "drawings vs plan"
+    problems = []
+    ga = [d for d in drawings if d["scope"] == "record"]
+    planned_number = plan.drawing.title_block.get("drawing_number")
+    if len(ga) != 1 or ga[0]["number"] != planned_number:
+        problems.append(f"general arrangement {[d['number'] for d in ga]}, planned {planned_number}")
+    numbers = [d["number"] for d in drawings]
+    if len(numbers) != len(set(numbers)):
+        problems.append("drawing numbers are not unique")
+    covered = Counter(a for d in drawings if d["scope"] != "record" for a in d["assemblies"])
+    problems += [f"{a.id} is in {covered[a.id]} drawings" for a in plan.assemblies if covered[a.id] != 1]
+    item_number = {a: item["drawing_number"] for item in listed["items"] for a in item["assemblies"]}
+    for d in drawings:
+        if d["scope"] != "record" and (
+            d["scope"] not in d["assemblies"] or any(item_number.get(a) != d["number"] for a in d["assemblies"])
+        ):
+            problems.append(f"{d['number']}: scope {d['scope']} does not match its sub-assembly item")
+    problems += [f"{d['pdf']} missing" for d in drawings if not (out_dir / d["pdf"]).is_file()]
+    children = expected_children(plan, listed)
+    wrong = []
+    for d in drawings:
+        shown = {n for n in d["parts_list"] if n in set(numbers) or n.startswith("? (")}
+        want = children.get(_scope(d), set())
+        if shown != want:
+            wrong.append(f"{d['number']}: shows {sorted(shown)}, direct sub-assemblies {sorted(want)}")
+    nested = sum(1 for a in plan.assemblies if a.parent is not None)
+    return [
+        _check(
+            "drawing.register",
+            bool(drawings) and not problems,
+            "; ".join(problems)
+            or f"{len(drawings)} drawings: 1 general arrangement, {len(drawings) - 1} sub-assembly drawings covering "
+            f"{len(plan.assemblies)} sub-assemblies once each",
+            src,
+        ),
+        _check(
+            "drawing.parts_lists",
+            bool(drawings) and not wrong,
+            "; ".join(wrong) or f"every parts list shows its direct sub-assemblies ({nested} nested)",
+            src,
+        ),
+    ]
+
+
+def _scope(drawing: Mapping[str, Any]) -> str | None:
+    return None if drawing["scope"] == "record" else str(drawing["scope"])
 
 
 def dxf_checks(
@@ -321,25 +414,38 @@ def dxf_checks(
     return checks
 
 
-def pdf_checks(plan: Plan, path: Path) -> list[CheckResult]:
-    """The PDF carries the status marking and every planned dimension as text."""
-    try:
-        text = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(path).pages).split())
-    except (OSError, ValueError) as exc:
-        return [_check("pdf.readable", False, f"cannot read {path.name}: {exc}", "pdf")]
-    words = set(text.split())
+def pdf_checks(plan: Plan, paths: Sequence[Path]) -> list[CheckResult]:
+    """Every PDF carries the status marking; the first (the general arrangement) every planned dimension, as text."""
+    texts = {}
+    for path in paths:
+        try:
+            texts[path.name] = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(path).pages).split())
+        except (OSError, ValueError) as exc:
+            return [_check("pdf.readable", False, f"cannot read {path.name}: {exc}", "pdf")]
+    if not texts:
+        return [_check("pdf.readable", False, "no drawing PDF", "pdf")]
+    unmarked = [name for name, text in texts.items() if DRAFT_STATUS not in text]
+    checks = [
+        _check(
+            "pdf.status_marking",
+            not unmarked,
+            f"missing on {unmarked}" if unmarked else f"'{DRAFT_STATUS}' on all {len(texts)} drawings",
+            "pdf",
+        )
+    ]
+    words = set(texts[paths[0].name].split())
     missing = [f"{d.name} {d.expected_mm:.0f}" for d in plan.drawing.dimensions if f"{d.expected_mm:.0f}" not in words]
-    checks = [_check("pdf.status_marking", DRAFT_STATUS in text, f"'{DRAFT_STATUS}' on the drawing", "pdf")]
     if plan.drawing.dimensions:
         detail = f"missing: {missing}" if missing else f"all {len(plan.drawing.dimensions)} dimensions present"
         checks.append(_check("pdf.dimensions", not missing, detail, "pdf"))
     return checks
 
 
-def native_checks(plan: Plan, path: Path, drawing_numbers: Sequence[str] = ()) -> list[CheckResult]:
-    """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera, and its drawing page
-    lists every sub-assembly drawing number. (The PDF cannot show that: TechDraw exports the text of SVG symbols,
-    such as the parts list, as outlines; ADR-0001 finding 17.)"""
+def native_checks(plan: Plan, path: Path, pages: Mapping[str, tuple[str, set[str]]] | None = None) -> list[CheckResult]:
+    """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera, and each drawing page
+    (``pages``: page name to its drawing number and the drawing numbers its parts list must show) carries its number
+    in the title block and those numbers in its parts list. (The PDF cannot show that: TechDraw exports the title
+    block and the text of SVG symbols, such as the parts list, as outlines; ADR-0001 finding 17.)"""
     src = "native model"
     try:
         with zipfile.ZipFile(path) as fcstd:
@@ -357,18 +463,26 @@ def native_checks(plan: Plan, path: Path, drawing_numbers: Sequence[str] = ()) -
             hidden.append(part.name)
     camera = re.search(r"height ([0-9.]+)", gui)
     fitted = camera is not None and float(camera.group(1)) > 100.0
-    page_text = html.unescape(document)  # the parts list is an SVG stored as an escaped property value
-    absent = [n for n in drawing_numbers if f">{n}<" not in page_text]
+    wrong = []
+    for page, (number, listed) in (pages or {}).items():
+        prefix = page.removesuffix("Drawing")
+        template = _object_data(document, prefix + "Template")
+        if f'<Item key="drawing_number" value="{html.escape(number)}"/>' not in template:
+            wrong.append(f"{page}: title block is not {number}")
+        parts_list = html.unescape(_object_data(document, prefix + "PartsListAndNotes"))
+        absent = sorted(n for n in listed if f">{n}<" not in parts_list)
+        if absent:
+            wrong.append(f"{page}: parts list lacks {absent}")
     numbers = [
         _check(
-            "native.assembly_drawing_numbers",
-            not absent,
-            f"not on the drawing: {absent}" if absent else f"all {len(drawing_numbers)} on the parts list",
+            "native.drawing_pages",
+            not wrong,
+            "; ".join(wrong) or f"{len(pages or {})} pages with their drawing numbers and parts lists",
             src,
         )
     ]
     return [
-        *(numbers if drawing_numbers else []),
+        *(numbers if pages else []),
         _check("native.parts_visible", not hidden, f"hidden: {hidden[:6]}" if hidden else "all parts visible", src),
         _check("native.camera_fitted", fitted, f"camera height {camera.group(1) if camera else '?'} mm", src),
         _check(
@@ -378,6 +492,12 @@ def native_checks(plan: Plan, path: Path, drawing_numbers: Sequence[str] = ()) -
             src,
         ),
     ]
+
+
+def _object_data(document: str, name: str) -> str:
+    """The stored properties of the object ``name`` in Document.xml (empty if absent)."""
+    start = document.find(f'<Object name="{name}">')
+    return document[start : document.find("</Object>", start)] if start >= 0 else ""
 
 
 # --- design -----------------------------------------------------------------------------------------------

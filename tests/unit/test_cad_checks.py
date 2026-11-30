@@ -10,10 +10,18 @@ import pytest
 
 from iaiep.cad import plan_geometry as pg
 from iaiep.cad.build import build
-from iaiep.cad.checks import assembly_checks, bom_checks, designation_check, model_checks, rule_checks
+from iaiep.cad.checks import (
+    assembly_checks,
+    bom_checks,
+    designation_check,
+    model_checks,
+    register_checks,
+    rule_checks,
+)
 from iaiep.cad.cli import build_plan
 from iaiep.cad.members import distribute
-from iaiep.cad.plan import Plan, Plate
+from iaiep.cad.plan import Assembly, Plan, Plate
+from iaiep.cad.register import drawing_register
 from iaiep.checks import CheckStatus
 from iaiep.designation import find_policies
 from iaiep.ekm.library import find_items
@@ -196,3 +204,124 @@ def test_a_bought_in_item_is_never_welded_into_a_sub_assembly(casing: tuple[EkmR
     parts = [p.model_copy(update={"assembly": "Casing-walls"}) if p.name == "door_side" else p for p in plan.parts]
     with pytest.raises(ValueError, match="door_side is delivered loose"):
         Plan.model_validate({**plan.model_dump(), "parts": [p.model_dump() for p in parts]})
+
+
+def nested(plan: Plan) -> Plan:
+    """The casing with its walls welded into one outer sub-assembly that has no parts of its own."""
+    outer = Assembly(id="Casing", uuid=uuid.uuid4(), description="Casing")
+    walls = plan.assemblies[0].model_copy(update={"parent": "Casing"})
+    return plan.model_copy(update={"assemblies": [outer, walls]})
+
+
+def test_a_sub_assembly_must_nest_in_a_planned_parent_and_never_in_itself(casing: tuple[EkmRecord, Any, Plan]) -> None:
+    _, _, plan = casing
+    data = nested(plan).model_dump()
+    Plan.model_validate(data)
+    data["assemblies"][1]["parent"] = "Roof"
+    with pytest.raises(ValueError, match="Casing-walls: no parent 'Roof'"):
+        Plan.model_validate(data)
+    data["assemblies"][1]["parent"] = "Casing"
+    data["assemblies"][0]["parent"] = "Casing-walls"
+    with pytest.raises(ValueError, match="Casing contains itself"):
+        Plan.model_validate(data)
+
+
+def listed_nested(plan: Plan) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """BOM (one mark per part, 2 kg each) and the worker's items for the nested casing."""
+    bom = [
+        {"mark": p.name, "parts": [p.name], "unit_mass_kg": 2.0, "total_mass_kg": 2.0, "quantity": 1, "kind": "fitting"}
+        | {"description": p.name, "section": "-"}
+        for p in plan.parts
+    ]
+    walls = [p.name for p in plan.parts if p.assembly == "Casing-walls"]
+    mass = 2.0 * len(walls)
+    item = {"quantity": 1, "unit_mass_kg": mass, "total_mass_kg": mass}
+    listed = {
+        "items": [
+            item
+            | {
+                "mark": "A1",
+                "description": "Casing",
+                "drawing_number": "D-A1",
+                "assemblies": ["Casing"],
+                "assembly_uuids": [str(plan.assemblies[0].uuid)],
+                "top_level_quantity": 1,
+                "parts": [],
+                "children": [{"mark": "A2", "quantity": 1}],
+            },
+            item
+            | {
+                "mark": "A2",
+                "description": "Casing walls",
+                "drawing_number": "D-A2",
+                "assemblies": ["Casing-walls"],
+                "assembly_uuids": [str(plan.assemblies[1].uuid)],
+                "top_level_quantity": 0,
+                "parts": [{"mark": n, "quantity": 1} for n in walls],
+                "children": [],
+            },
+        ],
+        "loose": [{"mark": p.name, "quantity": 1, "total_mass_kg": 2.0} for p in plan.parts if p.assembly is None],
+    }
+    return bom, listed
+
+
+def test_nested_sub_assemblies_are_grouped_with_their_children_and_counted_once(
+    casing: tuple[EkmRecord, Any, Plan],
+) -> None:
+    plan = nested(casing[2])
+    bom, listed = listed_nested(plan)
+    assert failed(assembly_checks(plan, bom, listed)) == []
+    wrong = copy.deepcopy(listed)
+    wrong["items"][0]["children"] = []  # the walls neither nested nor on the general arrangement
+    wrong["items"][1]["top_level_quantity"] = 1
+    assert failed(assembly_checks(plan, bom, wrong)) == ["bom.assemblies"]
+
+
+def drawings_for(plan: Plan, listed: dict[str, Any]) -> list[dict[str, Any]]:
+    ga = plan.drawing.title_block["drawing_number"]
+    return [
+        {"number": ga, "revision": "A", "kind": "general_arrangement", "title": "Casing", "scope": "record"}
+        | {"assemblies": [], "page": "Drawing", "pdf": "ga.pdf", "sheet": "A1", "scale": "1:20"}
+        | {"parts_list": ["D-A1", "-", "-"]},
+        *[
+            {"number": a["drawing_number"], "revision": "A", "kind": "assembly", "title": a["description"]}
+            | {"scope": a["assemblies"][0], "assemblies": a["assemblies"], "page": f"{a['mark']}_Drawing"}
+            | {"pdf": f"{a['mark']}.pdf", "sheet": "A3", "scale": "1:20"}
+            | {"parts_list": [listed["items"][int(c["mark"][1:]) - 1]["drawing_number"] for c in a["children"]]}
+            for a in listed["items"]
+        ],
+    ]
+
+
+def test_every_sub_assembly_has_one_drawing_whose_parts_list_shows_its_direct_children(
+    casing: tuple[EkmRecord, Any, Plan], tmp_path: Path
+) -> None:
+    plan = nested(casing[2])
+    _, listed = listed_nested(plan)
+    drawings = drawings_for(plan, listed)
+    for d in drawings:
+        (tmp_path / d["pdf"]).write_bytes(b"%PDF")
+    assert failed(register_checks(plan, listed, drawings, tmp_path)) == []
+    wrong = copy.deepcopy(drawings)
+    wrong[0]["parts_list"].append("D-A2")  # a nested sub-assembly on the general arrangement
+    wrong[2]["assemblies"] = []  # the walls in no drawing
+    assert failed(register_checks(plan, listed, wrong, tmp_path)) == ["drawing.register", "drawing.parts_lists"]
+
+
+def test_the_delivery_list_holds_the_delivered_pieces_and_each_drawing_its_part_uuids(
+    casing: tuple[EkmRecord, Any, Plan],
+) -> None:
+    ekm, _, plan = casing
+    plan = nested(plan)
+    bom, listed = listed_nested(plan)
+    result = {"assemblies": listed, "bom": bom, "drawings": drawings_for(plan, listed)}
+    register = drawing_register(ekm, plan, result, {"ga.pdf": "x", "casing.step": "y"})
+    assert [d["reference"] for d in register["delivery_list"]] == ["D-A1", "-", "-"]  # the casing and two doors
+    assert register["sub_drawing_list"] == [
+        {"number": "D-A2", "description": "Casing walls", "quantity": 1, "assembly_of": "D-A1"}
+    ]
+    ga, outer, walls = register["drawings"]
+    assert ga["scope"]["uuids"] == [str(ekm.uuid)] and len(ga["part_uuids"]) == len(plan.parts)
+    assert outer["part_uuids"] == walls["part_uuids"] and len(walls["part_uuids"]) == len(plan.parts) - 2
+    assert register["other_documents"] == [{"file": "casing.step", "kind": "3D model (STEP AP242)", "sha256": "y"}]

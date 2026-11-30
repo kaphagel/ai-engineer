@@ -25,6 +25,8 @@ The reference general arrangement drawing lists the hopper by fabrication sub-as
 - Generator `esp.hopper` 0.12.0, builder `iaiep.ekm-build` 0.4.0, worker template `weldment` 0.5.0; regression plans updated (only the new `assembly` fields; geometry unchanged).
 - Sub-assembly drawings, the parts list layout of ADR-0016 (D-11) and mirrored hands follow with the drawing set.
 
-## Amendment planned (29 Nov 2026, evening)
+## Amendment (planned 29 Nov 2026, evening; built 30 Nov 2026)
 
-Sub-assemblies must nest (ADR-0016 D-15): the reference hopper's lower part is a sub-assembly made of bottom panel sub-assemblies, each with its own drawing. Planned: a sub-assembly may name its parent sub-assembly; the overview parts list shows the top level, each sub-assembly's parts list its direct children; UUIDs and grouping of identical sub-assemblies as today. Not built yet.
+Sub-assemblies must nest (ADR-0016 D-15): the reference hopper's lower part is a sub-assembly made of bottom panel sub-assemblies, each with its own drawing. Planned: a sub-assembly may name its parent sub-assembly; the overview parts list shows the top level, each sub-assembly's parts list its direct children; UUIDs and grouping of identical sub-assemblies as today.
+
+**Built (30 Nov):** a record or pattern declares nested sub-assemblies (`[[assemblies]]`: `id`, `description`, `contains` = patterns matched against the other sub-assembly IDs); the builder refuses a declaration that matches nothing and a sub-assembly in two parents. Plan schema 5 gives every sub-assembly a `parent` (refused: unknown parent, nesting in itself, a sub-assembly with neither parts nor children). Identical sub-assemblies are those with the same direct parts and, recursively, the same nested sub-assemblies. The general arrangement lists the top-level items, every sub-assembly drawing its direct children (ADR-0016 D-15). The hopper pattern `esp.hopper-trough` 0.3.0 nests the bottom tier's panels in the "Hopper lower part", as in the reference delivery. Check `bom.assemblies` recomputes the nested grouping; `bom.assemblies_mass` compares the general arrangement's total with the BOM.

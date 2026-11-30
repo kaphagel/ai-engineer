@@ -241,7 +241,7 @@ rationale = "synthetic: second level indicator"
 [drawing]
 title = "ESP HOPPER"
 supplementary_title_1 = "Synthetic example"
-drawing_number = "P0000-ESP-HOP-DWG-0001"
+drawing_number = "P0000-HOP-0001"
 revision_index = "A"
 date_of_issue = "2026-11-19"
 creator = "iaiep"

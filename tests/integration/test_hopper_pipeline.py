@@ -35,8 +35,13 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     assert not [c for c in report["checks"] if c["status"] == "fail"]
     ids = {c["id"] for c in report["checks"]}
     assert {"key.valley_angle_deg", "rule.min-valley-angle@0.1.0.measured"} <= ids  # hopper verification ran
-    assert report["based_on"] == "esp.hopper-trough@0.2.0" and report["domain"]["key_values"]
-    assert {"drawing.pdf", "hopper.step", "hopper.FCStd", "flat_P1.dxf"} <= set(report["files_sha256"])
+    assert report["based_on"] == "esp.hopper-trough@0.3.0" and report["domain"]["key_values"]
+    assert {"P0000-HOP-0001.pdf", "hopper.step", "hopper.FCStd", "flat_P1.dxf"} <= set(report["files_sha256"])
+    register = json.loads((out / "register.json").read_text())
+    lower = register["drawings"][1]  # one drawing per scope; the bottom panels are nested in the lower part
+    assert (lower["number"], lower["scope"]["ids"]) == ("P0000-HOP-0001-A1", ["LowerPart"])
+    assert [n["assembly_of"] for n in register["sub_drawing_list"]] == ["P0000-HOP-0001-A1"] * 2
+    assert all((out / d["file"]).is_file() for d in register["drawings"])
 
 
 @pytest.mark.integration

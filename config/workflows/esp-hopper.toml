@@ -27,7 +27,7 @@ depends_on = ["intake"]
 
 [[tasks]]
 key = "cad"
-title = "3D model, drawing, flat patterns and parts list"
+title = "3D model, drawings, drawing register, flat patterns and parts lists"
 department = "cad"
 permission = "cad.produce"
 service = "esp.hopper-cad"

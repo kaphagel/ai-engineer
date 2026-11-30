@@ -10,7 +10,9 @@ library, runs the FreeCAD worker and checks the result with generic checks: vali
 zones free, openings matching the placed items, rule constraints, the BOM against the design, part identities in the
 BOM and native model, and designations against their policy. A domain verifier registered for the record's pattern
 adds its checks (``iaiep.cad.verification``), and with ``--reference`` compares the result with an issued design.
-Writes ekm.json (with derived values), plan.json, report.json and report.md.
+The worker draws a general arrangement and one drawing per sub-assembly item, each its own PDF (ADR-0016 D-15).
+Writes ekm.json (with derived values), plan.json, report.json, report.md, and the drawing register with the delivery
+list (register.json, register.md; D-16).
 Exit code: 0 all checks passed, 1 a check failed, 2 the run could not be completed.
 """
 
@@ -27,6 +29,7 @@ from iaiep.cad.build import Built, build
 from iaiep.cad.checks import designation_check, rule_checks, run_checks
 from iaiep.cad.drawing_def import drawing_definition
 from iaiep.cad.plan import Plan
+from iaiep.cad.register import drawing_register, register_markdown
 from iaiep.cad.report import assembly_markdown, section_text
 from iaiep.cad.verification import DomainVerification, verifier_for
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
@@ -36,8 +39,8 @@ from iaiep.ekm.model import EkmRecord, derive, read_record
 from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
-BUILDER_VERSION = "0.5.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.5.0"}
+BUILDER_VERSION = "0.6.0"
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.6.0"}
 JOB_SCHEMA_VERSION = 2
 
 
@@ -124,6 +127,9 @@ def main(argv: list[str] | None = None) -> int:
         "connection_overlaps": run.result.get("measurements", {}).get("connection_overlaps", []),
         "domain": domain.report,
     }
+    register = drawing_register(ekm, plan, run.result, run.files_sha256)
+    (args.out / "register.json").write_text(json.dumps(register, indent=2), encoding="utf-8")
+    (args.out / "register.md").write_text(register_markdown(register), encoding="utf-8")
     (args.out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (args.out / "report.md").write_text(_markdown(ekm, report, checks, run.result, domain), encoding="utf-8")
 

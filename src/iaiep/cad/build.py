@@ -8,6 +8,7 @@ refer to earlier ones (for example stiffeners to the shell they stand on). It kn
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from typing import Any, cast
 from uuid import UUID
 
@@ -128,16 +129,32 @@ def _assembly_id(template: str, part: Plate | Profile | Tube | BoughtIn) -> str 
 def _assemblies(
     ekm: EkmRecord, parts: list[Plate | Profile | Tube | BoughtIn], descriptions: Mapping[str, str]
 ) -> list[Assembly]:
-    """The sub-assemblies in the order of their first part. One standing on a part of the same name (a panel) is
-    described like that part; any other by its element's ``assembly_description``, or by its name."""
+    """The sub-assemblies in the order of their first part, each nested one right after its parent (the record's
+    ``assemblies`` declare the nesting). One standing on a part of the same name (a panel) is described like that
+    part; a declared one by its declaration; any other by its element's ``assembly_description``, or by its name."""
     by_name = {p.name: p for p in parts}
-    ordered = dict.fromkeys(p.assembly for p in parts if p.assembly)
+    ordered = list(dict.fromkeys(p.assembly for p in parts if p.assembly))
+    parent: dict[str, str] = {}
+    declared: dict[str, str] = {}
+    for spec in ekm.assemblies:
+        children = [a for a in ordered if a != spec.id and any(fnmatchcase(a, pat) for pat in spec.contains)]
+        if not children:
+            raise ValueError(f"sub-assembly {spec.id}: no sub-assembly matches {', '.join(spec.contains)}")
+        for child in children:
+            if child in parent:
+                raise ValueError(f"sub-assembly {child} would be in both {parent[child]} and {spec.id}")
+            parent[child] = spec.id
+        declared[spec.id] = spec.description
+        if spec.id not in ordered:
+            ordered.insert(ordered.index(children[0]), spec.id)
+
+    def description(a: str) -> str:
+        if a in declared:
+            return declared[a]
+        return by_name[a].description if a in by_name else descriptions.get(a, a.replace("-", " "))
+
     return [
-        Assembly(
-            id=a,
-            uuid=assembly_uuid(ekm.uuid, a),
-            description=by_name[a].description if a in by_name else descriptions.get(a, a.replace("-", " ")),
-        )
+        Assembly(id=a, uuid=assembly_uuid(ekm.uuid, a), description=description(a), parent=parent.get(a))
         for a in ordered
     ]
 
