@@ -1,18 +1,21 @@
 """Hopper sizing from the requirement-analysis result (synthetic data only, D-15)."""
 
 import json
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from iaiep_esp.hopper.inputs import HopperCase
-from iaiep_esp.hopper.plan import build_plan
-from iaiep_esp.hopper.sizing import HopperSizing, SizingError, size_hopper
+from iaiep.cad.cli import plan_for
+from iaiep.ekm.model import EkmRecord, Status
+from iaiep_esp.content import esp_content
+from iaiep_esp.hopper.sizing import HopperSizing, SizingError, SizingOutcome, size_hopper
 
 ROOT = Path(__file__).parents[3]
 RUN = ROOT / "tests" / "evaluation" / "requirement-analysis" / "tsd-synthetic-1" / "run-2026-11-23"
 SIZING = ROOT / "domains" / "esp" / "examples" / "hopper_sizing_synthetic.toml"
+CONTENT = esp_content()
 
 
 @pytest.fixture
@@ -27,22 +30,26 @@ def sizing() -> HopperSizing:
     return HopperSizing.load(SIZING)
 
 
-def _size(run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing) -> HopperCase:
-    base = HopperCase.load(SIZING.parent / sizing.base_case)
-    return size_hopper(run[0], run[1], sizing, base).case
+def _base(sizing: HopperSizing) -> dict[str, Any]:
+    with (SIZING.parent / sizing.base_record).open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def _size(run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing) -> SizingOutcome:
+    return size_hopper(run[0], run[1], sizing, _base(sizing), CONTENT)
 
 
 def test_extracted_values_and_decisions_drive_the_hopper(
     run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
 ) -> None:
-    case = _size(run, sizing)
-    p = case.parameters
-    assert p.plate_thickness_mm.value == 6
-    assert p.plate_thickness_mm.source.startswith("extraction: casing.hopper_plate_thickness_mm found, DS-ESP-001")
-    assert (p.height_mm.value, p.tier_heights_mm.value) == (3600, [1200, 1200, 1200])
-    assert "NOT APPROVED" in p.height_mm.source
-    criterion = case.design_basis.min_valley_angle_deg
-    assert (criterion.value, criterion.approved) == (60, False)
+    p = _size(run, sizing).ekm.parameters
+    assert p["plate_thickness_mm"].value == 6
+    assert str(p["plate_thickness_mm"].source).startswith(
+        "extraction: casing.hopper_plate_thickness_mm found, DS-ESP-001"
+    )
+    assert (p["height_mm"].value, p["tier_heights_mm"].value) == (3600, [1200, 1200, 1200])
+    assert "NOT APPROVED" in str(p["height_mm"].source)
+    assert (p["min_valley_angle_deg"].value, p["min_valley_angle_deg"].status) == (60, Status.ASSUMED)
 
     not_sticky = sizing.model_copy(
         update={
@@ -51,24 +58,27 @@ def test_extracted_values_and_decisions_drive_the_hopper(
             }
         }
     )
-    assert _size(run, not_sticky).parameters.height_mm.value < p.height_mm.value
+    assert _size(run, not_sticky).ekm.parameters["height_mm"].value < p["height_mm"].value  # type: ignore[operator]
 
 
-def test_the_sized_hopper_has_the_identity_of_the_sizing_not_of_the_base_case(
+def test_the_sized_hopper_has_the_identity_of_the_sizing_not_of_the_base_record(
     run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
 ) -> None:
-    case = _size(run, sizing)
-    assert case.uuid == sizing.uuid != HopperCase.load(SIZING.parent / sizing.base_case).uuid
-    assert case.designations == sizing.designations
+    ekm = _size(run, sizing).ekm
+    assert ekm.uuid == sizing.uuid and str(ekm.uuid) != _base(sizing)["uuid"]
+    assert ekm.designations == sizing.designations
 
 
-def test_the_sized_hopper_builds_and_asks_for_accessory_positions(
-    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing
+def test_the_sized_record_names_the_pattern_builds_and_asks_for_accessory_positions(
+    run: tuple[dict[str, Any], dict[str, Any]], sizing: HopperSizing, tmp_path: Path
 ) -> None:
-    base = HopperCase.load(SIZING.parent / sizing.base_case)
-    outcome = size_hopper(run[0], run[1], sizing, base)
-    assert base.components and not outcome.case.components  # base positions fit only the base geometry
-    assert build_plan(outcome.case).parts
+    outcome = _size(run, sizing)
+    assert _base(sizing)["components"] and not outcome.record["components"]  # base positions fit only the base
+    written = tmp_path / "ekm_record.json"
+    written.write_text(json.dumps(outcome.record), encoding="utf-8")
+    ekm = EkmRecord.load(written, CONTENT.patterns)  # as iaiep-build reads it
+    assert ekm.based_on == "esp.hopper-trough@0.2.0"
+    assert plan_for(ekm, CONTENT)[1].parts
     assert any("level indicators" in i and "positions are not chosen" in i for i in outcome.open_issues)
 
 

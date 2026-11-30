@@ -1,11 +1,15 @@
 """Generic build from an EKM record (ADR-0007, ADR-0008): no equipment knowledge.
 
-    iaiep-build RECORD.toml --rules DIR --library DIR --policies DIR --out DIR
+    iaiep-build RECORD.toml --out DIR [--library DIR] [--rules DIR] [--policies DIR] [--patterns DIR]
+                [--reference FILE]
 
-Loads the EKM record, derives its values with the rule packages it names, builds the operation plan with the general
-capabilities and the component library, runs the FreeCAD worker and checks the result with generic checks:
-valid solids, no interference, clearance zones free, openings matching the placed items, rule constraints, the
-BOM against the design, part identities in the BOM and native model, and designations against their policy.
+Loads the content the record's domain package registered (rule packages, library items, designation policies,
+patterns; ``iaiep.ekm.content``), plus any directories given, composes the record with the pattern it names, derives
+its values with the rule packages it names, builds the operation plan with the general capabilities and the component
+library, runs the FreeCAD worker and checks the result with generic checks: valid solids, no interference, clearance
+zones free, openings matching the placed items, rule constraints, the BOM against the design, part identities in the
+BOM and native model, and designations against their policy. A domain verifier registered for the record's pattern
+adds its checks (``iaiep.cad.verification``), and with ``--reference`` compares the result with an issued design.
 Writes ekm.json (with derived values), plan.json, report.json and report.md.
 Exit code: 0 all checks passed, 1 a check failed, 2 the run could not be completed.
 """
@@ -24,16 +28,15 @@ from iaiep.cad.checks import designation_check, rule_checks, run_checks
 from iaiep.cad.drawing_def import drawing_definition
 from iaiep.cad.plan import Plan
 from iaiep.cad.report import assembly_markdown, section_text
+from iaiep.cad.verification import DomainVerification, verifier_for
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
-from iaiep.designation import Policy, find_policies
-from iaiep.ekm.library import LibraryItem, find_items
-from iaiep.ekm.model import EkmRecord, derive
-from iaiep.rules.engine import Evaluation, RuleError
-from iaiep.rules.model import RulePackage, find_packages
+from iaiep.ekm.content import Content
+from iaiep.ekm.model import EkmRecord, derive, read_record
+from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
-BUILDER_VERSION = "0.4.0"
+BUILDER_VERSION = "0.5.0"
 WORKER_TEMPLATE = {"id": "weldment", "version": "0.5.0"}
 JOB_SCHEMA_VERSION = 2
 
@@ -52,42 +55,33 @@ def build_plan(ekm: EkmRecord, built: Built) -> Plan:
     )
 
 
-def check(
-    ekm: EkmRecord,
-    evaluation: Evaluation,
-    packages: dict[str, RulePackage],
-    plan: Plan,
-    result: dict[str, Any],
-    out: Path,
-) -> list[CheckResult]:
-    checks = run_checks(plan, result, out)
-    checks += rule_checks(ekm, evaluation, packages)
-    return checks
+def plan_for(ekm: EkmRecord, content: Content) -> tuple[EkmRecord, Plan]:
+    """The record with its derived values and its operation plan."""
+    derived, _ = derive(ekm, content.packages)
+    return derived, build_plan(derived, build(derived, content.library))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="iaiep-build", description="Build and check a design from its EKM record.")
     parser.add_argument("ekm", type=Path, help="EKM record (TOML or JSON)")
-    parser.add_argument("--rules", type=Path, action="append", required=True, help="directory of rule packages")
-    parser.add_argument("--library", type=Path, action="append", default=[], help="directory of library items")
-    parser.add_argument("--policies", type=Path, action="append", default=[], help="directory of designation policies")
+    parser.add_argument("--rules", type=Path, action="append", default=[], help="extra directory of rule packages")
+    parser.add_argument("--library", type=Path, action="append", default=[], help="extra directory of library items")
+    parser.add_argument("--policies", type=Path, action="append", default=[], help="extra directory of policies")
+    parser.add_argument("--patterns", type=Path, action="append", default=[], help="extra directory of patterns")
+    parser.add_argument("--reference", type=Path, help="issued reference design to compare with (domain verifier)")
     parser.add_argument("--out", type=Path, required=True, help="output directory (replaced)")
     args = parser.parse_args(argv)
 
     try:
-        ekm = EkmRecord.load(args.ekm)
-        packages: dict[str, RulePackage] = {}
-        for d in args.rules:
-            packages |= find_packages(d)
-        library: dict[str, LibraryItem] = {}
-        for d in args.library:
-            library |= find_items(d)
-        policies: dict[str, Policy] = {}
-        for d in args.policies:
-            policies |= find_policies(d)
-        ekm, evaluation = derive(ekm, packages)
-        built = build(ekm, library)
+        data = read_record(args.ekm)
+        extra = {"rules": args.rules, "library": args.library, "policies": args.policies, "patterns": args.patterns}
+        content = Content.for_domain(str(data.get("domain", "")), extra)
+        ekm, evaluation = derive(EkmRecord.compose(data, content.patterns), content.packages)
+        built = build(ekm, content.library)
         plan = build_plan(ekm, built)
+        verifier = verifier_for(ekm)
+        if args.reference and verifier is None:
+            raise ValueError(f"no domain verifier for {ekm.based_on or 'a record without a pattern'}: no --reference")
     except (OSError, ValueError, ValidationError, RuleError) as exc:
         print(f"Invalid design: {exc}", file=sys.stderr)
         return 2
@@ -100,8 +94,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"CAD worker error: {exc}", file=sys.stderr)
         return 2
 
-    checks = check(ekm, evaluation, packages, plan, run.result, args.out)
-    checks.append(designation_check(ekm, policies))
+    try:
+        domain = verifier(ekm, run.result, args.reference) if verifier else DomainVerification()
+    except (OSError, ValueError, ValidationError) as exc:
+        print(f"Domain verification could not run: {exc}", file=sys.stderr)
+        return 2
+    checks = run_checks(plan, run.result, args.out)
+    checks += rule_checks(ekm, evaluation, content.packages, domain.measured or None)
+    checks += domain.checks
+    checks.append(designation_check(ekm, content.policies))
     (args.out / "ekm.json").write_text(ekm.model_dump_json(indent=2), encoding="utf-8")
     (args.out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
     report = {
@@ -109,8 +110,9 @@ def main(argv: list[str] | None = None) -> int:
         "ekm_file": str(args.ekm),
         "data_classification": ekm.data_classification,
         "builder": {"id": BUILDER_ID, "version": BUILDER_VERSION},
-        "rule_packages": [packages[p].ref for p in ekm.rule_packages],
-        "library_items": sorted({library[c.item].ref for c in ekm.components}),
+        "based_on": ekm.based_on,
+        "rule_packages": [content.packages[p].ref for p in ekm.rule_packages],
+        "library_items": sorted({content.library[c.item].ref for c in ekm.components}),
         "worker_template": WORKER_TEMPLATE,
         "freecad_version": run.result.get("freecad_version"),
         "worker_image": run.image_id,
@@ -119,9 +121,11 @@ def main(argv: list[str] | None = None) -> int:
         "unavailable_rules": evaluation.unavailable,
         "checks": [c.model_dump(mode="json") for c in checks],
         "geometry_signature": run.result.get("geometry_signature", {}).get("sha256"),
+        "connection_overlaps": run.result.get("measurements", {}).get("connection_overlaps", []),
+        "domain": domain.report,
     }
     (args.out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    (args.out / "report.md").write_text(_markdown(ekm, report, checks, run.result), encoding="utf-8")
+    (args.out / "report.md").write_text(_markdown(ekm, report, checks, run.result, domain), encoding="utf-8")
 
     failed = [c for c in checks if c.failed]
     unapproved = [c for c in checks if c.status is CheckStatus.PASS_UNAPPROVED]
@@ -134,7 +138,13 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failed else 0
 
 
-def _markdown(ekm: EkmRecord, report: dict[str, Any], checks: list[CheckResult], result: dict[str, Any]) -> str:
+def _markdown(
+    ekm: EkmRecord,
+    report: dict[str, Any],
+    checks: list[CheckResult],
+    result: dict[str, Any],
+    domain: DomainVerification,
+) -> str:
     derived = {n: p for n, p in ekm.parameters.items() if p.status == "derived"}
     given = {n: p for n, p in ekm.parameters.items() if p.status != "derived"}
     lines = [
@@ -144,8 +154,10 @@ def _markdown(ekm: EkmRecord, report: dict[str, Any], checks: list[CheckResult],
         f"- Data classification: {ekm.data_classification}",
         f"- Builder {BUILDER_ID} {BUILDER_VERSION}; worker template weldment {WORKER_TEMPLATE['version']}; "
         f"FreeCAD {report['freecad_version']}",
-        f"- Rule packages: {', '.join(report['rule_packages'])}; library items: {', '.join(report['library_items'])}",
+        f"- Pattern: {ekm.based_on or 'none'}; rule packages: {', '.join(report['rule_packages'])}; "
+        f"library items: {', '.join(report['library_items']) or 'none'}",
         f"- Generated: {report['generated_at']}",
+        f"- Checks: {len(checks)}, failed: {sum(c.failed for c in checks)}",
         "",
         "## EKM record",
         "",
@@ -163,6 +175,10 @@ def _markdown(ekm: EkmRecord, report: dict[str, Any], checks: list[CheckResult],
         "|:---|:---|:---|",
         *[f"| {c.id} | {c.status.value} | {c.detail} |" for c in checks],
         "",
+        f"Simplified model: copes, cut-outs and corner connections are not modelled, so parts overlap at "
+        f"{len(report['connection_overlaps'])} connections (listed in report.json, not counted as errors).",
+        "",
+        *domain.markdown,
         *assembly_markdown(result),
         "## Parts list (all parts)",
         "",

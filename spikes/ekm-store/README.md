@@ -18,8 +18,8 @@ uv run iaiep-tsd-extract $C/case.json --out out/p04/extract \
 uv run iaiep-hopper-size out/p04/extract --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out out/p04/case
 
 # Dependency graph of one hopper, and 500 copies sharing rules and requirements (scale test)
-uv run python spikes/ekm-store/graph_export.py out/p04/case/case.json $R out/p04/g1
-uv run python spikes/ekm-store/graph_export.py out/p04/case/case.json $R out/p04/g500 --copies 500
+uv run python spikes/ekm-store/graph_export.py out/p04/case/ekm_record.json $R out/p04/g1
+uv run python spikes/ekm-store/graph_export.py out/p04/case/ekm_record.json $R out/p04/g500 --copies 500
 
 # PostgreSQL 17, Apache AGE (PostgreSQL 16) and Jena Fuseki on a private network; the same impact queries on each
 sh spikes/ekm-store/run_bench.sh out/p04/report.json out/p04/g1 out/p04/g500

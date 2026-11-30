@@ -57,7 +57,7 @@ docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freeca
 uv run pytest -m integration
 
 # End-to-end hopper run (synthetic; the reference case needs the confidential files)
-uv run iaiep-hopper domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
+uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
 ```
 
 `spikes/` is excluded from Ruff and mypy; spike outputs in `out/` are git-ignored.

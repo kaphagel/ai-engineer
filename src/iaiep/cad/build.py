@@ -64,7 +64,12 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             continue
         before = len(built.plates)
         ctx.profiles, ctx.fittings = [], []
-        CAPABILITIES[element.capability](element, resolve_args(element.args, values), built, ctx)
+        try:
+            CAPABILITIES[element.capability](element, resolve_args(element.args, values), built, ctx)
+        except ValueError as exc:
+            if str(exc).startswith(element.id):
+                raise
+            raise ValueError(f"element {element.id}: {exc}") from exc
         owner = (ekm.uuid_of(element), ekm.designation_of(element, Aspect.PRODUCT), element.assembly)
         built.plates[before:] = _identify(built.plates[before:], *owner)
         ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)

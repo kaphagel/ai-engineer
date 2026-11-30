@@ -1,15 +1,15 @@
-"""Hopper input set from the requirement-analysis result (Appendix B.2 F-3 → hopper; doc/tsd-hopper-mapping.md).
+"""Hopper EKM record from the requirement-analysis result (Appendix B.2 F-3 → hopper; doc/tsd-hopper-mapping.md).
 
     iaiep-hopper-size EXTRACTION_DIR --sizing SIZING.toml --out DIR
 
-Joins three things into one hopper input set (``case.json`` for ``iaiep-hopper``) and a provenance report
-(``sizing.md``):
+Joins three things into one hopper EKM record (``ekm_record.json``, naming the pattern esp.hopper-trough, for
+``iaiep-build``) and a provenance report (``sizing.md``):
 
 - the requirement-analysis output (``result.json``, ``record.json`` from ``iaiep-tsd-extract``): only values
   whose status is ``found`` are used;
 - a sizing file: the ESP sizing results that customer documents do not give (top size, conveyor slot), a person's
   decisions for critical fields the extraction could not settle, and the sizing rules;
-- the base case named in the sizing file: material, profiles, stiffening and drawing standard.
+- the base record named in the sizing file: material, sections, stiffening, supports and title block.
 
 The sizing rules are the engineering owner's to state (E-02, questions Q1-Q5 in the mapping document). Until then
 they are marked not approved, and every value they produce says so in its source. Nothing is filled in
@@ -17,6 +17,7 @@ silently: a critical field that is neither found nor decided stops the run. Exit
 """
 
 import argparse
+import copy
 import json
 import math
 import sys
@@ -30,10 +31,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from iaiep.designation import Designations
-from iaiep_esp.hopper.ekm import derived_ekm
-from iaiep_esp.hopper.inputs import HopperCase
+from iaiep.ekm.content import Content
+from iaiep.ekm.model import EkmRecord, derive
+from iaiep_esp.content import esp_content
 
-SIZING_SCHEMA_VERSION = 2
+SIZING_SCHEMA_VERSION = 3
+RECORD_FILE = "ekm_record.json"
 CLASSIFICATIONS = ("public", "internal", "confidential", "restricted")
 
 # Extraction fields the sizing needs (all critical in the draft target).
@@ -53,7 +56,7 @@ ACCESSORIES = {  # field -> (what, is it a library item that can be placed)
 
 
 class SizingError(Exception):
-    """The input set cannot be made without a person's decision; nothing is written."""
+    """The record cannot be made without a person's decision; nothing is written."""
 
 
 class _Model(BaseModel):
@@ -106,10 +109,10 @@ class SizingRules(_Model):
 
 class HopperSizing(_Model):
     schema_version: int
-    uuid: UUID  # the hopper this sizing is for; the base case's identity is not reused (ADR-0008)
+    uuid: UUID  # the hopper this sizing is for; the base record's identity is not reused (ADR-0008)
     designations: Designations = {}
     data_classification: str = Field(pattern="^(public|internal|confidential|restricted)$")
-    base_case: str = Field(min_length=1)  # path relative to the sizing file
+    base_record: str = Field(min_length=1)  # EKM record, path relative to the sizing file
     esp: EspSizing
     decisions: dict[str, Decision] = {}
     rules: SizingRules
@@ -135,7 +138,8 @@ class Provenance:
 
 @dataclass
 class SizingOutcome:
-    case: HopperCase
+    record: dict[str, Any]  # the EKM record as written (it names the pattern)
+    ekm: EkmRecord  # composed, with the values the rules derive
     provenance: list[Provenance] = field(default_factory=list)
     criteria: list[str] = field(default_factory=list)
     open_issues: list[str] = field(default_factory=list)
@@ -187,8 +191,12 @@ def _tiers(height: float, max_tier: float) -> list[float]:
     return [height - upper * (n - 1)] + [upper] * (n - 1)
 
 
+def _param(value: Any, source: str, unit: str = "mm") -> dict[str, Any]:
+    return {"value": value, "unit": unit, "status": "specified", "source": source}
+
+
 def size_hopper(
-    result: dict[str, Any], record: dict[str, Any], sizing: HopperSizing, base: HopperCase
+    result: dict[str, Any], record: dict[str, Any], sizing: HopperSizing, base: dict[str, Any], content: Content
 ) -> SizingOutcome:
     values, sources = _inputs(result, sizing)
     esp, rules = sizing.esp, sizing.rules
@@ -202,60 +210,58 @@ def size_hopper(
     slot_length = top_length - 2 * rules.end_wall_offset_mm
 
     classifications = [s["classification"] for s in record["input"]["source_artifacts"]]
-    classifications += [sizing.data_classification, base.data_classification]
+    classifications += [sizing.data_classification, base["data_classification"]]
     classification = max(classifications, key=CLASSIFICATIONS.index)
 
-    data = base.model_dump()
+    data = copy.deepcopy(base)
     data["data_classification"] = classification
-    data["uuid"], data["designations"] = sizing.uuid, sizing.designations
-    # The base case's accessory positions fit only its own panels; for the sized geometry they are chosen anew.
+    data["uuid"] = str(sizing.uuid)
+    data["designations"] = {str(aspect): code for aspect, code in sizing.designations.items()}
+    # The base record's accessory positions fit only its own panels; for the sized geometry they are chosen anew.
     data["components"] = []
-    data["design_basis"]["min_valley_angle_deg"] = {
-        "value": min_valley,
-        "source": f"{rule}: minimum valley angle for {'sticky' if sticky else 'non-sticky'} dust",
-        "approved": rules.approved,
-    }
     project = result["project_id"]
-    data["drawing"] |= {
-        "subtitle": f"Inlet-field hopper, project {project}",
+    data["drawing"] = data.get("drawing", {}) | {
+        "supplementary_title_1": f"Inlet-field hopper, project {project}",
         "drawing_number": f"{project}-HOP-0001",
-        "date": datetime.now(UTC).date().isoformat(),
+        "date_of_issue": datetime.now(UTC).date().isoformat(),
     }
 
     def parameters(height: float) -> dict[str, Any]:
         tiers = _tiers(height, rules.max_tier_height_mm)
         base_parameters: dict[str, Any] = data["parameters"]
         return base_parameters | {
-            "top_length_outside_mm": esp.top_length_outside_mm.model_dump(),
-            "top_width_outside_mm": esp.top_width_outside_mm.model_dump(),
-            "slot_width_inside_mm": esp.slot_width_inside_mm.model_dump(),
-            "slot_length_inside_mm": {
-                "value": slot_length,
-                "source": f"{rule}: top length - 2 x {rules.end_wall_offset_mm:g} mm",
-            },
-            "plate_thickness_mm": {"value": values[PLATE], "source": sources[PLATE]},
-            "end_wall_vertical_height_mm": {"value": rules.end_wall_vertical_height_mm, "source": rule},
-            "height_mm": {
-                "value": height,
-                "source": f"{rule}: lowest height in {rules.height_step_mm:g} mm steps from "
-                f"{rules.min_height_mm:g} mm with valley angle >= {min_valley:g}° and capacity >= "
-                f"{required_m3:.2f} m³",
-            },
-            "tier_heights_mm": {
-                "value": tiers,
-                "source": f"{rule}: tiers of at most {rules.max_tier_height_mm:g} mm, equal upper tiers",
+            "top_length_outside_mm": _param(esp.top_length_outside_mm.value, esp.top_length_outside_mm.source),
+            "top_width_outside_mm": _param(esp.top_width_outside_mm.value, esp.top_width_outside_mm.source),
+            "slot_width_inside_mm": _param(esp.slot_width_inside_mm.value, esp.slot_width_inside_mm.source),
+            "slot_length_inside_mm": _param(slot_length, f"{rule}: top length - 2 x {rules.end_wall_offset_mm:g} mm"),
+            "plate_thickness_mm": _param(values[PLATE], sources[PLATE]),
+            "end_wall_vertical_height_mm": _param(rules.end_wall_vertical_height_mm, rule),
+            "height_mm": _param(
+                height,
+                f"{rule}: lowest height in {rules.height_step_mm:g} mm steps from {rules.min_height_mm:g} mm with "
+                f"valley angle >= {min_valley:g}° and capacity >= {required_m3:.2f} m³",
+            ),
+            "tier_heights_mm": _param(
+                tiers, f"{rule}: tiers of at most {rules.max_tier_height_mm:g} mm, equal upper tiers"
+            ),
+            "min_valley_angle_deg": {
+                "value": min_valley,
+                "unit": "deg",
+                "status": "specified" if rules.approved else "assumed",
+                "source": f"{rule}: minimum valley angle for {'sticky' if sticky else 'non-sticky'} dust",
             },
         }
 
     height = rules.min_height_mm
     tried = []
     while height <= rules.max_height_mm + 1e-9:
+        candidate = data | {"parameters": parameters(height)}
         try:
-            case = HopperCase.model_validate(data | {"parameters": parameters(height)})
-        except ValidationError as e:
-            tried.append(f"{height:g} mm: {e.errors()[0]['msg']}")
+            ekm, _ = derive(EkmRecord.compose(candidate, content.patterns), content.packages)
+        except (ValueError, ValidationError) as e:
+            tried.append(f"{height:g} mm: {str(e).splitlines()[0][:160]}")
         else:
-            derived = derived_ekm(case)[0].values()
+            derived = ekm.values()
             valley, capacity = float(derived["valley_angle_deg"]), float(derived["capacity_m3"])  # type: ignore[arg-type]
             if valley >= min_valley and capacity >= required_m3:
                 break
@@ -267,10 +273,16 @@ def size_hopper(
             f"{required_m3:.2f} m³ (last: {tried[-1] if tried else 'none'})"
         )
 
-    p = case.parameters
-    outcome = SizingOutcome(case=case)
+    p = candidate["parameters"]
+
+    def given(name: str, unit: str = " mm") -> Provenance:
+        value = p[name]["value"]
+        shown = " + ".join(f"{x:g}" for x in value) if isinstance(value, list) else f"{value:g}"
+        return Provenance(ITEMS[name], f"{shown}{unit}", p[name]["source"])
+
+    outcome = SizingOutcome(record=candidate, ekm=ekm)
     outcome.provenance = [
-        Provenance("plate thickness", f"{p.plate_thickness_mm.value:g} mm", p.plate_thickness_mm.source),
+        given("plate_thickness_mm"),
         Provenance("sticky dust", "yes" if sticky else "no", sources[STICKY]),
         Provenance("collected dust (ESP)", f"{values[DUST]:g} t/h", sources[DUST]),
         Provenance("chambers", f"{values[CHAMBERS]:g}", sources[CHAMBERS]),
@@ -285,22 +297,18 @@ def size_hopper(
             f"{required_m3:.2f} m³",
             f"{rule}: {rules.storage_time_h:g} h of dust at the hopper bulk density",
         ),
-        Provenance("minimum valley angle", f"{min_valley:g}°", case.design_basis.min_valley_angle_deg.source),
-        Provenance("top length (outside)", f"{p.top_length_outside_mm.value:g} mm", p.top_length_outside_mm.source),
-        Provenance("top width (outside)", f"{p.top_width_outside_mm.value:g} mm", p.top_width_outside_mm.source),
-        Provenance("slot width (inside)", f"{p.slot_width_inside_mm.value:g} mm", p.slot_width_inside_mm.source),
-        Provenance("slot length (inside)", f"{p.slot_length_inside_mm.value:g} mm", p.slot_length_inside_mm.source),
-        Provenance("height", f"{p.height_mm.value:g} mm", p.height_mm.source),
-        Provenance("tiers", " + ".join(f"{t:g}" for t in p.tier_heights_mm.value) + " mm", p.tier_heights_mm.source),
+        given("min_valley_angle_deg", "°"),
+        given("top_length_outside_mm"),
+        given("top_width_outside_mm"),
+        given("slot_width_inside_mm"),
+        given("slot_length_inside_mm"),
+        given("height_mm"),
+        given("tier_heights_mm"),
+        given("end_wall_vertical_height_mm"),
         Provenance(
-            "end wall vertical part",
-            f"{p.end_wall_vertical_height_mm.value:g} mm",
-            p.end_wall_vertical_height_mm.source,
-        ),
-        Provenance(
-            "material, profiles, stiffening, supports",
-            f"{case.material.designation} {case.material.standard}",
-            f"base case {sizing.base_case}",
+            "material, sections, stiffening, supports",
+            str(p["material"]["value"]),
+            f"base record {sizing.base_record}",
         ),
     ]
     approval = "approved" if rules.approved else "not approved"
@@ -320,11 +328,11 @@ def size_hopper(
         )
     issues += [f"Decision used for {name}: confirm it is recorded in the design basis." for name in sizing.decisions]
     issues.append(
-        "The steel grade is not an extraction target: the base case's material is used. Check the customer "
+        "The steel grade is not an extraction target: the base record's material is used. Check the customer "
         "documents for a required grade."
     )
     issues.append(
-        "No strength check: the plate thickness comes from the documents and the stiffening from the base case; "
+        "No strength check: the plate thickness comes from the documents and the stiffening from the base record; "
         "design pressure and temperature are not used."
     )
     for name, (what, placeable) in ACCESSORIES.items():
@@ -333,7 +341,7 @@ def size_hopper(
             if placeable:
                 issues.append(
                     f"The documents require {what} ({_cite(item)}); their positions are not chosen for this geometry: "
-                    "add them to the input set (`components`)."
+                    "add them to the record (`components`)."
                 )
             else:
                 issues.append(f"The documents require {what} ({_cite(item)}); not modelled yet.")
@@ -341,14 +349,26 @@ def size_hopper(
     return outcome
 
 
+ITEMS = {
+    "plate_thickness_mm": "plate thickness",
+    "min_valley_angle_deg": "minimum valley angle",
+    "top_length_outside_mm": "top length (outside)",
+    "top_width_outside_mm": "top width (outside)",
+    "slot_width_inside_mm": "slot width (inside)",
+    "slot_length_inside_mm": "slot length (inside)",
+    "height_mm": "height",
+    "tier_heights_mm": "tiers",
+    "end_wall_vertical_height_mm": "end wall vertical part",
+}
+
+
 def report(outcome: SizingOutcome, extraction: Path, sizing_path: Path) -> str:
-    case = outcome.case
+    record = outcome.record
     lines = [
-        f"# Hopper sizing: {case.drawing.drawing_number}",
+        f"# Hopper sizing: {record['drawing']['drawing_number']}",
         "",
-        "- Status: **DRAFT - NOT FOR FABRICATION**; exploratory, the input set is not validated by the "
-        "engineering owner",
-        f"- Data classification: {case.data_classification}",
+        "- Status: **DRAFT - NOT FOR FABRICATION**; exploratory, the record is not validated by the engineering owner",
+        f"- Data classification: {record['data_classification']}",
         f"- Extraction: `{extraction}`; sizing: `{sizing_path}`",
         "",
         "## Where each value comes from",
@@ -375,30 +395,29 @@ def main(argv: list[str] | None = None) -> int:
         "extraction", type=Path, help="output directory of iaiep-tsd-extract (result.json, record.json)"
     )
     parser.add_argument("--sizing", type=Path, required=True, help="sizing file (TOML)")
-    parser.add_argument("--out", type=Path, required=True, help="output directory: case.json and sizing.md")
+    parser.add_argument("--out", type=Path, required=True, help=f"output directory: {RECORD_FILE} and sizing.md")
     args = parser.parse_args(argv)
     try:
         result = json.loads((args.extraction / "result.json").read_text(encoding="utf-8"))
         record = json.loads((args.extraction / "record.json").read_text(encoding="utf-8"))
         sizing = HopperSizing.load(args.sizing)
-        base = HopperCase.load(args.sizing.parent / sizing.base_case)
-        outcome = size_hopper(result, record, sizing, base)
+        with (args.sizing.parent / sizing.base_record).open("rb") as fh:
+            base = tomllib.load(fh)
+        outcome = size_hopper(result, record, sizing, base, esp_content())
     except (OSError, KeyError, ValueError, ValidationError, SizingError) as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 2
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "case.json").write_text(outcome.case.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    (args.out / RECORD_FILE).write_text(json.dumps(outcome.record, indent=2) + "\n", encoding="utf-8")
     (args.out / "sizing.md").write_text(report(outcome, args.extraction, args.sizing), encoding="utf-8")
-    p = outcome.case.parameters
+    v = outcome.ekm.values()
     print(
-        f"hopper {p.top_length_outside_mm.value:g} x {p.top_width_outside_mm.value:g} x {p.height_mm.value:g} mm, "
-        f"tiers {p.tier_heights_mm.value}, plate {p.plate_thickness_mm.value:g} mm"
+        f"hopper {v['top_length_outside_mm']:g} x {v['top_width_outside_mm']:g} x {v['height_mm']:g} mm, "
+        f"tiers {v['tier_heights_mm']}, plate {v['plate_thickness_mm']:g} mm"
     )
     for c in outcome.criteria[:2]:
         print(f"  {c}")
-    print(
-        f"{len(outcome.open_issues)} open issues. Input set: {args.out / 'case.json'}; report: {args.out / 'sizing.md'}"
-    )
+    print(f"{len(outcome.open_issues)} open issues. Record: {args.out / RECORD_FILE}; report: {args.out / 'sizing.md'}")
     return 0
 
 

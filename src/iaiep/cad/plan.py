@@ -5,7 +5,7 @@ tubes, bought-in items (an envelope solid with catalogue data), and cuts by a ha
 plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items;
 version 3 gives every part a persistent UUID and the reference designation of its owner; version 4 adds the
 fabrication sub-assemblies the parts are welded into.
-A plan builder (``iaiep.cad.build`` from an EKM, or ``iaiep_esp.hopper.plan``) produces it; the worker's
+The plan builder (``iaiep.cad.build`` from an EKM record) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
 """

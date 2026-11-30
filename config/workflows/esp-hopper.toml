@@ -3,7 +3,7 @@
 # human gate. "verifies" names the tasks whose outputs the verification checks: its assignee must belong to another
 # department than theirs (v4 §11.1, AD-11).
 id = "esp-hopper"
-version = "0.1.0"
+version = "0.2.0"
 domain = "esp"
 description = "ESP hopper: requirement analysis, sizing and design, CAD, independent verification, approval"
 # Project parameters the services read (paths relative to the repository root).
@@ -19,7 +19,7 @@ service = "esp.requirement-analysis"
 
 [[tasks]]
 key = "design"
-title = "Hopper sizing and design (input set)"
+title = "Hopper sizing and design (EKM record)"
 department = "mechanical"
 permission = "design.produce"
 service = "esp.hopper-sizing"

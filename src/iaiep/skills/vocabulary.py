@@ -23,7 +23,7 @@ VOCABULARY = frozenset(
         "cad.produce",
         "verification.perform",
         # ESP domain package
-        "esp.hopper.validate_input_set",
+        "esp.hopper.validate_ekm_record",
         "esp.hopper.build_ekm_record",
         "esp.hopper.key_values",
         "esp.hopper.build_operation_plan",

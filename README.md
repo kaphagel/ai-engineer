@@ -62,23 +62,25 @@ C=skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1
 uv run iaiep-tsd-extract $C/case.json --out out/demo/extract \
     --replay tests/evaluation/requirement-analysis/tsd-synthetic-1/run-2026-11-23.record.json
 uv run iaiep-hopper-size out/demo/extract --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out out/demo/case
-uv run iaiep-hopper out/demo/case/case.json --out out/demo/hopper
+uv run iaiep-build out/demo/case/ekm_record.json --out out/demo/hopper
 ```
 
 Results: `out/demo/case/sizing.md` (where every input value comes from, open issues) and `out/demo/hopper/report.md`
-(checks). Hopper from a hand-written input set only: `uv run iaiep-hopper domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic`
-(with two inspection doors and two level indicators from the library). Company library items are confidential: add them
-with `--library data/reference/library`.
+(checks).
 
-Generic build from an EKM record (ADR-0007, ADR-0008): rule files per sub-assembly in
-`domains/esp/src/iaiep_esp/data/rules/`, library items (for example standard doors) in `.../data/library/`, draft
-designation policies in `.../data/designation-policies/`.
-Synthetic casing walls with row beams, stiffeners and two inspection doors (no casing-specific code):
+Every design is an EKM record built by the generic `iaiep-build` (ADR-0007, ADR-0008); there is no equipment-specific
+build code. The record's `domain` selects the content its domain package registered: for ESP, rule files per
+sub-assembly in `domains/esp/src/iaiep_esp/data/rules/`, design patterns in `.../data/patterns/`, library items (for
+example standard doors) in `.../data/library/` and draft designation policies in `.../data/designation-policies/`.
+A record can name a pattern (`pattern = "esp.hopper-trough"`); a domain check registered for that pattern adds its
+checks (for the hopper: key values, measured slopes). Company library items are confidential: add them with
+`--library data/reference/library`.
 
 ```bash
-uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --rules domains/esp/src/iaiep_esp/data/rules \
-    --library domains/esp/src/iaiep_esp/data/library \
-    --policies domains/esp/src/iaiep_esp/data/designation-policies --out out/casing-synthetic
+# Hopper (two inspection doors, two level indicators from the library)
+uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
+# Casing walls with row beams, stiffeners and two inspection doors (no casing-specific code)
+uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --out out/casing-synthetic
 ```
 
 Conventions: [doc/adr/0003-repository-conventions.md](doc/adr/0003-repository-conventions.md). Company reference data is confidential (Appendix C.1) and lives only in the git-ignored `doc/drawings/`, `doc/spec/`,

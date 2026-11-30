@@ -1,5 +1,9 @@
 # Changelog: esp.hopper-design
 
+## 0.5.0 – 2026-11-30 (draft)
+
+- Breaking (0.x: minor bump): the hopper input set (`esp.hopper-input-set`) is removed; the input is the hopper's EKM record composed from the design pattern `esp.hopper-trough` (input schema 0.3.0: `ekm_record` replaces `input_set`). Tool `esp.hopper.validate_input_set` renamed `esp.hopper.validate_ekm_record`; the tools now map to the general build (`iaiep-build`, `iaiep.cad.cli.plan_for`) and the hopper checks plug-in (`iaiep_esp.hopper.checks.verify`). Worker template `weldment` >=0.5.0 (fabrication sub-assemblies, ADR-0015).
+
 ## 0.4.1 – 2026-11-28 (draft)
 
 - Text only: removed the remaining v3 phase wording and the v3 skill catalogue names; verification refers to v4 §11.1.

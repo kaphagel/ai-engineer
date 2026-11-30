@@ -1,25 +1,29 @@
-"""The hopper as an EKM (ADR-0007): rules as data, general capabilities, the drawing layout and the saved regression
-plans (``golden/hopper_plans.json``, recorded when the programmed generator was removed; it had been shown equal
-to the capabilities within 0.0011 mm on 9 cases)."""
+"""The hopper as an EKM record (ADR-0007): a record naming the pattern esp.hopper-trough, rules as data, general
+capabilities, the drawing layout and the saved regression plans (``golden/hopper_plans.json``, recorded when the
+programmed generator was removed; it had been shown equal to the capabilities within 0.0011 mm on 9 cases)."""
 
+import copy
 import json
 import math
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from iaiep.cad.build import build
-from iaiep.cad.plan import Plate, Profile, Tube
-from iaiep.ekm.library import find_items
+from iaiep.cad.cli import plan_for
+from iaiep.cad.plan import Plan, Plate, Profile, Tube
+from iaiep.cad.verification import verifier_for
+from iaiep.checks import CheckStatus
 from iaiep.ekm.model import EkmRecord, Status, derive
-from iaiep.rules.engine import run_tests
-from iaiep_esp.hopper.ekm import DATA, derived_ekm, rule_packages
-from iaiep_esp.hopper.inputs import HopperCase
+from iaiep.rules.engine import Evaluation, RuleError, run_tests
+from iaiep_esp.content import esp_content
+from iaiep_esp.hopper.checks import verify
 from iaiep_esp.hopper.key_values import key_values
-from iaiep_esp.hopper.plan import build_plan
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
+CONTENT = esp_content()
 VARIANTS: dict[str, dict[str, Any]] = {
     "synthetic": {},
     "no vertical end wall part": {"end_wall_vertical_height_mm": 0},
@@ -31,47 +35,107 @@ VARIANTS: dict[str, dict[str, Any]] = {
 }
 
 
-def variant(changes: dict[str, Any]) -> HopperCase:
-    """The synthetic hopper with changed parameters, without its accessories (they are tested separately)."""
-    data = json.loads(HopperCase.load(EXAMPLES / "hopper_synthetic.toml").model_dump_json())
+def raw() -> dict[str, Any]:
+    with (EXAMPLES / "hopper_synthetic.toml").open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def variant(changes: dict[str, Any]) -> dict[str, Any]:
+    """The synthetic hopper record with changed values, without its accessories (they are tested separately)."""
+    data = raw()
     data["components"] = []
     for name, value in changes.items():
         data["parameters"][name]["value"] = value
-    return HopperCase.model_validate(data)
+    return data
+
+
+def derived(data: dict[str, Any]) -> tuple[EkmRecord, Evaluation]:
+    return derive(EkmRecord.compose(data, CONTENT.patterns), CONTENT.packages)
+
+
+def plan(data: dict[str, Any]) -> Plan:
+    return plan_for(EkmRecord.compose(data, CONTENT.patterns), CONTENT)[1]
+
+
+def test_a_record_naming_a_pattern_is_composed_and_reloads_without_it(tmp_path: Path) -> None:
+    ekm = EkmRecord.compose(raw(), CONTENT.patterns)
+    pattern = CONTENT.patterns["esp.hopper-trough"]
+    assert ekm.based_on == pattern.ref
+    assert [e.id for e in ekm.elements] == [e.id for e in pattern.elements]
+    assert ekm.rule_packages == pattern.rule_packages and ekm.drawing_layout == pattern.drawing_layout
+    written = tmp_path / "ekm.json"
+    written.write_text(ekm.model_dump_json(), encoding="utf-8")
+    assert EkmRecord.load(written) == ekm  # as iaiep-build writes it: no pattern needed
+    with pytest.raises(ValueError, match="give the pattern directory"):
+        EkmRecord.compose(raw())
 
 
 def test_bracing_that_does_not_fit_between_the_walls_is_refused() -> None:
     """A pyramid narrower than the bracing positions: the old generator placed tubes outside the hopper."""
-    ekm, _ = derived_ekm(variant(VARIANTS["square outlet"]))
+    ekm, _ = derived(variant(VARIANTS["square outlet"]))
     with pytest.raises(ValueError, match="no wall in direction"):
         build(ekm)
 
 
 def test_derived_values_carry_their_rule_and_inputs() -> None:
-    ekm, evaluation = derived_ekm(variant({}))
+    ekm, evaluation = derived(variant({}))
     angle = ekm.parameters["valley_angle_deg"]
     assert angle.status is Status.DERIVED and angle.rule == "valley-angle@0.1.0"
     assert "inner_top_length_mm" in angle.inputs
-    assert angle.value == pytest.approx(key_values(variant({}).parameters).valley_angle_deg, abs=1e-9)
+    assert angle.value == pytest.approx(key_values(ekm.values()).valley_angle_deg, abs=1e-9)
     assert ekm.parameters["height_mm"].status is Status.SPECIFIED
     assert {c.rule: c.passed for c in evaluation.constraints} == {
+        "tiers-positive@0.1.0": True,
+        "slot-within-top@0.1.0": True,
+        "end-wall-vertical-below-top@0.1.0": True,
         "tiers-fill-height@0.1.0": True,
         "min-valley-angle@0.1.0": True,
+        "tier-beam-extensions-per-joint@0.1.0": True,
+        "bracket-within-top-tier@0.1.0": True,
     }
 
 
+@pytest.mark.parametrize(
+    ("changes", "rule"),
+    [
+        ({"tier_heights_mm": [1200, 1500, 1400]}, "tiers-fill-height@0.1.0"),
+        ({"bracket_depth_mm": 1600}, "bracket-within-top-tier@0.1.0"),
+    ],
+    ids=["tiers_do_not_fill_the_height", "bracket_below_the_top_tier"],
+)
+def test_an_inconsistent_record_fails_its_geometric_constraint(changes: dict[str, Any], rule: str) -> None:
+    _, evaluation = derived(variant(changes))
+    assert [c.rule for c in evaluation.failed_constraints] == [rule]
+
+
+def test_a_derivation_that_fails_names_the_constraint_the_given_values_break() -> None:
+    with pytest.raises(RuleError, match=r"the given values break: end-wall-vertical-below-top@0\.1\.0"):
+        derived(variant({"end_wall_vertical_height_mm": 4200}))
+
+
+def test_a_section_missing_from_the_record_or_a_duplicate_layout_is_refused_by_name() -> None:
+    data = variant({"stub_profile": "HEB999"})
+    with pytest.raises(ValueError, match=r"element supports: section 'HEB999' is not in the record's \[sections\]"):
+        build(derived(data)[0])
+    data = variant({})
+    layouts = data["parameters"]["stiffener_layouts"]["value"]
+    layouts.append(copy.deepcopy(layouts[0]))
+    with pytest.raises(ValueError, match="two layouts for the same plate kind and position"):
+        build(derived(data)[0])
+
+
 def test_every_esp_rule_package_and_library_item_is_valid_and_its_rule_tests_pass() -> None:
-    packages = rule_packages()
-    assert {"esp.hopper-shell", "esp.casing-shell"} <= set(packages)
-    for package in packages.values():
+    assert {"esp.hopper-shell", "esp.hopper-structure", "esp.casing-shell"} <= set(CONTENT.packages)
+    for package in CONTENT.packages.values():
         assert run_tests(package) == [], package.id
-    assert "esp.inspection-door-synthetic" in find_items(DATA / "library")
+    assert "esp.inspection-door-synthetic" in CONTENT.library
+    assert "esp.hopper-trough" in CONTENT.patterns
 
 
 def test_the_casing_example_builds_with_the_same_machinery() -> None:
     """Second sub-system (ADR-0007 step 1): vertical casing walls with two standard doors, no casing code."""
-    ekm, evaluation = derive(EkmRecord.load(EXAMPLES / "casing_wall_synthetic.toml"), rule_packages())
-    built = build(ekm, find_items(DATA / "library"))
+    ekm, evaluation = derive(EkmRecord.load(EXAMPLES / "casing_wall_synthetic.toml"), CONTENT.packages)
+    built = build(ekm, CONTENT.library)
     assert len(built.plates) == 12 and not evaluation.failed_constraints
     roles = [p.role for p in built.profiles]
     assert roles.count("beam") == 8 and roles.count("stiffener") == 48  # same capabilities as the hopper
@@ -81,6 +145,7 @@ def test_the_casing_example_builds_with_the_same_machinery() -> None:
     ]
     assert sorted(c.target for c in built.cuts if c.outline is not None) == ["CasingOutlet-R2", "CasingSideRight-R1"]
     assert len(built.regions) == 2  # one clearance zone per door
+    assert verifier_for(ekm) is None  # no pattern, no domain verification
 
 
 GOLDEN = Path(__file__).parent / "golden" / "hopper_plans.json"
@@ -90,11 +155,11 @@ TOL_MM = 0.01
 @pytest.mark.parametrize("name", ["synthetic", "end-wall-bend-in-tier", "four-tiers"])
 def test_the_plan_is_unchanged_from_the_saved_regression_plan(name: str) -> None:
     saved = json.loads(GOLDEN.read_text(encoding="utf-8"))[name]
-    plan = build_plan(variant(saved["changes"]))
-    assert [(p.name, p.op, p.role, p.zone) for p in plan.parts] == [
+    built = plan(variant(saved["changes"]))
+    assert [(p.name, p.op, p.role, p.zone) for p in built.parts] == [
         (p["name"], p["op"], p["role"], p["zone"]) for p in saved["parts"]
     ]
-    for part, old in zip(plan.parts, saved["parts"], strict=True):
+    for part, old in zip(built.parts, saved["parts"], strict=True):
         if isinstance(part, Plate):
             assert _flat(part.outline) == pytest.approx(_flat(old["outline"]), abs=TOL_MM), part.name
         elif isinstance(part, Profile):
@@ -103,24 +168,58 @@ def test_the_plan_is_unchanged_from_the_saved_regression_plan(name: str) -> None
             assert list(part.origin) == pytest.approx(old["origin"], abs=TOL_MM), part.name
         elif isinstance(part, Tube):
             assert list(part.origin) == pytest.approx(old["origin"], abs=TOL_MM), part.name
-    assert [c.target for c in plan.cuts] == saved["cuts"]
-    assert _flat([s for r in plan.regions for s in r.sections]) == pytest.approx(_flat(saved["regions"]), abs=TOL_MM)
-    dims = [[d.name, d.kind, d.view, d.row, d.side] for d in plan.drawing.dimensions]
+    assert [c.target for c in built.cuts] == saved["cuts"]
+    assert _flat([s for r in built.regions for s in r.sections]) == pytest.approx(_flat(saved["regions"]), abs=TOL_MM)
+    dims = [[d.name, d.kind, d.view, d.row, d.side] for d in built.drawing.dimensions]
     assert dims == [[d[0], d[1], d[2], d[6], d[7]] for d in saved["dimensions"]]
-    assert [d.expected_mm for d in plan.drawing.dimensions] == pytest.approx(
+    assert [d.expected_mm for d in built.drawing.dimensions] == pytest.approx(
         [d[5] for d in saved["dimensions"]], abs=TOL_MM
     )
-    assert plan.drawing.notes == saved["notes"]
+    assert built.drawing.notes == saved["notes"]
 
 
 def test_the_key_values_satisfy_their_defining_relations() -> None:
     """Independent of the rules: the outer plate face lies t / sin(slope) outside the inner top edge."""
-    p = variant({}).parameters
-    k = key_values(p)
-    t, h = p.plate_thickness_mm.value, p.height_mm.value
+    values = EkmRecord.compose(variant({}), CONTENT.patterns).values()
+    k = key_values(values)
+    t, h = float(values["plate_thickness_mm"]), float(values["height_mm"])  # type: ignore[arg-type]
     side = math.radians(k.side_wall_slope_deg)
-    assert k.inner_top_width_mm + 2 * t / math.sin(side) == pytest.approx(p.top_width_outside_mm.value, abs=1e-9)
-    assert math.tan(side) == pytest.approx(h / ((k.inner_top_width_mm - p.slot_width_inside_mm.value) / 2))
+    assert k.inner_top_width_mm + 2 * t / math.sin(side) == pytest.approx(values["top_width_outside_mm"], abs=1e-9)
+    assert math.tan(side) == pytest.approx(h / ((k.inner_top_width_mm - values["slot_width_inside_mm"]) / 2))  # type: ignore[operator]
+
+
+def test_the_hopper_verifier_checks_the_key_values_against_the_rules_and_the_model() -> None:
+    ekm, _ = derived(variant({}))
+    assert verifier_for(ekm) is verify
+    key = key_values(ekm.values())
+    planes = {
+        # Plate normals giving the independent slopes: side wall in the y-z plane, sloped end wall in the x-z plane.
+        "SideLeft-T2": (
+            0.0,
+            math.sin(math.radians(key.side_wall_slope_deg)),
+            -math.cos(math.radians(key.side_wall_slope_deg)),
+        ),
+        "EndOutlet-T2": (
+            math.sin(math.radians(key.end_wall_slope_deg)),
+            0.0,
+            -math.cos(math.radians(key.end_wall_slope_deg)),
+        ),
+    }
+    panels = {
+        n: {
+            "normal": v,
+            "slope_to_horizontal_deg": key.side_wall_slope_deg if n.startswith("Side") else key.end_wall_slope_deg,
+        }
+        for n, v in planes.items()
+    }
+    result = {"ok": True, "measurements": {"panels": panels}, "bom": []}
+    done = verify(ekm, result, None)
+    assert set(done.measured) == {"side_wall_slope_deg", "end_wall_slope_deg", "valley_angle_deg"}
+    assert {c.id: c.status for c in done.checks} == {
+        f"key.{n}": CheckStatus.PASS
+        for n in ("inner_top_length_mm", "inner_top_width_mm", "side_wall_slope_deg", "end_wall_slope_deg")
+    } | {"key.valley_angle_deg": CheckStatus.PASS, "key.capacity_m3": CheckStatus.PASS}
+    assert done.report["key_values"]["capacity_m3"] == pytest.approx(key.capacity_m3, abs=1e-6)
 
 
 def _flat(values: Any) -> list[float]:
@@ -140,73 +239,69 @@ def _flat(values: Any) -> list[float]:
     ids=["shorter", "wider", "two_tiers", "four_tiers"],
 )
 def test_the_rules_adapt_the_design_to_a_change_of_size(changes: dict[str, Any]) -> None:
-    case = variant(changes)
-    ekm, evaluation = derived_ekm(case)
-    plan = build_plan(case)  # raises if a member does not fit its plate
+    data = variant(changes)
+    ekm, evaluation = derived(data)
+    built = plan(data)  # raises if a member does not fit its plate
     grid_y = ekm.parameters["support_grid_y_mm"]
+    width = data["parameters"]["top_width_outside_mm"]["value"]
     assert grid_y.status is Status.DERIVED
-    assert grid_y.value == pytest.approx(
-        [-(case.parameters.top_width_outside_mm.value / 2 + 100), case.parameters.top_width_outside_mm.value / 2 + 100]
-    )
-    tiers = len(case.parameters.tier_heights_mm.value)
-    assert {p.zone.split("-")[1][:2] for p in plan.parts if p.role == "stiffener"} == {
+    assert grid_y.value == pytest.approx([-(width / 2 + 100), width / 2 + 100])
+    tiers = len(data["parameters"]["tier_heights_mm"]["value"])
+    assert {p.zone.split("-")[1][:2] for p in built.parts if p.role == "stiffener"} == {
         f"T{k}" for k in range(1, tiers + 1)
     }
     assert not evaluation.failed_constraints
 
 
 def test_an_explicit_layout_overrides_the_rule_for_its_wall_and_tier() -> None:
-    data = json.loads(HopperCase.load(EXAMPLES / "hopper_synthetic.toml").model_dump_json())
-    data["components"] = []
-    data["stiffening"]["stiffeners"] = [
-        {
-            "wall": "side",
-            "tier": 2,
-            "bays_mm": [1000, 1000],
-            "profiles": ["L75x50x6"] * 3,
-            "bottom_clearance_mm": 0,
-            "top_extension_mm": 10,
-            "source": "test",
-        }
-    ]
-    plan = build_plan(HopperCase.model_validate(data))
-    side_2 = [p for p in plan.parts if p.role == "stiffener" and p.zone == "SideLeft-T2"]
+    data = variant({})
+    explicit = {
+        "kind": "side",
+        "tier": 2,
+        "bays": [1000, 1000],
+        "profiles": ["L75x50x6"] * 3,
+        "bottom_clearance_mm": 0,
+        "top_extension_mm": 10,
+    }
+    data["parameters"]["stiffener_layouts"]["value"].insert(0, explicit)
+    built = plan(data)
+    side_2 = [p for p in built.parts if p.role == "stiffener" and p.zone == "SideLeft-T2"]
     assert len(side_2) == 3
-    assert len([p for p in plan.parts if p.role == "stiffener" and p.zone == "SideLeft-T1"]) > 3  # rule still applies
+    assert len([p for p in built.parts if p.role == "stiffener" and p.zone == "SideLeft-T1"]) > 3  # rule still applies
 
 
 def test_accessories_are_library_items_placed_on_the_panels() -> None:
     """Step 4 (ADR-0007): doors and level indicator nozzles come from the library; no hopper code."""
-    plan = build_plan(HopperCase.load(EXAMPLES / "hopper_synthetic.toml"))
-    openings = sorted(c.target for c in plan.cuts if c.outline is not None)
+    built = plan(raw())
+    openings = sorted(c.target for c in built.cuts if c.outline is not None)
     assert openings == ["EndOutlet-T2", "SideLeft-T2", "SideLeft-T2", "SideRight-T2"]
-    roles = [p.role for p in plan.parts]
+    roles = [p.role for p in built.parts]
     assert roles.count("standard_product") == 2 and roles.count("instrument") == 2
     assert roles.count("nozzle pipe") == 2 and roles.count("flange") == 2 and roles.count("shield plate") == 4
-    regions = {r.id for r in plan.regions}
+    regions = {r.id for r in built.regions}
     assert {"door_side-clearance", "level_1-withdrawal"} <= regions
     # The stiffener at the side door is interrupted around it; both pieces are shorter than the minimum length
     # (the door fills most of the panel height), so it is left out there.
-    names = {p.name for p in plan.parts}
+    names = {p.name for p in built.parts}
     assert "Stiff-SideRight-T2-01" in names and not any(n.startswith("Stiff-SideRight-T2-02") for n in names)
-    assert any("DOORS AND LEVEL PROBES" in n for n in plan.drawing.notes)
+    assert any("DOORS AND LEVEL PROBES" in n for n in built.drawing.notes)
 
 
 def test_a_door_that_does_not_fit_its_panel_is_refused() -> None:
-    data = json.loads(HopperCase.load(EXAMPLES / "hopper_synthetic.toml").model_dump_json())
-    data["components"][0] |= {"panel": "EndOutlet-T1", "u_mm": 684, "v_mm": 600}  # narrow lower end wall
+    data = raw()
+    data["components"][0]["placement"] |= {"part": "EndOutlet-T1", "u_mm": 684, "v_mm": 600}  # narrow lower end wall
     with pytest.raises(ValueError, match="does not fit on EndOutlet-T1"):
-        build_plan(HopperCase.model_validate(data))
+        plan(data)
 
 
 def test_every_panel_with_its_welded_parts_and_every_bracing_frame_is_a_sub_assembly() -> None:
-    plan = build_plan(HopperCase.load(EXAMPLES / "hopper_synthetic.toml"))
-    parts = {p.name: p for p in plan.parts}
-    panels = [p.name for p in plan.parts if p.role == "panel"]
-    assert [a.id for a in plan.assemblies] == [*panels, "Bracing-M1375", "Bracing-P1375"]
-    descriptions = {a.id: a.description for a in plan.assemblies}
+    built = plan(raw())
+    parts = {p.name: p for p in built.parts}
+    panels = [p.name for p in built.parts if p.role == "panel"]
+    assert [a.id for a in built.assemblies] == [*panels, "Bracing-M1375", "Bracing-P1375"]
+    descriptions = {a.id: a.description for a in built.assemblies}
     assert (descriptions["SideLeft-T1"], descriptions["Bracing-P1375"]) == ("Side wall panel, tier 1", "Bracing frame")
     assert parts["Stiff-SideLeft-T1-01"].assembly == parts["Beam-SideLeft-J1"].assembly == "SideLeft-T1"
     assert parts["level_1-pipe"].assembly == "SideLeft-T2"  # welded nozzle of a library item joins its panel
     assert parts["Truss-P1375-web"].assembly == "Bracing-P1375"
-    assert [p.name for p in plan.parts if p.assembly is None] == ["door_side", "door_end", "level_1", "level_2"]
+    assert [p.name for p in built.parts if p.assembly is None] == ["door_side", "door_end", "level_1", "level_2"]

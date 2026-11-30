@@ -1,21 +1,21 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "iaiep:skill:esp.hopper-design:input:0.2.0",
+  "$id": "iaiep:skill:esp.hopper-design:input:0.3.0",
   "title": "ESP hopper design input",
-  "description": "References only. The hopper input set itself is validated by the ESP domain package (iaiep_esp.hopper.inputs.HopperCase).",
+  "description": "References only. The hopper EKM record itself is validated by the platform (iaiep.ekm.model.EkmRecord, composed with its design pattern).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["project_id", "input_set", "domain_package"],
+  "required": ["project_id", "ekm_record", "domain_package"],
   "properties": {
     "project_id": { "type": "string", "minLength": 1 },
-    "input_set": {
+    "ekm_record": {
       "type": "object",
       "additionalProperties": false,
       "required": ["artifact_id", "revision", "schema_id", "schema_version", "classification", "validated_by_engineering_owner"],
       "properties": {
         "artifact_id": { "type": "string", "minLength": 1 },
         "revision": { "type": "string", "minLength": 1 },
-        "schema_id": { "const": "esp.hopper-input-set" },
+        "schema_id": { "const": "iaiep.ekm-record" },
         "schema_version": { "const": 2 },
         "classification": { "enum": ["public", "internal", "confidential", "restricted"] },
         "validated_by_engineering_owner": { "type": "boolean" }

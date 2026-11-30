@@ -9,9 +9,19 @@ surface. The end walls are vertical up to ``end_wall_vertical_height`` and then 
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
-from iaiep_esp.hopper.inputs import HopperParameters
+INPUTS = (
+    "top_length_outside_mm",
+    "top_width_outside_mm",
+    "slot_length_inside_mm",
+    "slot_width_inside_mm",
+    "height_mm",
+    "end_wall_vertical_height_mm",
+    "plate_thickness_mm",
+)
 
 
 @dataclass(frozen=True)
@@ -24,11 +34,14 @@ class KeyValues:
     capacity_m3: float
 
 
-def key_values(p: HopperParameters) -> KeyValues:
-    h, hv, t = p.height_mm.value, p.end_wall_vertical_height_mm.value, p.plate_thickness_mm.value
-    sw, sl = p.slot_width_inside_mm.value, p.slot_length_inside_mm.value
-    side_run = _inner_run(p.top_width_outside_mm.value - sw, h, t)
-    end_run = _inner_run(p.top_length_outside_mm.value - sl, h - hv, t)
+def key_values(values: Mapping[str, Any]) -> KeyValues:
+    """From the given values of a hopper record (the outside top size, the slot, the height, the end wall's
+    vertical part and the plate thickness)."""
+    v = {name: float(values[name]) for name in INPUTS}
+    h, hv, t = v["height_mm"], v["end_wall_vertical_height_mm"], v["plate_thickness_mm"]
+    sw, sl = v["slot_width_inside_mm"], v["slot_length_inside_mm"]
+    side_run = _inner_run(v["top_width_outside_mm"] - sw, h, t)
+    end_run = _inner_run(v["top_length_outside_mm"] - sl, h - hv, t)
     width, length = sw + 2 * side_run, sl + 2 * end_run
     width_hv = sw + (width - sw) * hv / h  # inside width where the end walls start to slope
     valley = math.atan2(h - hv, math.hypot(end_run, (width - width_hv) / 2))

@@ -1,11 +1,11 @@
 # Hopper sizing for the requirement-analysis demo: SYNTHETIC example data (spec D-16).
 # Used with the synthetic case skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1.
 #   uv run iaiep-hopper-size EXTRACTION_DIR --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out DIR
-schema_version = 2
+schema_version = 3
 uuid = "10abc8d8-9dd0-42e0-bb14-6ecbb23d3aab"  # the hopper being sized (not the base case's)
 designations = { product = "-HP1" }
 data_classification = "public"
-base_case = "hopper_synthetic.toml"  # material, profiles, stiffening, supports, drawing standard
+base_record = "hopper_synthetic.toml"  # EKM record: material, sections, stiffening, supports, title block
 
 # ESP sizing results. Customer documents do not give them; in a real project they follow from the ESP code
 # in the TSD and the ESP GA (doc/tsd-hopper-mapping.md Q1, Q2, Q4).

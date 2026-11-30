@@ -12,11 +12,9 @@ All data is synthetic (the hopper example).
 
 ```bash
 # 1. Worker output and identities of the synthetic hopper
-uv run iaiep-hopper domains/esp/examples/hopper_synthetic.toml --out out/p03/hopper
+uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/p03/hopper
 uv run python spikes/ap242/identity_map.py out/p03/identity.json
-uv run python -c "from pathlib import Path; from iaiep_esp.hopper.inputs import HopperCase; \
-from iaiep_esp.hopper.plan import build_plan; Path('out/p03/plan.json').write_text(build_plan(\
-HopperCase.load(Path('domains/esp/examples/hopper_synthetic.toml'))).model_dump_json())"
+cp out/p03/hopper/plan.json out/p03/plan.json
 
 # 2. What the worker writes today (independent Part 21 parser, no Open CASCADE)
 uv run python spikes/ap242/inspect_step.py out/p03/hopper/hopper.step --plan out/p03/plan.json

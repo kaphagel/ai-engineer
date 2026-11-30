@@ -1,14 +1,14 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-11-30 (plan step 1 done: the hopper is an EKM record built by `iaiep-build`, ADR-0007 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (110 unit, 2 integration); the reference hopper runs with 85 checks, 0 failed; the synthetic casing with 48 checks, 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (113 unit, 2 integration); the reference hopper runs with 93 checks, 0 failed; the synthetic casing with 51 checks, 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-29, evening): drawing set plan, hopper restructure step 1 started
+## Where we left off (session 2026-11-30): plan step 1 done, next step 2 (drawing set)
 
 **Product-owner goal (29 Nov):** complete the drawing creation system, get the hopper drawing set correct against the reference, then apply the same system to a new subsystem with data only. This brings Phase 4 CAD work forward while Phase 1 is built; requirement analysis and TSD work stay frozen.
 
@@ -27,7 +27,7 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 ### The plan
 
-1. **Hopper restructure (in progress, nothing changed yet after `eb7cc77`).** The hopper becomes a normal EKM record built by `iaiep-build`, like the casing; the hopper input format and its converter are removed. Remaining hopper code is only verification. Details below.
+1. **Hopper restructure: done (30 Nov).** The hopper is a normal EKM record built by `iaiep-build`, like the casing; the hopper input format, its converter and `iaiep-hopper` are removed. Remaining hopper code is only verification (`iaiep_esp.hopper.checks`, registered per pattern) and sizing. Summary in ADR-0007 "Progress" (2026-11-30).
 2. **Drawing set, one ADR-0016 item at a time**, each compared with the reference drawing:
    0. **one model, many drawings (D-15 to D-17):** nested sub-assemblies (ADR-0015 amendment), a drawing scope per document (record, sub-assembly or part), one PDF per scope generated from the same model, parts lists showing direct children with their drawing numbers, a generated drawing register and delivery list. The ESP-level general arrangement waits for subsystem interfaces (G-4).
    1. several sheets; section and detail views with their own scales (D-1, D-4, D-5); which sections and details is data in the pattern
@@ -38,17 +38,13 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 4. **F-1 review** of the hopper drawing set against the reference with a checklist (product owner or engineering owner); corrections in data only.
 5. **Next subsystem: Sub1002-1 casing walls** (reference drawings available; the synthetic casing already builds without casing code). What it lacks shows which general pieces are missing. Other Sub1002 parts (hot roof, insulator compartments, primary structure) probably need new capabilities.
 
-### Step 1 working notes (hopper restructure)
+### Step 1 result (hopper restructure, 30 Nov)
 
-What runs today: `iaiep-hopper` loads `HopperCase` (`iaiep_esp/hopper/inputs.py`), converts it to an EKM record (`ekm.py`: field mapping plus the `hopper-trough` pattern), builds with the general builder (`plan.py`), then adds the hopper key-value checks and the reference comparison (`cli.py`). Target:
-
-- **Pattern reference in the EKM record (general):** a record may name a pattern (`pattern = "…"`); the loader merges the pattern's elements, components, rule packages and drawing layout before validation and records which pattern was used (provenance), so a written `ekm.json` reloads without the pattern. `iaiep-build --patterns DIR`. The pattern file needs an ID and revision.
-- **Convert the records once with the existing converter**, then hand-tidy and comment: `domains/esp/examples/hopper_synthetic.toml` (also the sizing base case, `hopper_sizing_synthetic.toml` `base_case`), and locally the confidential `data/reference/esp-project/hopper_case.toml` (never committed). Before deleting the converter, prove the new records give identical plans: `domains/esp/tests/golden/hopper_plans.json` (its `changes` are written against `HopperCase` and must be rewritten as EKM parameter changes), and the integration test.
-- **Keep the input-set safeguards, as data or general checks:** tier heights positive and filling the height (constraint `tiers-fill-height` exists), slot smaller than the top, end wall vertical part below the height → constraints in `esp.hopper-shell`; brackets and column bracing need supports, struts at existing joints, bracket depth below the top tier, one stiffener layout per wall and tier, extension counts per joint → constraints in `esp.hopper-structure` or capability errors; referenced sections exist and have the kind a capability needs → a general builder check (today a missing section fails with a bare `KeyError`).
-- **Hopper verification as a plug-in:** `key_values.py` reads EKM values instead of `HopperParameters`; key-value and measured-value checks are registered by the ESP package (entry point, selected by the record's pattern) and run by `iaiep-build`. The reference comparison (`reference.py`) stays, reading density and plate thickness from the record; offered through the same plug-in or `--reference`.
-- **Callers to update:** `iaiep_esp.services` (CAD → `iaiep.cad.cli`; verification rebuilds the plan from the record; sizing summary from the record), `sizing.py` (writes an EKM record instead of `case.json`; the workflow `config/workflows/esp-hopper.toml` and its tests use that name), `domains/esp/pyproject.toml` scripts (`iaiep-hopper` goes), tests (`test_hopper_ekm.py`, `test_hopper_inputs.py` → constraint tests, `test_hopper_sizing.py`, `tests/integration/test_hopper_pipeline.py`, `tests/unit/test_work.py`), `spikes/ap242/identity_map.py` and its README, `spikes/ekm-store/graph_export.py`, `README.md`, `.github/skills/freecad-worker/SKILL.md`, skill `esp.hopper-design` (tools table and input schema; version bump), ADR-0007 progress note.
-- **Careful:** `skills/engineering/requirement-analysis/SKILL.md` line 83 names `HopperCase` as an example. Any text change to that skill changes local-model behaviour and needs a live evaluation (about 15 min on Ollama); change it only together with such a run.
-- Verify: `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`, then `uv run pytest -m integration` (worker image `iaiep-freecad-worker:dev`), then the reference hopper locally with its reference comparison.
+- `iaiep-build RECORD --out DIR` loads the content of the record's domain by itself (entry point `iaiep.content`); `--library data/reference/library` adds the confidential company items, `--reference FILE` the reference comparison. A record may name a pattern (`pattern = "esp.hopper-trough"`); the domain checks for that pattern run automatically (entry point `iaiep.verification`).
+- The local confidential reference record is `data/reference/esp-project/hopper_record.toml` (converted once from `hopper_case.toml`, which is kept only for history; never commit either).
+- Proven identical to the old route: synthetic plan and drawing (192 parts), reference geometry signature, key values and the 38 reference differences; only 5 new constraint checks added (unapproved).
+- **Not changed on purpose:** `skills/engineering/requirement-analysis/SKILL.md` line 83 still names `HopperCase` as an example of a target schema. Any text change to that skill changes local-model behaviour and needs a live evaluation (about 15 min on Ollama); change it only together with such a run.
+- **Open questions for the product owner:** which reference revision is valid for the hopper (the drawings used, or the later revisions in the zips of 5 Sep and 17 Oct 2025 in the hopper folder); whether to record the ESP-assembly recommendations (reference frames and interfaces in records now, an assembly ADR with the casing step, an analysis-model ADR later).
 
 ## Earlier: session 2026-11-29 (day): Phase 1 started
 
@@ -132,7 +128,7 @@ C=skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1
 uv run iaiep-tsd-extract $C/case.json --out out/demo/extract \
     --replay tests/evaluation/requirement-analysis/tsd-synthetic-1/run-2026-11-23.record.json
 uv run iaiep-hopper-size out/demo/extract --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out out/demo/case
-uv run iaiep-hopper out/demo/case/case.json --out out/demo/hopper
+uv run iaiep-build out/demo/case/ekm_record.json --out out/demo/hopper
 ```
 
 - Result: 7600 × 3800 × 3600 mm, 3 tiers of 1200 mm, 6 mm plate from the specification; the engineer's "sticky dust" decision raises the valley angle to 60° and the height from 3000 to 3600 mm. 77 checks, 0 failed (2 against unapproved criteria).
@@ -208,8 +204,8 @@ export UV_LINK_MODE=copy
 uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
 docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # after any worker change
 uv run pytest -m integration
-uv run iaiep-hopper domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
-uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
+uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
+uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
     --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
 ```
 
@@ -348,8 +344,8 @@ Run:
 
 ```bash
 docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad
-uv run iaiep-hopper domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
-uv run iaiep-hopper data/reference/esp-project/hopper_case.toml \
+uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
+uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
     --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
 ```
 

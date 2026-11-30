@@ -3,7 +3,7 @@
 # example a support grid read from a drawing) always wins over the rule.
 schema_version = 1
 id = "esp.hopper-structure"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Hopper structure"
 description = "Support grid and column lines, top beam splits, bracing positions and tier beam end extensions."
 source = "prototype draft rule (ADR-0007), construction of ADR-0004"
@@ -73,3 +73,19 @@ description = "Top of the column plates, above the hopper top."
 output = "support_top_level_mm"
 unit = "mm"
 expression = "height_mm + column_plate_top_above_top_mm"
+
+[[rules]]
+id = "tier-beam-extensions-per-joint"
+type = "constraint"
+description = "One tier beam end extension per tier joint on each wall kind (when given per joint)."
+expression = "len(tier_beam_side_extensions_mm) == len(tier_joints_mm) and len(tier_beam_end_extensions_mm) == len(tier_joints_mm)"
+applies_if = "has_tier_beams"
+source = "geometric consistency"
+
+[[rules]]
+id = "bracket-within-top-tier"
+type = "constraint"
+description = "The support brackets end above the bottom of the top tier."
+expression = "bracket_depth_mm < tier_heights_mm[-1]"
+applies_if = "has_brackets"
+source = "geometric consistency"

@@ -10,7 +10,6 @@ dependencies = [
 ]
 
 [project.scripts]
-iaiep-hopper = "iaiep_esp.hopper.cli:main"
 iaiep-hopper-size = "iaiep_esp.hopper.sizing:main"
 iaiep-tsd = "iaiep_esp.tsd.cli:main"
 iaiep-tsd-extract = "iaiep_esp.tsd.extract:main"
@@ -20,6 +19,14 @@ iaiep-tsd-extract = "iaiep_esp.tsd.extract:main"
 "esp.hopper-sizing" = "iaiep_esp.services:hopper_sizing"
 "esp.hopper-cad" = "iaiep_esp.services:hopper_cad"
 "esp.hopper-verification" = "iaiep_esp.services:hopper_verification"
+
+# The ESP content (rules, library, policies, patterns) iaiep-build loads for records with domain = "esp".
+[project.entry-points."iaiep.content"]
+esp = "iaiep_esp.content:DIRECTORIES"
+
+# Domain checks iaiep-build runs for records composed from a pattern (name = pattern ID).
+[project.entry-points."iaiep.verification"]
+"esp.hopper-trough" = "iaiep_esp.hopper.checks:verify"
 
 [tool.uv.sources]
 iaiep = { workspace = true }

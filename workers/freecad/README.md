@@ -12,7 +12,7 @@ The build writes FreeCAD's user preferences (`configure_freecad.py`) and fails i
 
 ## Run
 
-Normally through the platform (`uv run iaiep-hopper ...`, see `iaiep.cad.worker`). A job runs in two phases (`run_job.sh`):
+Normally through the platform (`uv run iaiep-build ...`, see `iaiep.cad.worker`). A job runs in two phases (`run_job.sh`):
 
 1. `freecadcmd main.py`: model, measurements, BOM, flat-pattern DXF, drawing page and drawing checks, STEP AP242, FCStd.
 2. `freecad export_pdf.py` (Qt offscreen): opens the saved model and exports the drawing PDF.

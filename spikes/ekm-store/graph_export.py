@@ -1,6 +1,6 @@
 """Spike P0-4: the hopper's EKM record as a dependency graph (platform side).
 
-    uv run python spikes/ekm-store/graph_export.py CASE.json EXTRACTION_RESULT.json OUT_DIR [--copies N]
+    uv run python spikes/ekm-store/graph_export.py RECORD.json EXTRACTION_RESULT.json OUT_DIR [--copies N]
 
 Nodes: record, elements, components, parts (with UUIDs), parameters (with status), rules, library items, drawing
 dimensions, requirements (extracted fields) and source documents. Edges point from a node to what it depends on:
@@ -19,11 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from iaiep.cad.build import build
-from iaiep.ekm.library import find_items
-from iaiep.ekm.model import EXPRESSION_PREFIX
+from iaiep.ekm.model import EXPRESSION_PREFIX, EkmRecord, derive
 from iaiep.rules.expressions import parse
-from iaiep_esp.hopper.ekm import LIBRARY, derived_ekm
-from iaiep_esp.hopper.inputs import HopperCase
+from iaiep_esp.content import esp_content
 
 EXTRACTION = re.compile(r"extraction: ([a-z_.]+) ")
 
@@ -51,9 +49,10 @@ def element_names(value: Any, known: set[str]) -> set[str]:
     return set()
 
 
-def graph(case_path: Path, result_path: Path) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
-    ekm, _ = derived_ekm(HopperCase.load(case_path))
-    built = build(ekm, find_items(LIBRARY))
+def graph(record_path: Path, result_path: Path) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
+    content = esp_content()
+    ekm, _ = derive(EkmRecord.load(record_path, content.patterns), content.packages)
+    built = build(ekm, content.library)
     result = json.loads(result_path.read_text(encoding="utf-8"))
     rec = str(ekm.uuid)
     nodes: dict[str, dict[str, Any]] = {}
@@ -127,12 +126,12 @@ def copies(nodes: list[dict[str, Any]], edges: list[tuple[str, str, str]], n: in
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("case", type=Path)
+    ap.add_argument("record", type=Path)
     ap.add_argument("result", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--copies", type=int, default=1)
     args = ap.parse_args()
-    nodes, edges = graph(args.case, args.result)
+    nodes, edges = graph(args.record, args.result)
     nodes, edges = copies(nodes, edges, args.copies)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "nodes.json").write_text(json.dumps(nodes), encoding="utf-8")

@@ -1,22 +1,23 @@
 """ESP services that the organisation's agents run (ADR-0014). Registered as entry points ``iaiep.services``.
 
 The services wrap the existing pipeline: requirement analysis (the skill, on the configured model or replaying a
-record), hopper sizing, the CAD pipeline on the FreeCAD worker, and an independent verification that rebuilds the
-plan from the input set and checks the delivered files against it, without using the CAD run's own checks.
+record), hopper sizing (an EKM record naming the pattern esp.hopper-trough), the general CAD build ``iaiep-build`` on
+the FreeCAD worker, and an independent verification that rebuilds the plan from the record and checks the delivered
+files against it, without using the CAD run's own checks.
 """
 
 import json
 import logging
 from importlib.metadata import version
 
+from iaiep.cad import cli as build_cli
 from iaiep.cad.checks import run_checks
 from iaiep.checks import CheckStatus
+from iaiep.ekm.model import EkmRecord
 from iaiep.work.engine import sha256
 from iaiep.work.services import ServiceContext, ServiceResult, files_in
-from iaiep_esp.hopper import cli as hopper_cli
+from iaiep_esp.content import esp_content
 from iaiep_esp.hopper import sizing
-from iaiep_esp.hopper.inputs import HopperCase
-from iaiep_esp.hopper.plan import build_plan
 from iaiep_esp.tsd import extract
 
 log = logging.getLogger(__name__)
@@ -55,32 +56,34 @@ def hopper_sizing(ctx: ServiceContext) -> ServiceResult:
     extraction = ctx.inputs["intake/result.json"].parent
     code = sizing.main([str(extraction), "--sizing", str(ctx.path("sizing")), "--out", str(ctx.workdir)])
     outputs = files_in(ctx.workdir)
-    if code != 0 or "case.json" not in outputs:
+    if code != 0 or sizing.RECORD_FILE not in outputs:
         return ServiceResult(ok=False, outputs=outputs, message=f"sizing failed (exit code {code})", version=PACKAGE)
-    case = HopperCase.load(outputs["case.json"])
-    p = case.parameters
+    record = json.loads(outputs[sizing.RECORD_FILE].read_text(encoding="utf-8"))
+    p = record["parameters"]
     return ServiceResult(
         ok=True,
         outputs=outputs,
         summary={
-            "height_mm": p.height_mm.value,
-            "tiers_mm": p.tier_heights_mm.value,
-            "plate_thickness_mm": p.plate_thickness_mm.value,
-            "hopper_uuid": str(case.uuid),
+            "height_mm": p["height_mm"]["value"],
+            "tiers_mm": p["tier_heights_mm"]["value"],
+            "plate_thickness_mm": p["plate_thickness_mm"]["value"],
+            "hopper_uuid": record["uuid"],
         },
         version=PACKAGE,
     )
 
 
 def hopper_cad(ctx: ServiceContext) -> ServiceResult:
-    """The hopper pipeline on the FreeCAD worker: model, drawing, flat patterns, STEP and the CAD run's checks."""
-    code = hopper_cli.main([str(ctx.inputs["design/case.json"]), "--out", str(ctx.workdir)])
+    """The general build on the FreeCAD worker: model, drawing, flat patterns, STEP and the CAD run's checks,
+    including the hopper verification registered for the pattern."""
+    record = ctx.inputs[f"design/{sizing.RECORD_FILE}"]
+    code = build_cli.main([str(record), "--out", str(ctx.workdir)])
     outputs = files_in(ctx.workdir)
     if "report.json" not in outputs:
         return ServiceResult(ok=False, outputs=outputs, message=f"no CAD result (exit code {code})", version=PACKAGE)
     report = json.loads(outputs["report.json"].read_text(encoding="utf-8"))
     failed = [c["id"] for c in report["checks"] if c["status"] == CheckStatus.FAIL]
-    gen, tpl = report["generator"], report["worker_template"]
+    gen, tpl = report["builder"], report["worker_template"]
     return ServiceResult(
         ok=code == 0,
         outputs=outputs,
@@ -93,7 +96,7 @@ def hopper_cad(ctx: ServiceContext) -> ServiceResult:
 
 def hopper_verification(ctx: ServiceContext) -> ServiceResult:
     """Independent verification (v4 §11.1): the files the CAD agent delivered are exactly those its run reported,
-    and they pass the general checks against a plan rebuilt here from the input set."""
+    and they pass the general checks against a plan rebuilt here from the record."""
     cad_dir = ctx.inputs["cad/result.json"].parent
     report = json.loads(ctx.inputs["cad/report.json"].read_text(encoding="utf-8"))
     findings = []
@@ -101,7 +104,9 @@ def hopper_verification(ctx: ServiceContext) -> ServiceResult:
         path = cad_dir / name
         if not path.is_file() or sha256(path) != digest:
             findings.append(f"{name}: differs from the CAD run's record")
-    plan = build_plan(HopperCase.load(ctx.inputs["design/case.json"]))
+    content = esp_content()
+    ekm = EkmRecord.load(ctx.inputs[f"design/{sizing.RECORD_FILE}"], content.patterns)
+    _, plan = build_cli.plan_for(ekm, content)
     result = json.loads(ctx.inputs["cad/result.json"].read_text(encoding="utf-8"))
     checks = run_checks(plan, result, cad_dir)
     findings += [f"{c.id}: {c.detail}" for c in checks if c.failed]

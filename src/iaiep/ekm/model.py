@@ -17,6 +17,7 @@ import json
 import re
 import tomllib
 import uuid
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -27,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from iaiep.designation import Aspect, Designations, join, syntax_errors
 from iaiep.rules.engine import Evaluation, evaluate_rules
 from iaiep.rules.expressions import Value, evaluate, parse
-from iaiep.rules.model import NAME, RulePackage
+from iaiep.rules.model import NAME, VERSION, RulePackage
 
 EKM_SCHEMA_VERSION = 2
 EXPRESSION_PREFIX = "="
@@ -208,6 +209,8 @@ class EkmRecord(_Model):
     designation_policy: str | None = None  # policy ID the designation codes are checked against
     domain: str
     data_classification: str = Field(pattern="^(public|internal|confidential|restricted)$")
+    # The pattern the record was composed from, as id@version (provenance; see ``compose``).
+    based_on: str | None = None
     rule_packages: list[str] = []  # package IDs
     parameters: dict[str, Parameter]
     sections: dict[str, Section] = {}  # catalogue of rolled sections used by the elements
@@ -280,26 +283,80 @@ class EkmRecord(_Model):
         ]
 
     @classmethod
-    def load(cls, path: Path) -> "EkmRecord":
-        if path.suffix == ".json":
-            return cls.model_validate(json.loads(path.read_text(encoding="utf-8")))
-        with path.open("rb") as fh:
-            return cls.model_validate(tomllib.load(fh))
+    def load(cls, path: Path, patterns: Mapping[str, "Pattern"] | None = None) -> "EkmRecord":
+        """A record from TOML or JSON. A record that names a ``pattern`` is composed with it (``compose``)."""
+        try:
+            return cls.compose(read_record(path), patterns)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+
+    @classmethod
+    def compose(cls, data: Mapping[str, Any], patterns: Mapping[str, "Pattern"] | None = None) -> "EkmRecord":
+        """The record of ``data``. If it names a pattern, the pattern's elements, components and rule packages come
+        before the record's own, its drawing layout applies unless the record has one, and ``based_on`` records the
+        pattern and its version. The composed record no longer names the pattern, so it reloads without it."""
+        if PATTERN_KEY not in data:
+            return cls.model_validate(data)
+        name = data[PATTERN_KEY]
+        if patterns is None:
+            raise ValueError(f"the record uses pattern {name!r}: give the pattern directory")
+        if name not in patterns:
+            raise ValueError(f"pattern {name!r} not found")
+        p = patterns[name]
+        merged = {k: v for k, v in data.items() if k != PATTERN_KEY}
+        merged["elements"] = [*p.elements, *data.get("elements", [])]
+        merged["components"] = [*p.components, *data.get("components", [])]
+        merged["rule_packages"] = list(dict.fromkeys([*p.rule_packages, *data.get("rule_packages", [])]))
+        if merged.get("drawing_layout") is None:
+            merged["drawing_layout"] = p.drawing_layout
+        merged["based_on"] = p.ref
+        return cls.model_validate(merged)
+
+
+PATTERN_KEY = "pattern"
+
+
+def read_record(path: Path) -> dict[str, Any]:
+    """The raw data of a record file (TOML or JSON), before it is composed or validated."""
+    if path.suffix == ".json":
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return data
+    with path.open("rb") as fh:
+        return tomllib.load(fh)
 
 
 class Pattern(_Model):
-    """A reusable design pattern (v4 AD-10): elements and components with the rule packages they
-    need, merged into an EKM. An optional starting point; the EKM may also be composed without one."""
+    """A reusable design pattern (v4 AD-10): elements and components with the rule packages they need and a
+    drawing layout. A record names it with ``pattern = "<id>"`` (``EkmRecord.compose``); a record may also be
+    composed without one."""
 
+    id: str = Field(pattern=r"^[a-z0-9-]+\.[a-z0-9-]+$")
+    version: str = Field(pattern=VERSION)
+    description: str = Field(min_length=1)
     rule_packages: list[str] = []
     elements: list[Element] = []
     components: list[Component] = []
     drawing_layout: DrawingLayout | None = None
 
+    @property
+    def ref(self) -> str:
+        return f"{self.id}@{self.version}"
+
     @classmethod
     def load(cls, path: Path) -> "Pattern":
         with path.open("rb") as fh:
             return cls.model_validate(tomllib.load(fh))
+
+
+def find_patterns(directory: Path) -> dict[str, Pattern]:
+    """Every pattern below ``directory`` (``*.toml``), by ID."""
+    found: dict[str, Pattern] = {}
+    for path in sorted(directory.rglob("*.toml")):
+        pattern = Pattern.load(path)
+        if pattern.id in found:
+            raise ValueError(f"pattern {pattern.id} defined twice")
+        found[pattern.id] = pattern
+    return found
 
 
 def derive(ekm: EkmRecord, packages: dict[str, RulePackage]) -> tuple[EkmRecord, Evaluation]:

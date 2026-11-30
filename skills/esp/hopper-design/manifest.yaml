@@ -1,7 +1,7 @@
 # IAIEP skill manifest (v4 §8.3, Appendix C.5). name and description live in SKILL.md.
 skill_id: esp.hopper-design
 display_name: ESP Hopper Design
-version: 0.4.1
+version: 0.5.0
 status: draft
 
 owner:
@@ -23,8 +23,8 @@ scope:
     - approving_rules_or_criteria
 
 triggers:
-  - validated_hopper_input_set
-  - hopper_input_rule_or_calculation_changed
+  - validated_hopper_ekm_record
+  - hopper_record_rule_or_calculation_changed
 
 inputs:
   schema: schemas/input.schema.json
@@ -32,27 +32,27 @@ inputs:
 outputs:
   schema: schemas/output.schema.json
   artifact_types:
-    - resolved_input_set
+    - ekm_record
     - calculation
     - cad_operation_plan
     - assumption_and_risk_record
 
 dependencies:
   schemas:
-    - id: esp.hopper-input-set
-      version: ">=2,<3"            # iaiep_esp.hopper.inputs.CASE_SCHEMA_VERSION
+    - id: iaiep.ekm-record
+      version: ">=2,<3"            # iaiep.ekm.model.EKM_SCHEMA_VERSION
   domain_packages:
     - id: esp
       version: ">=0.1.0,<0.2.0"    # domains/esp (iaiep-esp)
   skills: []
   services:
     - id: cad.template.weldment
-      version: ">=0.4.0,<0.5.0"    # executes the operation plan (workers/freecad, ADR-0005, ADR-0007)
+      version: ">=0.5.0,<0.6.0"    # executes the operation plan (workers/freecad, ADR-0005, ADR-0007)
 
 tools:
   allowed:
     - artifact.read
-    - esp.hopper.validate_input_set
+    - esp.hopper.validate_ekm_record
     - esp.hopper.build_ekm_record
     - esp.hopper.key_values
     - esp.hopper.build_operation_plan
@@ -74,7 +74,7 @@ permissions:
 procedure:
   entrypoint: SKILL.md
   stop_on:
-    - input_set_invalid
+    - ekm_record_invalid
     - design_criterion_not_met
     - required_input_missing
     - domain_package_version_mismatch
@@ -82,7 +82,7 @@ procedure:
 verification:
   required:
     - output_schema_valid
-    - resolved_input_set_valid_and_idempotent
+    - derived_ekm_record_valid_and_idempotent
     - every_rule_value_reported
     - every_design_criterion_reported
     - repeatable_with_identical_inputs

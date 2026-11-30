@@ -3,7 +3,7 @@
 # a change here is a rule-version change, not a code change.
 schema_version = 1
 id = "esp.hopper-shell"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Hopper shell"
 description = "Inner surface of a trough hopper from the outside top size, the slot and the end wall's vertical part; sections and tier joints for the shell capability; wall slopes and valley angle."
 source = "prototype draft rule (ADR-0007), construction of ADR-0004"
@@ -110,6 +110,27 @@ id = "tiers-fill-height"
 type = "constraint"
 description = "The tier heights add up to the hopper height."
 expression = "abs(sum(tier_heights_mm) - height_mm) < 0.001"
+source = "geometric consistency"
+
+[[rules]]
+id = "tiers-positive"
+type = "constraint"
+description = "Every tier has a positive height."
+expression = "min(tier_heights_mm) > 0"
+source = "geometric consistency"
+
+[[rules]]
+id = "slot-within-top"
+type = "constraint"
+description = "The slot is shorter and narrower than the top."
+expression = "slot_length_inside_mm < top_length_outside_mm and slot_width_inside_mm < top_width_outside_mm"
+source = "geometric consistency"
+
+[[rules]]
+id = "end-wall-vertical-below-top"
+type = "constraint"
+description = "The vertical part of the end walls ends below the top."
+expression = "end_wall_vertical_height_mm < height_mm"
 source = "geometric consistency"
 
 [[rules]]

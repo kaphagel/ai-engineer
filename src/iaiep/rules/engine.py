@@ -95,7 +95,13 @@ def evaluate_rules(packages: Iterable[RulePackage], given: Mapping[str, Value]) 
         if rule.applies_if is not None and not _run(rule, rule.applies_if, result.values):
             result.skipped.append(rule.ref)
             continue
-        value, iterations = _derive(rule, result.values)
+        try:
+            value, iterations = _derive(rule, result.values)
+        except RuleError as exc:
+            broken = _broken_by_given(constraints, given)
+            if broken:
+                raise RuleError(f"{exc}; the given values break: {'; '.join(broken)}") from exc
+            raise
         result.values[output] = value
         result.derived[output] = Derived(
             output, value, rule.unit or "", rule.ref, package.ref, tuple(sorted(inputs(rule))), iterations
@@ -136,6 +142,22 @@ def inputs(rule: Rule) -> set[str]:
     if rule.type == "solve":
         names.discard(SOLVE_UNKNOWN)
     return names
+
+
+def _broken_by_given(constraints: Iterable[tuple[Rule, RulePackage]], given: Mapping[str, Value]) -> list[str]:
+    """Constraints that the given values alone already break: the likely reason a derivation failed."""
+    broken = []
+    for rule, _ in constraints:
+        if rule.expression is None or not inputs(rule) <= set(given):
+            continue
+        try:
+            if rule.applies_if is not None and not evaluate(rule.applies_if, given):
+                continue
+            if not evaluate(rule.expression, given):
+                broken.append(f"{rule.ref} ({rule.description})")
+        except ExpressionError:
+            continue
+    return broken
 
 
 def run_tests(package: RulePackage) -> list[str]:

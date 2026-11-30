@@ -12,16 +12,16 @@ from pathlib import Path
 
 from iaiep.cad.build import build
 from iaiep.designation import Aspect
-from iaiep.ekm.library import find_items
-from iaiep_esp.hopper.ekm import LIBRARY, derived_ekm
-from iaiep_esp.hopper.inputs import HopperCase
+from iaiep.ekm.model import EkmRecord, derive
+from iaiep_esp.content import esp_content
 
-CASE = Path(__file__).parents[2] / "domains" / "esp" / "examples" / "hopper_synthetic.toml"
+RECORD = Path(__file__).parents[2] / "domains" / "esp" / "examples" / "hopper_synthetic.toml"
 
 
 def main() -> None:
-    ekm, _ = derived_ekm(HopperCase.load(CASE))
-    built = build(ekm, find_items(LIBRARY))
+    content = esp_content()
+    ekm, _ = derive(EkmRecord.load(RECORD, content.patterns), content.packages)
+    built = build(ekm, content.library)
     owners = {o.id: o for o in [*ekm.elements, *ekm.components]}
     parts = {p.name: p for p in built.parts}
     out = {

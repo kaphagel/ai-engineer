@@ -69,6 +69,21 @@ class Context:
     profiles: list[Profile | Tube] = field(default_factory=list)
     fittings: list[Plate] = field(default_factory=list)
 
+    def section(self, name: str) -> CatalogueSection:
+        if name not in self.catalogue:
+            raise ValueError(f"section {name!r} is not in the record's [sections]")
+        return self.catalogue[name]
+
+    def shell(self, element: str) -> Shell:
+        if element not in self.shells:
+            raise ValueError(f"host {element!r} is not a shell built by an earlier element")
+        return self.shells[element]
+
+    def stub_section(self, element: str) -> CatalogueSection:
+        if element not in self.stub_sections:
+            raise ValueError(f"columns {element!r}: no column stubs built by an earlier element of that name")
+        return self.section(self.stub_sections[element])
+
 
 # --- edge members ----------------------------------------------------------------------------------
 
@@ -79,7 +94,7 @@ def edge_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     extensions (joints: list per division, bottom first; top: one value) and optionally splits (positions along
     the member from its middle), each by plate kind; role, mark_prefix, description, name (format with {wall},
     {tier}, {suffix}), zone_label (format with {kind}, {tier})."""
-    shell = ctx.shells[args["host"]]
+    shell = ctx.shell(args["host"])
     t = shell.thickness
     hosts = ctx.member_hosts.setdefault(eid, set())
     profiles, extensions = args["profiles"], args["extensions"]
@@ -110,7 +125,7 @@ def edge_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                 highest[p.wall] = p
         for panel in highest.values():
             name = profiles[panel.kind]
-            section = ctx.catalogue[name]
+            section = ctx.section(name)
             ext = float(extensions[panel.kind])
             cuts = sorted(float(x) for x in splits.get(panel.kind, []))
             edge, along = _top_edge(panel)
@@ -140,7 +155,7 @@ def _add_member(
     length: float,
     suffix: str,
 ) -> None:
-    section = ctx.catalogue[section_name]
+    section = ctx.section(section_name)
     ctx.profiles.append(
         Profile(
             name=str(args["name"]).format(wall=panel.wall, tier=panel.tier, suffix=suffix),
@@ -174,11 +189,18 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     interrupt_margin_mm and min_length_mm: members are interrupted where they cross a component placed on the
     plate (with this margin), pieces shorter than min_length_mm are left out; role, mark_prefix, description,
     name (format with {plate}, {k}; interrupted members get -1, -2), zone_label."""
-    shell = ctx.shells[args["host"]]
+    shell = ctx.shell(args["host"])
     t = shell.thickness
     over = set().union(*(ctx.member_hosts.get(e, set()) for e in args.get("extend_over", [])))
     explicit = [lay for lay in args["layouts"] if "tier" in lay]
     by_position = [lay for lay in args["layouts"] if "position" in lay]
+    for keys, what in (
+        ([(lay["kind"], int(lay["tier"])) for lay in explicit], "tier"),
+        ([(lay["kind"], lay["position"]) for lay in by_position], "position"),
+    ):
+        twice = sorted({k for k in keys if keys.count(k) > 1})
+        if twice:
+            raise ValueError(f"{eid}: two layouts for the same plate kind and {what}: {twice}")
     given = {(lay["kind"], int(lay["tier"])) for lay in explicit}
     resolved = [(lay, int(lay["tier"])) for lay in explicit]
     for tier in range(1, shell.tiers + 1):
@@ -223,7 +245,7 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                 if bottom >= top_end:
                     raise ValueError(f"{panel.name}: member {k} has no length")
                 heel = _add(mid_top, _add(_scale(across, offset), _scale(panel.normal, t)))
-                section = ctx.catalogue[profile]
+                section = ctx.section(profile)
                 # Across the member: the leg on the plate runs from the heel to the side `across` points to.
                 band = (offset - section.web_thickness_mm / 2, offset + section.width_mm - section.web_thickness_mm / 2)
                 segments = _interrupt(
@@ -320,14 +342,14 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     cap_plate_mm and cap_offset_mm (moved outwards along the host's normal) by host kind; base_plate_mm;
     material; density_kg_m3; names (formats with {tag}); stub role/prefix/description; zone_label.
     The host of a point is the top-tier plate whose outward direction points most towards it."""
-    shell = ctx.shells[args["host"]]
+    shell = ctx.shell(args["host"])
     tops: dict[str, ShellPanel] = {}
     for p in shell.panels:
         if p.tier == shell.tiers and (p.wall not in tops or _top_z(p) > _top_z(tops[p.wall])):
             tops[p.wall] = p
     centre = _centroid2(shell.section_at(shell.levels[-1]))
     section_name = str(args["profile"])
-    section = ctx.catalogue[section_name]
+    section = ctx.section(section_name)
     length, top_level = float(args["length_mm"]), float(args["top_level_mm"])
     points = ctx.points.setdefault(eid, [])
     ctx.stub_sections[eid] = section_name
@@ -402,9 +424,9 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     ``n``, ``z`` (two expressions each), ``size`` ("shape": from the trimmed outline; otherwise [l1, l2]);
     half_width, first_end, keep_on_host (expressions); zone_roles (roles that form the zone others stop below);
     role, description, material, density_kg_m3, name (format with {tag}, {k})."""
-    shell = ctx.shells[args["host"]]
+    shell = ctx.shell(args["host"])
     t_wall = shell.thickness
-    stub = ctx.catalogue[ctx.stub_sections[args["columns"]]]
+    stub = ctx.stub_section(args["columns"])
     stub_outline = section_outline(stub, "centred")
     depth, z_top = float(args["depth_mm"]), float(args["z_top_mm"])
     z_bottom = z_top - depth
@@ -541,14 +563,14 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm);
     zone (formats with {tag}: one zone per position), role, mark_prefix, description, plate_role, plate_description,
     material, density_kg_m3, names (formats with {tag}, {division}, {end}, {part})."""
-    shell = ctx.shells[args["host"]]
+    shell = ctx.shell(args["host"])
     d = _unit(tuple(float(v) for v in args["direction"]))  # type: ignore[arg-type]
     c = _cross(d, UP)  # the axis the positions are measured on
     zone = ""
     divisions = list(shell.bounds[1:-1])
 
     def tube(name: str, profile: str, origin: Vec3, length: float) -> None:
-        section = ctx.catalogue[profile]
+        section = ctx.section(profile)
         ctx.profiles.append(
             Tube(
                 name=name,
@@ -597,6 +619,8 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
         zone = str(args["zone"]).format(tag=tag)
         for strut in args.get("struts", []):
             for division in [strut["division"]] if strut.get("division") is not None else range(1, len(divisions) + 1):
+                if not 1 <= int(division) <= len(divisions):
+                    raise ValueError(f"{eid}: strut at division {division}, but the shell has {len(divisions)}")
                 z = divisions[int(division) - 1] + float(strut.get("level_offset_mm", 0.0))
                 half = reach(s, z) + float(strut["overhang_mm"])
                 projection = float(strut["plate_projection_mm"])
@@ -609,7 +633,7 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                     label = str(args["end_labels"][0 if end > 0 else 1])
                     plate(f"{name}-{label}", s, a0, a0 + length, z - height / 2, z + height / 2, t, (length, height))
         for truss in args.get("trusses", []):
-            section = ctx.catalogue[str(truss["profile"])]
+            section = ctx.section(str(truss["profile"]))
             z_up = shell.levels[-1] - float(truss["upper_below_top_mm"])
             z_low = z_up - float(truss["depth_mm"])
             clearance = float(truss["end_clearance_mm"])

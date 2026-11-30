@@ -1,8 +1,12 @@
 # Design pattern: trough hopper shell (ADR-0007). An optional starting point (v4 AD-10), not a template in
 # code: the elements are built by general capabilities from the parameters and the derived values of the
-# rule packages listed here. Section edges of the rectangles: 0 = -y side, 1 = +x end, 2 = +y side, 3 = -x end.
+# rule packages listed here. A hopper record names it with pattern = "esp.hopper-trough".
+# Section edges of the rectangles: 0 = -y side, 1 = +x end, 2 = +y side, 3 = -x end.
 # Fabrication sub-assemblies (ADR-0015): every panel with what is welded onto it in the workshop ("{zone}": the plate
 # a part stands on), and every bracing frame.
+id = "esp.hopper-trough"
+version = "0.2.0"
+description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
 [[elements]]
