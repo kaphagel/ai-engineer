@@ -99,6 +99,7 @@ class Tube(_Part):
     length_mm: float = Field(gt=0)
     outer_diameter_mm: float = Field(gt=0)
     wall_thickness_mm: float = Field(gt=0)
+    solid: bool = False
 
 
 class BoughtIn(_Part):

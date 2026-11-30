@@ -68,7 +68,10 @@ def profile(part):
 def tube(part):
     r, t, length = part["outer_diameter_mm"] / 2, part["wall_thickness_mm"], part["length_mm"]
     start, axis = V(*part["origin"]), V(*part["direction"])
-    return Part.makeCylinder(r, length, start, axis).cut(Part.makeCylinder(r - t, length, start, axis))
+    outer = Part.makeCylinder(r, length, start, axis)
+    if part.get("solid", False):
+        return outer
+    return outer.cut(Part.makeCylinder(r - t, length, start, axis))
 
 
 def half_space(point, normal, size=1.0e5):

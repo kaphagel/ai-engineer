@@ -98,6 +98,10 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             ident = (ekm.uuid_of(c), ekm.designation_of(c, Aspect.PRODUCT), c.assembly, c.id)
             placed.bought_in = _identify(placed.bought_in, *ident)
             placed.tubes = _identify(placed.tubes, *ident)
+            placed.tubes = [
+                tube.model_copy(update={"assembly": None}) if tube.role == "instrument rod" else tube
+                for tube in placed.tubes
+            ]
             placed.plates = _identify(placed.plates, *ident)
             built.bought_in += placed.bought_in
             component_profiles += placed.tubes

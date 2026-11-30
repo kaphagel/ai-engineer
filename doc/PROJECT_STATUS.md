@@ -44,6 +44,10 @@ The pipe outside the wall, its length and the tilt agree with the reference. Det
 
 Proposed fix (general, data only where possible): (1) the instrument as its own bought-in library item with datasheet values (connection, housing, rod length and diameter, mass), referenced by the stud item; (2) the instrument's part inside the vessel as a rod on the axis, and a general check that a protected part lies under its cover; (3) the cover position and angle bar from the panel drawings, the cover as one bent plate; (4) the stud as weld plate, blind flange, gasket, bolts and socket.
 
+**Progress 30 Nov 2026, evening:** instrument library data now supports optional datasheet fields for housing, connection and sensing rod. The synthetic nozzle declares explicit assumed rod values and the placement capability creates a solid instrument rod into the vessel. A general `model.instrument_rod_protected` check requires every modelled rod to have a shield in the same zone. The reference library item does not invent rod datasheet values; only its existing modelled envelope remains where those values are absent. Profile BOM marks are globally unique, preventing collisions between bracing and instrument rods. Worker template and builder versions are 0.9.0 for this change.
+
+Still to model: the reference cover ridge and angle bar, single bent plate geometry, and weld plate/blind flange/gasket/bolts/socket stud details. These remain blocked by measured/datasheet values and are not guessed.
+
 **Decisions / input needed from the product owner:**
 
 1. The instrument's datasheet values for the order code on the reference general arrangement (rod length and diameter, housing size, mass); they are not decoded from the order code by guessing.

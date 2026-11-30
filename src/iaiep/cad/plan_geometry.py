@@ -84,6 +84,8 @@ def volume(part: Plate | Profile | Tube | BoughtIn, cuts: Sequence[Cut] = ()) ->
     if isinstance(part, Profile):
         return polygon_area(part.outline) * part.length_mm
     r, t = part.outer_diameter_mm / 2, part.wall_thickness_mm
+    if part.solid:
+        return math.pi * r * r * part.length_mm
     return math.pi * (r * r - (r - t) ** 2) * part.length_mm
 
 

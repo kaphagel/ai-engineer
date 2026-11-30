@@ -229,6 +229,31 @@ def place_nozzle(
             extrude=_scale(axis, -inst.length_mm),
         )
     )
+    if inst.rod_length_mm is not None and inst.rod_diameter_mm is not None:
+        if inst.rod_material is None:
+            raise ValueError(f"{name}: instrument rod needs rod_material")
+        placed.tubes.append(
+            Tube(
+                name=f"{name}-instrument-rod",
+                role="instrument rod",
+                zone=zone or host.name,
+                inside_allowed=True,
+                section=Section(
+                    name=f"{inst.designation}-rod",
+                    designation=f"ROD D{inst.rod_diameter_mm:g}",
+                    material=inst.rod_material,
+                    mass_per_m_kg=math.pi * (inst.rod_diameter_mm / 1000) ** 2 / 4 * 7850,
+                ),
+                mark_prefix="R",
+                description="Instrument sensing rod",
+                origin=inner,
+                direction=axis,
+                length_mm=inst.rod_length_mm,
+                outer_diameter_mm=inst.rod_diameter_mm,
+                wall_thickness_mm=inst.rod_diameter_mm,
+                solid=True,
+            )
+        )
     if inst.withdrawal_mm > 0:
         beyond = _add(head, _scale(axis, -inst.length_mm))
         placed.regions.append(

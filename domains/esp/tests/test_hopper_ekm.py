@@ -314,7 +314,14 @@ def test_every_panel_with_its_welded_parts_and_every_bracing_frame_is_a_sub_asse
     assert parts["Stiff-SideLeft-T1-01"].assembly == parts["Beam-SideLeft-J1"].assembly == "SideLeft-T1"
     assert parts["level_1-pipe"].assembly == "SideLeft-T2"  # welded nozzle of a library item joins its panel
     assert parts["Truss-P1375-web"].assembly == "Bracing-P1375"
-    assert [p.name for p in built.parts if p.assembly is None] == ["door_side", "door_end", "level_1", "level_2"]
+    assert [p.name for p in built.parts if p.assembly is None] == [
+        "level_1-instrument-rod",
+        "level_2-instrument-rod",
+        "door_side",
+        "door_end",
+        "level_1",
+        "level_2",
+    ]
 
 
 def test_a_nesting_declaration_must_match_and_may_not_put_a_sub_assembly_in_two_parents() -> None:

@@ -22,7 +22,7 @@ from iaiep.cad.checks import (
 )
 from iaiep.cad.cli import build_plan
 from iaiep.cad.members import distribute
-from iaiep.cad.plan import Assembly, DrawingDefinition, Plan, Plate, letters
+from iaiep.cad.plan import Assembly, DrawingDefinition, Plan, Plate, Section, Tube, letters
 from iaiep.cad.register import drawing_register
 from iaiep.cad.worker import merge_sheets
 from iaiep.checks import CheckStatus
@@ -83,6 +83,55 @@ def test_a_model_that_matches_its_plan_passes(casing: tuple[EkmRecord, Any, Plan
     _, _, plan = casing
     m, signature = measured_as_planned(plan)
     assert failed(model_checks(plan, m, signature)) == []
+
+
+def test_an_instrument_rod_must_be_protected_by_a_shield(casing: tuple[EkmRecord, Any, Plan]) -> None:
+    _, _, plan = casing
+    rod = Tube(
+        name="level-rod",
+        role="instrument rod",
+        zone="SideLeft-T2",
+        inside_allowed=True,
+        section=Section(
+            name="level-rod-section",
+            designation="ROD D20",
+            material="S235",
+            mass_per_m_kg=2.47,
+        ),
+        mark_prefix="R",
+        description="Instrument sensing rod",
+        origin=(0, 0, 100),
+        direction=(0, 1, 0),
+        length_mm=300,
+        outer_diameter_mm=20,
+        wall_thickness_mm=20,
+        solid=True,
+        uuid=uuid.uuid4(),
+    )
+    shield = Plate(
+        name="level-shield",
+        role="shield plate",
+        zone="SideLeft-T2",
+        inside_allowed=True,
+        outline=[(-100, 0, 100), (100, 0, 100), (100, 300, 100), (-100, 300, 100)],
+        extrude=(0, 0, 4),
+        thickness_mm=4,
+        material="S235",
+        density_kg_m3=7850,
+        description="Protective cover plate",
+        bom_size_mm=(300, 200, 4),
+        uuid=uuid.uuid4(),
+    )
+    protected = Plan.model_validate(
+        {**plan.model_dump(), "parts": [*plan.model_dump()["parts"], rod.model_dump(), shield.model_dump()]}
+    )
+    assert "model.instrument_rod_protected" not in failed(
+        model_checks(protected, measured_as_planned(protected)[0], [])
+    )
+    unprotected = protected.model_copy(update={"parts": [p for p in protected.parts if p.name != "level-shield"]})
+    assert "model.instrument_rod_protected" in failed(
+        model_checks(unprotected, measured_as_planned(unprotected)[0], [])
+    )
 
 
 def test_a_moved_stiffener_a_wrong_plate_or_a_missing_part_fails(casing: tuple[EkmRecord, Any, Plan]) -> None:

@@ -15,5 +15,5 @@ density_kg_m3 = 7850
 hole_clearance_mm = 2
 pipe = { designation = "CHS 88.9x3.2", material = "S235JR EN 10025-2", outer_diameter_mm = 88.9, wall_thickness_mm = 3.2, length_mm = 300, mass_per_m_kg = 6.76 }
 flange = { diameter_mm = 200, thickness_mm = 20, material = "S235JR EN 10025-2" }
-instrument = { description = "Level probe (synthetic, bought-in)", designation = "SYN-PROBE", mass_kg = 6, diameter_mm = 120, length_mm = 250, withdrawal_mm = 600 }
+instrument = { description = "Level probe (synthetic, bought-in)", designation = "SYN-PROBE", mass_kg = 6, diameter_mm = 120, length_mm = 250, withdrawal_mm = 600, connection = "synthetic flange connection", housing_diameter_mm = 120, housing_length_mm = 250, rod_length_mm = 300, rod_diameter_mm = 20, rod_material = "S235JR EN 10025-2" }
 shield = { ridge_above_axis_mm = 150, leg_width_mm = 150, length_mm = 500, thickness_mm = 4, opening_angle_deg = 90, material = "S235JR EN 10025-2" }

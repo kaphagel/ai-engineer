@@ -20,7 +20,7 @@ from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.7.0"
+VERSION = "0.9.0"
 
 V = App.Vector
 
@@ -284,9 +284,17 @@ def _profile_bom(profiles, start):
         groups.setdefault((spec["role"], spec["section"]["name"], round(spec["length_mm"])), []).append(pr)
     items = []
     counters = dict.fromkeys(roles, 0)
+    used_marks = set()
     for (role, _, _length), members in sorted(groups.items(), key=lambda kv: (roles.index(kv[0][0]), kv[0][1:])):
         counters[role] += 1
         spec = members[0]["spec"]
+        mark_number = counters[role]
+        mark = f"{spec['mark_prefix']}{mark_number}"
+        while mark in used_marks:
+            mark_number += 1
+            mark = f"{spec['mark_prefix']}{mark_number}"
+        counters[role] = mark_number
+        used_marks.add(mark)
         section = spec["section"]
         zones = {m["spec"]["zone"] for m in members}
         where = f", {spec['zone_label']}" if len(zones) == 1 and spec.get("zone_label") else ""
@@ -295,7 +303,7 @@ def _profile_bom(profiles, start):
             {
                 "item": start + len(items) + 1,
                 "kind": role,
-                "mark": f"{spec['mark_prefix']}{counters[role]}",
+                "mark": mark,
                 "description": f"{spec['description']}{where}",
                 "parts": [m["name"] for m in members],
                 "quantity": len(members),

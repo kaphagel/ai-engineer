@@ -109,6 +109,12 @@ class Instrument(_Model):
     diameter_mm: float = Field(gt=0)  # envelope of the part outside the flange
     length_mm: float = Field(gt=0)
     withdrawal_mm: float = Field(ge=0)  # free length needed outside the envelope to pull the instrument out
+    connection: str | None = None
+    housing_diameter_mm: float | None = Field(default=None, gt=0)
+    housing_length_mm: float | None = Field(default=None, gt=0)
+    rod_length_mm: float | None = Field(default=None, gt=0)
+    rod_diameter_mm: float | None = Field(default=None, gt=0)
+    rod_material: str | None = None
 
 
 class Shield(_Model):

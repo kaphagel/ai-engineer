@@ -140,6 +140,12 @@ NOZZLE = NozzleItem.model_validate(
             "diameter_mm": 120,
             "length_mm": 250,
             "withdrawal_mm": 600,
+            "connection": "synthetic connection",
+            "housing_diameter_mm": 120,
+            "housing_length_mm": 250,
+            "rod_length_mm": 300,
+            "rod_diameter_mm": 20,
+            "rod_material": "S235",
         },
         "shield": {
             "ridge_above_axis_mm": 150,
@@ -156,7 +162,7 @@ NOZZLE = NozzleItem.model_validate(
 def test_a_nozzle_on_an_inclined_axis_has_its_hole_pipe_flange_instrument_and_shield() -> None:
     placed = place_nozzle("stud", NOZZLE, WALL, u=1500, v=1000, tilt_deg=20)
     (hole,) = placed.cuts
-    (pipe,) = placed.tubes
+    pipe = next(p for p in placed.tubes if p.role == "nozzle pipe")
     (probe,) = placed.bought_in
     assert hole.outline is not None and hole.extrude is not None
     # The axis points into the vessel (+y, away from the outer face at y = -5) and 20° downwards.
@@ -168,6 +174,11 @@ def test_a_nozzle_on_an_inclined_axis_has_its_hole_pipe_flange_instrument_and_sh
     assert all(max(p[1] for p in leg.outline) >= -1e-9 for leg in shield)  # inside the vessel (y >= 0)
     assert all(min(p[1] + leg.extrude[1] for p in leg.outline) >= -1e-6 for leg in shield)
     assert probe.mass_kg == 5 and [r.id for r in placed.regions] == ["stud-withdrawal"]
+    rod = next(p for p in placed.tubes if p.role == "instrument rod")
+    assert rod.length_mm == 300 and rod.outer_diameter_mm == 20
+    assert list(rod.direction) == pytest.approx(inward)
+    assert rod.origin[1] == pytest.approx(0)
+    assert volume(rod) == pytest.approx(math.pi * 10**2 * 300)
     assert volume(WALL, placed.cuts) < volume(WALL)
 
 

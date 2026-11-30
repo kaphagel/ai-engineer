@@ -144,7 +144,24 @@ def model_checks(plan: Plan, m: dict[str, Any], signature: Sequence[Sequence[Any
         checks.append(
             _check(f"model.{_slug(role)}", not wrong, detail + (f"; wrong: {wrong[:4]}" if wrong else ""), src)
         )
+    checks += _instrument_protection_checks(plan)
     return checks
+
+
+def _instrument_protection_checks(plan: Plan) -> list[CheckResult]:
+    """An instrument rod that is data in the nozzle item must have a shield in the same vessel zone."""
+    rods = [p for p in plan.parts if isinstance(p, Tube) and p.role == "instrument rod"]
+    if not rods:
+        return []
+    shields = [p for p in plan.parts if isinstance(p, Plate) and p.role == "shield plate"]
+    wrong = [rod.name for rod in rods if not any(shield.zone == rod.zone for shield in shields)]
+    ok = not wrong
+    detail = (
+        f"{len(rods)} instrument rods have a protective shield in the same zone"
+        if ok
+        else f"instrument rods without a protective shield: {wrong}"
+    )
+    return [_check("model.instrument_rod_protected", ok, detail, "model vs plan")]
 
 
 def _opening_checks(plan: Plan, measured: dict[str, list[dict[str, Any]]]) -> list[CheckResult]:
