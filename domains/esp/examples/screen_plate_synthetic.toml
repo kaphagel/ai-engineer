@@ -1,0 +1,161 @@
+# EKM record (ADR-0008): one screen plate of an inlet gas distribution screen. SYNTHETIC example (spec D-16):
+# invented sizes, not a company design. First slice of the inlet screen subsystem (ADR-0017): a channel bent from
+# thin plate with rows of round holes, and two hooks bent back by 180° and welded on at the top. No screen code:
+# the general capability bent_plate builds every part.
+#
+#   uv run iaiep-build domains/esp/examples/screen_plate_synthetic.toml --out out/screen-plate-synthetic
+schema_version = 2
+uuid = "6f4b3c1e-2d7a-4c58-9a0e-5b1d8e2f7a64"
+id = "screen-plate-synthetic"
+designations = { product = "-GS1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+plate_length_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic" }
+plate_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
+plate_bend_radius_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic: inner radius = thickness" }
+web_mm = { value = 300, unit = "mm", status = "specified", source = "synthetic: to the outer sharp corners" }
+flange_mm = { value = 90, unit = "mm", status = "specified", source = "synthetic: along the flange, to the outer sharp corner" }
+flange_bend_deg = { value = 85, unit = "deg", status = "specified", source = "synthetic: flanges at 95° to the web" }
+hole_diameter_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic" }
+hole_rows_mm = { value = [-100, 0, 100], unit = "mm", status = "specified", source = "synthetic: from the web centre" }
+hole_runs = { status = "specified", source = "synthetic: two runs, a gap at mid length", value = [
+  { start = 150, pitch = 120, count = 24 },
+  { start = 3330, pitch = 120, count = 22 },
+] }
+small_hole_diameter_mm = { value = 16, unit = "mm", status = "specified", source = "synthetic" }
+small_holes_u_mm = { value = [3045, 3195], unit = "mm", status = "specified", source = "synthetic: in the gap" }
+hook_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+hook_bend_radius_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+hook_width_mm = { value = 40, unit = "mm", status = "specified", source = "synthetic" }
+hook_leg_mm = { value = 160, unit = "mm", status = "specified", source = "synthetic: straight part on the web" }
+hook_return_mm = { value = 12, unit = "mm", status = "specified", source = "synthetic" }
+hook_centres_mm = { value = [-90, 90], unit = "mm", status = "specified", source = "synthetic: from the web centre" }
+hook_overhang_mm = { value = 50, unit = "mm", status = "specified", source = "synthetic: beyond the plate top" }
+material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
+material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
+# OPEN (ADR-0017): the company's bend rule is not known. K = 0.33 is a rule of thumb for steel bent with an inner
+# radius about equal to the thickness; it sets every developed width and flat pattern. Replace it by the company
+# rule (bend table or K per material, thickness and radius) when the engineering owner gives it (E-02).
+k_factor = { value = 0.33, status = "assumed", source = "concept prototype assumption: company bend rule unknown (ADR-0017, E-02)" }
+
+# The channel: the walk starts at the tip of one flange, runs to the web and bends towards the thickness (the
+# inside of the channel). The web lies along +x with its outer face in the plane y = 0, the flanges point to +y
+# (downstream), and the plate runs up along +z.
+[[elements]]
+id = "plate"
+designations = { product = "-SP1" }
+capability = "bent_plate"
+assembly = "ScreenPlate"
+assembly_description = "Screen plate"
+
+[elements.args]
+name = "ScreenPlate"
+role = "screen plate"
+description = "Screen plate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=plate_thickness_mm"
+inner_radius_mm = "=plate_bend_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=plate_length_mm"
+legs_mm = "=[flange_mm, web_mm, flange_mm]"
+bends_deg = "=[flange_bend_deg, flange_bend_deg]"
+legs_measured = "mould"
+x_axis = "=[cos(radians(-flange_bend_deg)), sin(radians(-flange_bend_deg)), 0]"
+y_axis = "=[-sin(radians(-flange_bend_deg)), cos(radians(-flange_bend_deg)), 0]"
+anchor = { leg = 1, at = [0, 0, 0] }
+holes = [
+  { diameter_mm = "=hole_diameter_mm", leg = 1, across_mm = "=hole_rows_mm", u_mm = "=hole_runs" },
+  { diameter_mm = "=small_hole_diameter_mm", leg = 1, across_mm = "=[hole_rows_mm[0], hole_rows_mm[-1]]", u_mm = "=small_holes_u_mm" },
+]
+
+# Hooks: on the web's outer face (y = 0, the thickness towards -y), running up past the plate top and bent back
+# outwards by 180°. Section in the y-z plane, swept along +x over the hook width.
+[[elements]]
+id = "hook_left"
+designations = { product = "-HK1" }
+capability = "bent_plate"
+assembly = "ScreenPlate"
+
+[elements.args]
+name = "Hook-1"
+role = "hook"
+description = "Hook"
+zone = "ScreenPlate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=hook_thickness_mm"
+inner_radius_mm = "=hook_bend_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=hook_width_mm"
+legs_mm = "=[hook_leg_mm, hook_return_mm]"
+bends_deg = [180]
+x_axis = [0, 0, 1]
+y_axis = [0, -1, 0]
+origin = "=[hook_centres_mm[0] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
+
+[[elements]]
+id = "hook_right"
+designations = { product = "-HK2" }
+capability = "bent_plate"
+assembly = "ScreenPlate"
+
+[elements.args]
+name = "Hook-2"
+role = "hook"
+description = "Hook"
+zone = "ScreenPlate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=hook_thickness_mm"
+inner_radius_mm = "=hook_bend_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=hook_width_mm"
+legs_mm = "=[hook_leg_mm, hook_return_mm]"
+bends_deg = [180]
+x_axis = [0, 0, 1]
+y_axis = [0, -1, 0]
+origin = "=[hook_centres_mm[1] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
+
+[drawing]
+title = "SCREEN PLATE"
+subtitle = "Synthetic example (ADR-0017)"
+drawing_number = "P0000-GDS-0001"
+revision_index = "A"
+date_of_issue = "2026-11-30"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "plate_length"
+kind = "DistanceY"
+view = "front"
+a = "[0, 0, 0]"
+b = "[0, 0, plate_length_mm]"
+expected = "plate_length_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. PLATE T={plate_thickness_mm:g} {material}, INNER BEND RADIUS {plate_bend_radius_mm:g}."
+
+[[drawing_layout.notes]]
+text = "FLAT PATTERNS WITH K = {k_factor:g} (ASSUMED, COMPANY BEND RULE OPEN)."
+
+[[drawing_layout.notes]]
+text = "HOLES D{hole_diameter_mm:g} AND D{small_hole_diameter_mm:g} IN THE WEB, SEE DXF FLAT PATTERN."
+
+# Cross-section at mid length: the channel and the holes in the web.
+[[drawing_layout.sections]]
+id = "cross"
+view = "front"
+point = "[0, 0, plate_length_mm / 2]"
+normal = [0, 0, 1]
+scale = 5

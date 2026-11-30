@@ -5,6 +5,7 @@ parameters). The builder evaluates the arguments and calls the capability in ele
 refer to earlier ones (for example stiffeners to the shell they stand on). It knows no equipment.
 """
 
+import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -12,9 +13,9 @@ from fnmatch import fnmatchcase
 from typing import Any, cast
 from uuid import UUID
 
-from iaiep.cad import members
+from iaiep.cad import members, sheet
 from iaiep.cad.placement import place
-from iaiep.cad.plan import Assembly, BoughtIn, Cut, Plate, Profile, Region, Tube
+from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, Hole, Plate, Profile, Region, Tube
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, shell_from_sections
 from iaiep.designation import Aspect
 from iaiep.ekm.library import LibraryItem
@@ -25,6 +26,7 @@ from iaiep.rules.expressions import Value, evaluate
 @dataclass
 class Built:
     plates: list[Plate] = field(default_factory=list)  # flat-pattern plates
+    bent: list[BentPlate] = field(default_factory=list)  # plates bent along straight lines (ADR-0017)
     profiles: list[Profile | Tube] = field(default_factory=list)
     fittings: list[Plate] = field(default_factory=list)  # other plates
     cuts: list[Cut] = field(default_factory=list)
@@ -36,8 +38,8 @@ class Built:
     assembly_descriptions: dict[str, str] = field(default_factory=dict)  # from the elements' assembly_description
 
     @property
-    def parts(self) -> list[Plate | Profile | Tube | BoughtIn]:
-        return [*self.plates, *self.profiles, *self.fittings, *self.bought_in]
+    def parts(self) -> list[Plate | BentPlate | Profile | Tube | BoughtIn]:
+        return [*self.plates, *self.bent, *self.profiles, *self.fittings, *self.bought_in]
 
 
 Capability = Callable[[Element, dict[str, Any], Built, members.Context], None]
@@ -63,7 +65,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             raise ValueError(f"element {element.id}: unknown capability {element.capability!r}")
         if element.when is not None and not evaluate(element.when, values):
             continue
-        before = len(built.plates)
+        before, before_bent = len(built.plates), len(built.bent)
         ctx.profiles, ctx.fittings = [], []
         try:
             CAPABILITIES[element.capability](element, resolve_args(element.args, values), built, ctx)
@@ -73,12 +75,14 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             raise ValueError(f"element {element.id}: {exc}") from exc
         owner = (ekm.uuid_of(element), ekm.designation_of(element, Aspect.PRODUCT), element.assembly)
         built.plates[before:] = _identify(built.plates[before:], *owner)
+        built.bent[before_bent:] = _identify(built.bent[before_bent:], *owner)
         ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)
         sequence = element.sequence if element.sequence is not None else index
         staged.append((sequence, index, ctx.profiles, ctx.fittings))
-        built.element_parts[element.id] = [p.name for p in [*built.plates[before:], *ctx.profiles, *ctx.fittings]]
+        own = [*built.plates[before:], *built.bent[before_bent:], *ctx.profiles, *ctx.fittings]
+        built.element_parts[element.id] = [p.name for p in own]
         if element.assembly_description:
-            for p in [*built.plates[before:], *ctx.profiles, *ctx.fittings]:
+            for p in own:
                 if p.assembly:
                     built.assembly_descriptions.setdefault(p.assembly, element.assembly_description)
         plates = {p.name: p for p in built.plates[before:]}
@@ -120,7 +124,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
     return built
 
 
-def _assembly_id(template: str, part: Plate | Profile | Tube | BoughtIn) -> str | None:
+def _assembly_id(template: str, part: Plate | BentPlate | Profile | Tube | BoughtIn) -> str | None:
     """The part's fabrication sub-assembly from its owner's ``assembly`` (see ``iaiep.ekm.model.ASSEMBLY_HELP``)."""
     if isinstance(part, BoughtIn):
         return None
@@ -131,7 +135,7 @@ def _assembly_id(template: str, part: Plate | Profile | Tube | BoughtIn) -> str 
 
 
 def _assemblies(
-    ekm: EkmRecord, parts: list[Plate | Profile | Tube | BoughtIn], descriptions: Mapping[str, str]
+    ekm: EkmRecord, parts: list[Plate | BentPlate | Profile | Tube | BoughtIn], descriptions: Mapping[str, str]
 ) -> list[Assembly]:
     """The sub-assemblies in the order of their first part, each nested one right after its parent (the record's
     ``assemblies`` declare the nesting). One standing on a part of the same name (a panel) is described like that
@@ -163,7 +167,7 @@ def _assemblies(
     ]
 
 
-def _identify[P: Plate | Profile | Tube | BoughtIn](
+def _identify[P: Plate | BentPlate | Profile | Tube | BoughtIn](
     parts: list[P], owner: UUID, designation: str | None, assembly: str, prefix: str = ""
 ) -> list[P]:
     """The parts with their persistent UUID, the owner's full product designation (ADR-0008) and their fabrication
@@ -237,6 +241,98 @@ def _shell(element: Element, args: dict[str, Any], built: Built, ctx: members.Co
         built.regions.append(Region(id=str(keep_out["id"]), purpose="keep_out", sections=sections))
 
 
+def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
+    """One plate bent along straight lines (ADR-0017). Arguments: name, description, material, density_kg_m3,
+    thickness_mm, inner_radius_mm, k_factor, length_mm, legs_mm and bends_deg (signed; positive towards the
+    thickness), legs_measured ("tangent", default, or "mould": to the virtual sharp corners of the walked face), the
+    section frame x_axis and y_axis, and either origin (where the walk starts) or anchor ({leg, at}: the centre of that
+    leg on the walked face at the point ``at``, at the start of the length); optional role (default "bent plate"),
+    zone (default: name) and holes: [{diameter_mm, leg, across_mm, u_mm}], ``across_mm`` from the leg's centre along
+    the leg, ``u_mm`` along the length; each a number, a list, or runs {start, pitch, count}."""
+    t, r, k = float(args["thickness_mm"]), float(args["inner_radius_mm"]), float(args["k_factor"])
+    bends = [float(b) for b in args.get("bends_deg", [])]
+    legs = [float(x) for x in args["legs_mm"]]
+    measured = str(args.get("legs_measured", "tangent"))
+    if measured == "mould":
+        legs = _tangent_legs(legs, bends, r, t)
+    elif measured != "tangent":
+        raise ValueError(f"legs_measured must be 'tangent' or 'mould', not {measured!r}")
+    x_axis, y_axis = _vec(args["x_axis"]), _vec(args["y_axis"])
+    direction = _cross(x_axis, y_axis)
+    steps = sheet.walk(legs, bends, r, t, k)
+    if "anchor" in args:
+        leg = steps[int(args["anchor"]["leg"])]
+        dx, dy = leg.direction
+        cx, cy = leg.start[0] + dx * leg.length / 2, leg.start[1] + dy * leg.length / 2
+        at = _vec(args["anchor"]["at"])
+        origin = tuple(at[i] - x_axis[i] * cx - y_axis[i] * cy for i in range(3))
+    else:
+        origin = _vec(args["origin"])
+    holes = []
+    for grid in args.get("holes", []):
+        leg = steps[int(grid["leg"])]
+        for across in _positions(grid["across_mm"]):
+            for u in _positions(grid["u_mm"]):
+                v = leg.v_start + leg.length / 2 + across
+                holes.append(Hole(diameter_mm=float(grid["diameter_mm"]), u_mm=u, v_mm=v))
+    name = str(args["name"])
+    built.bent.append(
+        BentPlate(
+            name=name,
+            role=str(args.get("role", "bent plate")),
+            zone=str(args.get("zone", name)),
+            origin=(origin[0], origin[1], origin[2]),
+            x_axis=x_axis,
+            y_axis=y_axis,
+            direction=direction,
+            length_mm=float(args["length_mm"]),
+            legs_mm=legs,
+            bends_deg=bends,
+            thickness_mm=t,
+            inner_radius_mm=r,
+            k_factor=k,
+            holes=holes,
+            material=str(args["material"]),
+            density_kg_m3=float(args["density_kg_m3"]),
+            description=str(args["description"]),
+            sort_key=(len(built.bent), name),
+        )
+    )
+
+
+def _tangent_legs(legs: list[float], bends: list[float], radius: float, thickness: float) -> list[float]:
+    """Straight lengths from lengths to the virtual sharp corners of the walked face: each bend sets the face back
+    by its face radius x tan(angle / 2) on both sides (not defined for 180° bends)."""
+    out = list(legs)
+    for i, b in enumerate(bends):
+        if abs(b) >= 180:
+            raise ValueError(f"bend {i}: a 180° bend has no sharp corner; give tangent lengths")
+        face_radius = radius + thickness if b > 0 else radius
+        setback = face_radius * math.tan(math.radians(abs(b)) / 2)
+        out[i] -= setback
+        out[i + 1] -= setback
+    if any(x <= 0 for x in out):
+        raise ValueError(f"legs {legs} are too short for their bends")
+    return out
+
+
+def _positions(spec: Any) -> list[float]:
+    if isinstance(spec, int | float):
+        return [float(spec)]
+    if isinstance(spec, Mapping):
+        return [float(spec["start"]) + i * float(spec["pitch"]) for i in range(int(spec["count"]))]
+    return [x for item in spec for x in _positions(item)]
+
+
+def _vec(v: Any) -> tuple[float, float, float]:
+    x, y, z = (float(c) for c in v)
+    return x, y, z
+
+
+def _cross(a: tuple[float, float, float], b: tuple[float, float, float]) -> tuple[float, float, float]:
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
 def _member(fn: Callable[[str, Mapping[str, Any], members.Context], None]) -> Capability:
     def run(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
         fn(element.id, args, ctx)
@@ -251,4 +347,5 @@ CAPABILITIES: dict[str, Capability] = {
     "column_stubs": _member(members.column_stubs),
     "wall_brackets": _member(members.wall_brackets),
     "spans": _member(members.spans),
+    "bent_plate": _bent_plate,
 }

@@ -33,7 +33,7 @@ from ezdxf.lldxf.const import DXFError
 from pypdf import PdfReader
 
 from iaiep.cad import plan_geometry as pg
-from iaiep.cad.plan import BoughtIn, Plan, Plate, Profile, Tube
+from iaiep.cad.plan import BentPlate, BoughtIn, Plan, Plate, Profile, Tube
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep.designation import Policy
 from iaiep.ekm.model import EkmRecord, Status
@@ -75,7 +75,7 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
 
 def model_checks(plan: Plan, m: dict[str, Any], signature: Sequence[Sequence[Any]]) -> list[CheckResult]:
     src = "model vs plan"
-    found = {name for key in ("panels", "profiles", "fittings", "bought_in") for name in m.get(key, {})}
+    found = {name for key in ("panels", "bent_plates", "profiles", "fittings", "bought_in") for name in m.get(key, {})}
     planned = {p.name for p in plan.parts}
     checks = [
         _check("model.solids_valid", m["solids_valid"], "all solids valid" if m["solids_valid"] else "invalid", src),
@@ -220,7 +220,7 @@ def bom_checks(plan: Plan, bom: list[dict[str, Any]]) -> list[CheckResult]:
     src = "bom vs plan"
     groups: dict[str, tuple[list[Any], list[dict[str, Any]]]] = {
         "plates": (
-            [p for p in plan.parts if isinstance(p, Plate) and p.flat_pattern],
+            [p for p in plan.parts if (isinstance(p, Plate) and p.flat_pattern) or isinstance(p, BentPlate)],
             [i for i in bom if i["kind"] == "plate"],
         ),
         "members": (
@@ -395,11 +395,14 @@ def _scope(drawing: Mapping[str, Any]) -> str | None:
 def dxf_checks(
     plan: Plan, bom: list[dict[str, Any]], patterns: list[dict[str, Any]], out_dir: Path
 ) -> list[CheckResult]:
-    """Each flat-pattern DXF has closed outlines only: the plate contour, of the BOM size, and one per opening."""
+    """Each flat-pattern DXF has closed outlines only: the plate contour, of the BOM size, and one per opening. A bent
+    plate's DXF has one circle per hole and one bend line per bend, and its size is the developed size the platform
+    calculates itself (ADR-0017)."""
     openings: dict[str, int] = {}
     for c in plan.cuts:
         if c.outline is not None:
             openings[c.target] = openings.get(c.target, 0) + 1
+    bent = {p.name: p for p in plan.parts if isinstance(p, BentPlate)}
     items = {i["mark"]: i for i in bom if i["kind"] == "plate"}
     checks = []
     for pattern in patterns:
@@ -410,14 +413,28 @@ def dxf_checks(
         except (OSError, DXFError) as exc:
             checks.append(_check(check_id, False, f"cannot read {pattern['file']}: {exc}", "dxf"))
             continue
-        outlines = [e for e in doc.modelspace().query("POLYLINE") if isinstance(e, Polyline) and e.dxf.layer == "CUT"]
+        space = doc.modelspace()
+        outlines = [e for e in space.query("POLYLINE") if isinstance(e, Polyline) and e.dxf.layer == "CUT"]
+        circles = [e for e in space.query("CIRCLE") if e.dxf.layer == "CUT"]
+        bends = [e for e in space.query("LINE") if e.dxf.layer == "BEND"]
+        parts = [bent[n] for n in item["panels"] if n in bent]
         holes = {openings.get(panel, 0) for panel in item["panels"]}
-        if len(holes) != 1:
+        if len(holes) != 1 or (parts and len(parts) != len(item["panels"])):
             checks.append(_check(check_id, False, f"plates of {pattern['mark']} have different openings", "dxf"))
             continue
         want = 1 + holes.pop()
+        want_circles = {len(p.holes) for p in parts} or {0}
+        want_bends = {len(p.bends_deg) for p in parts} or {0}
+        if len(want_circles) != 1 or len(want_bends) != 1:
+            checks.append(_check(check_id, False, f"plates of {pattern['mark']} differ in holes or bends", "dxf"))
+            continue
+        n_circles, n_bends = want_circles.pop(), want_bends.pop()
         if len(outlines) != want or not all(o.is_closed for o in outlines):
             checks.append(_check(check_id, False, f"expected {want} closed CUT outlines, found {len(outlines)}", "dxf"))
+            continue
+        if len(circles) != n_circles or len(bends) != n_bends:
+            detail = f"expected {n_circles} holes and {n_bends} bend lines, found {len(circles)} and {len(bends)}"
+            checks.append(_check(check_id, False, detail, "dxf"))
             continue
         sizes = []
         for o in outlines:
@@ -426,9 +443,14 @@ def dxf_checks(
         w, h = max(sizes, key=lambda s: s[0] * s[1])
         ew, eh = item["flat_size_mm"]
         ok = abs(w - ew) <= 0.1 and abs(h - eh) <= 0.1
+        if parts:
+            pw, ph = pg.developed_size(parts[0])
+            ok &= abs(w - pw) <= 0.1 and abs(h - ph) <= 0.1
         detail = f"{pattern['file']}: {w:.1f} x {h:.1f} mm (BOM {ew} x {eh})" + (
             f", {want - 1} openings" if want > 1 else ""
         )
+        if parts:
+            detail += f", {n_circles} holes, {n_bends} bend lines, developed with K = {parts[0].k_factor:g}"
         checks.append(_check(check_id, ok, detail, "dxf"))
     return checks
 

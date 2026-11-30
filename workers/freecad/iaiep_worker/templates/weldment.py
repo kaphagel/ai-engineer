@@ -18,9 +18,10 @@ from iaiep_worker import dxf, flat
 from iaiep_worker import layout as lay
 from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
+from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 
 V = App.Vector
 
@@ -40,10 +41,12 @@ def run(job, out_dir):
     profiles = [p for p in parts if p["spec"]["op"] in ("profile", "tube")]
     fittings = [p for p in parts if p["spec"]["op"] == "plate" and not p["spec"]["flat_pattern"]]
     bought = [p for p in parts if p["spec"]["op"] == "bought_in"]
-    ordered = plates + profiles + fittings + bought
+    bent = [p for p in parts if p["spec"]["op"] == "bent_plate"]
+    ordered = plates + bent + profiles + fittings + bought
 
-    measurements = _measure(plates, profiles, fittings + bought, plan.get("regions", []))
+    measurements = _measure(plates, profiles, fittings + bought, plan.get("regions", []), bent)
     plate_bom = _plate_bom(plates)
+    plate_bom += _bent_bom(bent, start=len(plate_bom))
     bom = plate_bom + _profile_bom(profiles, start=len(plate_bom))
     bom += _fitting_bom(fittings, start=len(bom))
     bom += _bought_in_bom(bought, start=len(bom))
@@ -119,7 +122,11 @@ def _model_flat_contours(plate):
     return flat.flat_contours(points(face.OuterWire), holes, _normal(plate["spec"]))
 
 
-def _measure(plates, profiles, fittings, regions):
+def _measure(plates, profiles, fittings, regions, bent=()):
+    """Bent plates (ADR-0017) are checked like plates for overlaps and keep-out regions; their size and volume are
+    compared through the geometry signature."""
+    bent = list(bent)
+    sheets = plates + bent
     bought = [f for f in fittings if f["spec"]["op"] == "bought_in"]
     fittings = [f for f in fittings if f["spec"]["op"] == "plate"]
     attached = profiles + fittings
@@ -128,7 +135,7 @@ def _measure(plates, profiles, fittings, regions):
     standing = {p["name"] for p in profiles}
     plate_profile = [
         {**o, "own_plate": o["parts"][1] in standing and o["parts"][0] == owner[o["parts"][1]]}
-        for o in _overlaps(plates, attached)
+        for o in _overlaps(sheets, attached)
     ]
     panels = {}
     for pl in plates:
@@ -142,23 +149,24 @@ def _measure(plates, profiles, fittings, regions):
             "normal": [round(n.x, 9) + 0.0, round(n.y, 9) + 0.0, round(n.z, 9) + 0.0],  # sign not defined
             "volume_m3": round(pl["obj"].Shape.Volume * 1e-9, 9),
         }
-    compound = Part.makeCompound([pl["obj"].Shape for pl in plates])
+    compound = Part.makeCompound([pl["obj"].Shape for pl in (sheets or attached + bought)])
     bb = compound.optimalBoundingBox()
     keep_out = [(r["id"], ops.region(r["sections"])) for r in regions if r["purpose"] == "keep_out"]
-    checked = [a for a in attached if not a["spec"]["inside_allowed"]]
+    checked = [a for a in attached + bent if not a["spec"]["inside_allowed"]]
     return {
         "panels": panels,
+        "bent_plates": {b["name"]: {"volume_mm3": round(b["obj"].Shape.Volume, 1)} for b in bent},
         "overall_mm": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)],
         "profiles": {pr["name"]: _measure_profile(pr) for pr in profiles},
         "fittings": {f["name"]: _measure_fitting(f) for f in fittings},
         "bought_in": {f["name"]: _measure_fitting(f) for f in bought},
         "openings": {pl["name"]: _openings(pl) for pl in plates if _openings(pl)},
-        "solids_valid": all(part["obj"].Shape.isValid() for part in plates + attached + bought),
+        "solids_valid": all(part["obj"].Shape.isValid() for part in sheets + attached + bought),
         # A profile must not cut into the plate it stands on, nor plates into each other; a bought-in item
         # (envelope of a standard product) must not overlap anything.
-        "interferences": _overlaps(plates, plates)
+        "interferences": _overlaps(sheets, sheets)
         + [o for o in plate_profile if o["own_plate"]]
-        + _overlaps(bought, plates + attached)
+        + _overlaps(bought, sheets + attached)
         + _overlaps(bought, bought),
         # Copes, cut-outs and corner connections are not modelled: overlaps there are expected.
         "connection_overlaps": [o for o in plate_profile if not o["own_plate"]] + _overlaps(attached, attached),
@@ -269,6 +277,50 @@ def _plate_bom(plates):
                 "total_mass_kg": round(unit_mass * len(members), 2),
                 "contour": members[0][1],
                 "holes": members[0][2],
+            }
+        )
+    return items
+
+
+def _bent_bom(parts, start):
+    """Bent plates (ADR-0017): one plate item per flat pattern (length, developed width, bends and holes); mass from
+    the volume. The flat pattern is the developed rectangle with the holes and the bend lines."""
+    groups = {}
+    for p in parts:
+        s = p["spec"]
+        width = sm.developed_width(s["legs_mm"], s["bends_deg"], s["inner_radius_mm"], s["thickness_mm"], s["k_factor"])
+        holes = tuple(
+            sorted((round(h["u_mm"], 1), round(h["v_mm"], 1), round(h["diameter_mm"], 1)) for h in s["holes"])
+        )
+        bends = tuple(round(b, 3) for b in s["bends_deg"])
+        key = (round(s["length_mm"], 1), round(width, 1), s["thickness_mm"], s["material"], bends, holes)
+        groups.setdefault(key, []).append((p, width))
+    items = []
+    for _key, members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
+        first, width = members[0]
+        s = first["spec"]
+        length = s["length_mm"]
+        unit_mass = first["obj"].Shape.Volume * 1e-9 * s["density_kg_m3"]
+        lines = sm.bend_lines(s["legs_mm"], s["bends_deg"], s["inner_radius_mm"], s["thickness_mm"], s["k_factor"])
+        n = start + len(items) + 1
+        items.append(
+            {
+                "item": n,
+                "kind": "plate",
+                "mark": f"P{n}",
+                "description": s["description"],
+                "panels": [m[0]["name"] for m in members],
+                "quantity": len(members),
+                "thickness_mm": s["thickness_mm"],
+                "flat_size_mm": [round(length, 1), round(width, 1)],
+                "material": s["material"],
+                "unit_mass_kg": round(unit_mass, 2),
+                "total_mass_kg": round(unit_mass * len(members), 2),
+                "k_factor": s["k_factor"],
+                "contour": [(0.0, 0.0), (length, 0.0), (length, width), (0.0, width)],
+                "holes": [],
+                "circles": [((h["u_mm"], h["v_mm"]), h["diameter_mm"] / 2) for h in s["holes"]],
+                "bend_lines": [((0.0, v), (length, v)) for v in lines],
             }
         )
     return items
@@ -469,9 +521,15 @@ def _write_flat_patterns(bom, drawing_number, out_dir):
     for item in bom:
         contour = item.pop("contour")
         holes = item.pop("holes")
+        circles = item.pop("circles", [])
+        bend_lines = item.pop("bend_lines", [])
         file_name = f"flat_{item['mark']}.dxf"
         label = f"{drawing_number} {item['mark']} QTY {item['quantity']} T={item['thickness_mm']:g} {item['material']}"
-        dxf.write_flat_pattern(os.path.join(out_dir, file_name), [contour, *holes], [((10.0, -40.0), 25.0, label)])
+        if bend_lines:
+            label += f" BENDS {len(bend_lines)} K={item['k_factor']:g} (ASSUMED)"
+        dxf.write_flat_pattern(
+            os.path.join(out_dir, file_name), [contour, *holes], [((10.0, -40.0), 25.0, label)], circles, bend_lines
+        )
         result = {"mark": item["mark"], "file": file_name, "contour": [[round(u, 3), round(v, 3)] for u, v in contour]}
         if holes:
             result["holes"] = [[[round(u, 3), round(v, 3)] for u, v in h] for h in holes]

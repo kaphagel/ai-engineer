@@ -83,6 +83,8 @@ checks (for the hopper: key values, measured slopes). Company library items are 
 uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
 # Casing walls with row beams, stiffeners and two inspection doors (no casing-specific code)
 uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --out out/casing-synthetic
+# Screen plate of an inlet screen: a channel bent from thin plate with rows of holes, two hooks (ADR-0017)
+uv run iaiep-build domains/esp/examples/screen_plate_synthetic.toml --out out/screen-plate-synthetic
 ```
 
 Conventions: [doc/adr/0003-repository-conventions.md](doc/adr/0003-repository-conventions.md). Company reference data is confidential (Appendix C.1) and lives only in the git-ignored `doc/drawings/`, `doc/spec/`,

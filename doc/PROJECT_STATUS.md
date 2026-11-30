@@ -1,16 +1,37 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption; see "Where we left off"); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (122 unit/domain/worker tests, 2 integration); the synthetic hopper and reference hopper run with 131 checks, the synthetic casing with 56, all 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (130 unit/domain/worker tests, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-30, afternoon): step 2.1 complete, level indicator to fix
+## Where we left off (session 2026-11-30, evening): Sub1008-1 inlet screen, first slice
 
-**To resume:** step 2.1 is complete and validated; next do the level indicator fix (decision 2 below). The WIP work was cleaned up and tested before the proper commit.
+**Product-owner decisions (30 Nov, evening):** the next subsystem is Sub1008-1, the inlet gas distribution screens (reference delivery, confidential), started with a narrow first slice: one C screen plate end to end, then the whole screen; parts of other deliveries on its general arrangement (rapping system 1009-5/WP110, bolts 1030) shown later as referenced envelopes; an assumed K-factor for bent plates, **clearly documented as open**.
+
+**Built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md)):** plan schema 6 with plates bent along straight lines (`bent_plate`: a walk of straight legs and signed bends, inner radius, thickness, swept along a length; exact lines and arcs in FreeCAD) and round holes on their flat pattern (all cut in one boolean); the general capability `bent_plate`; DXF flat patterns with the developed rectangle, one circle per hole and one line per bend; checks of volume (holes included), box, BOM and every hole and bend line in the DXF against the platform's own calculation. Worker template `weldment` and builder 0.10.0. No screen code.
+
+- Synthetic example `domains/esp/examples/screen_plate_synthetic.toml` (a channel with 142 holes and two hooks bent back by 180°): 54 checks, 0 failed.
+- Confidential reference record `data/reference/esp-project/screen_plate_c_record.toml` (git-ignored): 54 checks, 0 failed. Length and hole pattern exact; developed width and plate mass about 1 % below the part drawing. No K-factor explains that gap; it closes if the drawing's web dimension is an inside dimension. Details in the coding agent's local session note `sub1008-analysis.md` (not committed; confidential).
+
+**OPEN, must be solved before any flat pattern is used for cutting:** the company bend rule. K = 0.33 is an assumed rule of thumb (parameter `k_factor`, status `assumed`; reported by `design.assumed_values`, written on every drawing and DXF). Questions for the engineering owner (E-02): the company bend rule (bend table or K per material, thickness and radius); whether the screen plate's web dimension is inside or outside; the hook blank length.
+
+**Next for Sub1008-1 (in order):**
+
+1. Slots and other hole shapes (the suspension plates have rectangular slots with corner radii).
+2. Arrays of parts without a shell host: screen plates side by side in the screen plane, baffles in a grid, flaps along the bottom edge; one record for the whole screen with its sub-assemblies.
+3. Baffles, flaps, suspension plates and the guide cross bar as data (bent strips, a hinge bar, an angle with notches).
+4. Parts of other deliveries on the general arrangement as referenced envelopes (like the inspection door).
+5. Drawing gaps seen on the PDFs: true-shape views of bent parts, dimensions on part drawings, the dimension text of the long plate collides with the section marker, the second sheet is mostly empty.
+
+Also open from before: the level indicator items below (the protective cover can now be one bent plate, ADR-0017), the hopper reference revision and the ESP-assembly recommendations.
+
+## Session 2026-11-30, afternoon: step 2.1 complete, level indicator
+
+**Outcome:** step 2.1 is complete and validated (commit `b4388a5`); the level indicator's instrument rod and its protection check were added (commit `7eb5904`); the rest of the level indicator is still open (below).
 
 ### Step 2.1: sections, details, several sheets (ADR-0016 D-1, D-4, D-5)
 
@@ -18,7 +39,7 @@ Built (synthetic hopper: general arrangement on 2 A2 sheets, 131 checks, 0 faile
 
 - **Data:** `drawing_layout.sections` (`id`, main `view`, `point` expression on the cutting plane, `normal`, optional `x_direction` and `scale`, `when`) and `drawing_layout.details` (`view` = main view or section `id`, `centre` expression, `radius_mm`, `scale`, `each`, `when`) in `iaiep.ekm.model`. Pattern `esp.hopper-trough` 0.4.0: section A-A across at mid length (1:20), B-B along the centre line (main scale), details C, D (tier joints, `each`), E (top edge), F (slot) on A-A.
 - **Plan:** `SectionView`, `DetailView` in the drawing definition; letters A, B, … without I, O, Q (`iaiep.cad.plan.letters`), sections first; refused: normal not perpendicular to the main view, x direction not perpendicular to the normal, a scale that is not ISO 5455 preferred, a detail on an unknown view.
-- **Worker** (template `weldment` still 0.6.0, bump to 0.7.0 when committing properly): sheet 1 as before; sections and details on sheets 2…n, packed highest-then-leftmost (`layout.pack_sheets`), sections sized with the detail circles drawn on them, computed views re-centred (`drawing.centre_view`), label and scale under each ("SECTION A-A", "SCALE 1:20"), title block "sheet n/m" and status marking on every sheet. One PDF per sheet; the platform merges them per drawing (`iaiep.cad.worker.merge_sheets`).
+- **Worker** (template `weldment` 0.7.0): sheet 1 as before; sections and details on sheets 2…n, packed highest-then-leftmost (`layout.pack_sheets`), sections sized with the detail circles drawn on them, computed views re-centred (`drawing.centre_view`), label and scale under each ("SECTION A-A", "SCALE 1:20"), title block "sheet n/m" and status marking on every sheet. One PDF per sheet; the platform merges them per drawing (`iaiep.cad.worker.merge_sheets`).
 - **Checks:** `pdf.sheets` (one page per sheet), `pdf.views` (every label with its scale), `pdf.status_marking` per page, `native.drawing_pages` covers every sheet, per-sheet title block checks; the register lists sheets and views.
 - FreeCAD facts: ADR-0001 finding 19; spike `spikes/drawing-set`.
 

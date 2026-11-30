@@ -73,6 +73,7 @@ files = [
     "workers/freecad/iaiep_worker/panel.py",
     "workers/freecad/iaiep_worker/dxf.py",
     "workers/freecad/iaiep_worker/flat.py",
+    "workers/freecad/iaiep_worker/sheet.py",
     "workers/freecad/tests",
 ]
 

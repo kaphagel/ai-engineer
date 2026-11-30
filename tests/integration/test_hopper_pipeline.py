@@ -60,3 +60,19 @@ def test_end_wall_bending_inside_a_tier_end_to_end(tmp_path: Path) -> None:
     assert "EndOutlet-T2-upper" in json.loads((out / "result.json").read_text())["measurements"]["panels"]
     ekm = json.loads((out / "ekm.json").read_text())
     assert ekm["parameters"]["end_wall_vertical_height_mm"]["value"] == 1800
+
+
+SCREEN_PLATE = EXAMPLE.parent / "screen_plate_synthetic.toml"
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
+def test_synthetic_screen_plate_end_to_end(tmp_path: Path) -> None:
+    """Bent plates with holes (ADR-0017): the solid's volume (holes included) matches the plan, and each flat pattern
+    has its holes and bend lines."""
+    out = tmp_path / "screen"
+    assert main([str(SCREEN_PLATE), "--out", str(out)]) == 0
+    checks = {c["id"]: c for c in json.loads((out / "report.json").read_text())["checks"]}
+    assert checks["model.screen_plate"]["status"] == "pass" and checks["model.hook"]["status"] == "pass"
+    assert "142 holes, 2 bend lines" in checks["dxf.P1"]["detail"]
+    assert checks["design.assumed_values"]["status"] == "pass_unapproved_criterion"  # the K-factor

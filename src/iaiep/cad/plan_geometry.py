@@ -8,7 +8,8 @@ platform; it shares no code with the worker.
 import math
 from collections.abc import Sequence
 
-from iaiep.cad.plan import BoughtIn, Cut, Plate, Profile, Tube, Vec3
+from iaiep.cad import sheet
+from iaiep.cad.plan import BentPlate, BoughtIn, Cut, Plate, Profile, Tube, Vec3
 
 Point2 = tuple[float, float]
 Box = tuple[float, float, float, float, float, float]  # xmin, ymin, zmin, xmax, ymax, zmax
@@ -52,8 +53,15 @@ def area_3d(outline: Sequence[Vec3]) -> float:
     return math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2) / 2
 
 
-def box(part: Plate | Profile | Tube | BoughtIn) -> Box:
+def box(part: Plate | Profile | Tube | BoughtIn | BentPlate) -> Box:
     """Bounding box of the part as the plan defines it (before cuts)."""
+    if isinstance(part, BentPlate):
+        section = [
+            _on_section(part, p)
+            for p in sheet.outline(part.legs_mm, part.bends_deg, part.inner_radius_mm, part.thickness_mm)
+        ]
+        end = _scale(_unit(part.direction), part.length_mm)
+        return _box([*section, *[_add(p, end) for p in section]])
     if isinstance(part, Plate | BoughtIn):
         return _box([*part.outline, *[_add(p, part.extrude) for p in part.outline]])
     if isinstance(part, Profile):
@@ -68,9 +76,14 @@ def box(part: Plate | Profile | Tube | BoughtIn) -> Box:
     return lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]
 
 
-def volume(part: Plate | Profile | Tube | BoughtIn, cuts: Sequence[Cut] = ()) -> float:
+def volume(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[Cut] = ()) -> float:
     """Volume in mm³. For plates, prism cuts (openings) through the plate are subtracted; half-space cuts
-    (mitres) are not, they remove only a sliver along an edge."""
+    (mitres) are not, they remove only a sliver along an edge. Holes of a bent plate lie in straight legs, square to
+    the plate."""
+    if isinstance(part, BentPlate):
+        area = sheet.section_area(part.legs_mm, part.bends_deg, part.inner_radius_mm, part.thickness_mm)
+        holes = sum(math.pi * (h.diameter_mm / 2) ** 2 for h in part.holes) * part.thickness_mm
+        return area * part.length_mm - holes
     if isinstance(part, Plate | BoughtIn):
         extrude = math.sqrt(_dot(part.extrude, part.extrude))
         n = _unit(part.extrude)
@@ -89,14 +102,25 @@ def volume(part: Plate | Profile | Tube | BoughtIn, cuts: Sequence[Cut] = ()) ->
     return math.pi * (r * r - (r - t) ** 2) * part.length_mm
 
 
-def mass_kg(part: Plate | Profile | Tube | BoughtIn, cuts: Sequence[Cut] = ()) -> float:
+def mass_kg(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[Cut] = ()) -> float:
     """BOM mass: plates from their volume and density, members from the catalogue mass per metre, bought-in
     items from the catalogue."""
-    if isinstance(part, Plate):
+    if isinstance(part, Plate | BentPlate):
         return volume(part, cuts) * 1e-9 * part.density_kg_m3
     if isinstance(part, Profile | Tube):
         return part.section.mass_per_m_kg * part.length_mm / 1000
     return part.mass_kg
+
+
+def developed_size(part: BentPlate) -> tuple[float, float]:
+    """Flat pattern of a bent plate: length by developed width (with the plan's K-factor)."""
+    width = sheet.developed_width(part.legs_mm, part.bends_deg, part.inner_radius_mm, part.thickness_mm, part.k_factor)
+    return part.length_mm, width
+
+
+def _on_section(part: BentPlate, p: tuple[float, float]) -> Vec3:
+    x, y = _unit(part.x_axis), _unit(part.y_axis)
+    return _add(part.origin, _add(_scale(x, p[0]), _scale(y, p[1])))
 
 
 def _box(points: Sequence[Vec3]) -> Box:

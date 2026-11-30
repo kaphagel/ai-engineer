@@ -18,6 +18,9 @@ BR = "bracket"
 BC = "bracing"
 DR = "inspection door"
 LI = "level indicator"
+GS = "gas distribution screen"
+SP = "screen plate"
+HK = "hook"
 
 [codes.function]
 

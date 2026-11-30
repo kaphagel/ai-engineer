@@ -1,11 +1,13 @@
-"""Operation plan for the CAD worker, version 5 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016; v4 §9.1, GE-04).
+"""Operation plan for the CAD worker, version 6 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017; v4 §9.1,
+GE-04).
 
 A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
 tubes, bought-in items (an envelope solid with catalogue data), and cuts by a half-space or a prism (openings),
 plus keep-out regions for checks and a drawing definition. Version 2 added prism cuts and bought-in items;
 version 3 gives every part a persistent UUID and the reference designation of its owner; version 4 adds the
 fabrication sub-assemblies the parts are welded into; version 5 nests sub-assemblies (``parent``), and the worker
-draws one drawing per scope: the record and every sub-assembly (ADR-0016 D-15).
+draws one drawing per scope: the record and every sub-assembly (ADR-0016 D-15); version 6 adds plates bent along
+straight lines with round holes on their flat pattern (ADR-0017).
 The plan builder (``iaiep.cad.build`` from an EKM record) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
@@ -16,7 +18,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PLAN_SCHEMA_VERSION = 5
+from iaiep.cad import sheet
+
+PLAN_SCHEMA_VERSION = 6
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
@@ -116,7 +120,62 @@ class BoughtIn(_Part):
     extrude: Vec3
 
 
-Part = Annotated[Plate | Profile | Tube | BoughtIn, Field(discriminator="op")]
+class Hole(_Model):
+    """A round hole through a bent plate, at (``u_mm``, ``v_mm``) on its flat pattern (ADR-0017)."""
+
+    diameter_mm: float = Field(gt=0)
+    u_mm: float
+    v_mm: float
+
+
+class BentPlate(_Part):
+    """A plate bent along straight lines (ADR-0017; ``iaiep.cad.sheet``): the section is a walk on one face in the
+    plane through ``origin`` spanned by ``x_axis`` and ``y_axis``, starting at the origin along ``x_axis`` with the
+    thickness towards ``y_axis``; straight ``legs_mm`` (tangent lengths) and signed ``bends_deg`` between them
+    (positive: towards the thickness). It is swept along ``direction`` by ``length_mm``. Always a flat-pattern part:
+    the flat pattern is ``length_mm`` by the developed width with the ``k_factor``; holes are given on it."""
+
+    op: Literal["bent_plate"] = "bent_plate"
+    origin: Vec3
+    x_axis: Vec3
+    y_axis: Vec3
+    direction: Vec3
+    length_mm: float = Field(gt=0)
+    legs_mm: list[float] = Field(min_length=1)
+    bends_deg: list[float] = []
+    thickness_mm: float = Field(gt=0)
+    inner_radius_mm: float = Field(ge=0)
+    k_factor: float = Field(ge=0, le=0.5)
+    holes: list[Hole] = []
+    material: str = Field(min_length=1)
+    density_kg_m3: float = Field(gt=0)
+    description: str = Field(min_length=1)
+    sort_key: tuple[int, str] = (0, "")
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        errors = []
+        if len(self.bends_deg) != len(self.legs_mm) - 1:
+            errors.append(f"{len(self.legs_mm)} legs need {len(self.legs_mm) - 1} bends")
+        errors += [f"leg {i} must be longer than 0" for i, x in enumerate(self.legs_mm) if x <= 0]
+        errors += [
+            f"bend {i} must be within ±180° and not 0" for i, b in enumerate(self.bends_deg) if not 0 < abs(b) <= 180
+        ]
+        axes = (_unit(self.x_axis), _unit(self.y_axis), _unit(self.direction))
+        if any(abs(_dot(a, b)) > 1e-6 for a, b in ((axes[0], axes[1]), (axes[0], axes[2]), (axes[1], axes[2]))):
+            errors.append("x_axis, y_axis and direction must be perpendicular")
+        if not errors:
+            steps = sheet.walk(self.legs_mm, self.bends_deg, self.inner_radius_mm, self.thickness_mm, self.k_factor)
+            for h in self.holes:
+                r = h.diameter_mm / 2
+                if not r <= h.u_mm <= self.length_mm - r or sheet.hole_leg(h.v_mm, r, steps) is None:
+                    errors.append(f"hole at ({h.u_mm:g}, {h.v_mm:g}) mm is not inside one straight leg")
+        if errors:
+            raise ValueError(f"{self.name}: " + "; ".join(errors))
+        return self
+
+
+Part = Annotated[Plate | Profile | Tube | BoughtIn | BentPlate, Field(discriminator="op")]
 
 
 class Cut(_Model):

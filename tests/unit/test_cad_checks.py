@@ -15,6 +15,7 @@ from iaiep.cad.checks import (
     assembly_checks,
     bom_checks,
     designation_check,
+    dxf_checks,
     model_checks,
     pdf_checks,
     register_checks,
@@ -22,7 +23,7 @@ from iaiep.cad.checks import (
 )
 from iaiep.cad.cli import build_plan
 from iaiep.cad.members import distribute
-from iaiep.cad.plan import Assembly, DrawingDefinition, Plan, Plate, Section, Tube, letters
+from iaiep.cad.plan import Assembly, BentPlate, DrawingDefinition, Plan, Plate, Section, Tube, letters
 from iaiep.cad.register import drawing_register
 from iaiep.cad.worker import merge_sheets
 from iaiep.checks import CheckStatus
@@ -444,3 +445,52 @@ def test_the_sheets_of_a_drawing_are_merged_in_order_and_checked(
     assert failed(pdf_checks(plan, [(tmp_path / "ga.pdf", 2)], "1:20")) == []
     assert failed(pdf_checks(plan, [(tmp_path / "ga.pdf", 2)], "1:50")) == ["pdf.views"]  # labelled at another scale
     assert failed(pdf_checks(plan, [(tmp_path / "ga.pdf", 3)], "1:20")) == ["pdf.sheets"]
+
+
+def test_a_bent_plate_flat_pattern_needs_every_hole_and_bend_line(tmp_path: Path) -> None:
+    from ezdxf.filemanagement import new as new_dxf
+
+    from iaiep.cad.plan_geometry import developed_size
+
+    holes = [{"diameter_mm": 20, "u_mm": 100 + 100 * i, "v_mm": 250} for i in range(3)]
+    plate = BentPlate.model_validate(
+        {
+            "name": "Channel",
+            "role": "screen plate",
+            "zone": "Channel",
+            "uuid": str(uuid.uuid4()),
+            "origin": (0, 0, 0),
+            "x_axis": (1, 0, 0),
+            "y_axis": (0, 1, 0),
+            "direction": (0, 0, 1),
+            "length_mm": 500,
+            "legs_mm": [100, 300, 100],
+            "bends_deg": [90, 90],
+            "thickness_mm": 2,
+            "inner_radius_mm": 2,
+            "k_factor": 0.33,
+            "holes": holes,
+            "material": "S235",
+            "density_kg_m3": 7850,
+            "description": "Channel",
+        }
+    )
+    length, width = developed_size(plate)
+    drawing = DrawingDefinition(title_block={}, status="DRAFT", views=[], dimensions=[], notes=[])
+    plan = Plan(generator={"id": "t", "version": "0"}, name="t", parts=[plate], drawing=drawing)
+    bom = [{"kind": "plate", "mark": "P1", "panels": ["Channel"], "flat_size_mm": [length, round(width, 1)]}]
+
+    def dxf(n_holes: int, n_bends: int) -> list[str]:
+        doc = new_dxf("R12")
+        msp = doc.modelspace()
+        msp.add_polyline2d([(0, 0), (length, 0), (length, width), (0, width)], close=True, dxfattribs={"layer": "CUT"})
+        for h in holes[:n_holes]:
+            msp.add_circle((h["u_mm"], h["v_mm"]), 10, dxfattribs={"layer": "CUT"})
+        for v in (101.0, 403.0)[:n_bends]:
+            msp.add_line((0, v), (length, v), dxfattribs={"layer": "BEND"})
+        doc.saveas(tmp_path / "flat_P1.dxf")
+        return failed(dxf_checks(plan, bom, [{"mark": "P1", "file": "flat_P1.dxf"}], tmp_path))
+
+    assert dxf(3, 2) == []
+    assert dxf(2, 2) == ["dxf.P1"]  # a hole missing
+    assert dxf(3, 1) == ["dxf.P1"]  # a bend line missing

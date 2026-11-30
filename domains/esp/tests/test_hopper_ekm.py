@@ -13,7 +13,7 @@ import pytest
 
 from iaiep.cad.build import build
 from iaiep.cad.cli import plan_for
-from iaiep.cad.plan import Plan, Plate, Profile, Tube
+from iaiep.cad.plan import BentPlate, Plan, Plate, Profile, Tube
 from iaiep.cad.verification import verifier_for
 from iaiep.checks import CheckStatus
 from iaiep.ekm.model import EkmRecord, Status, derive
@@ -153,6 +153,19 @@ def test_the_casing_example_builds_with_the_same_machinery() -> None:
     assert sorted(c.target for c in built.cuts if c.outline is not None) == ["CasingOutlet-R2", "CasingSideRight-R1"]
     assert len(built.regions) == 2  # one clearance zone per door
     assert verifier_for(ekm) is None  # no pattern, no domain verification
+
+
+def test_the_screen_plate_is_bent_plates_with_holes_and_an_assumed_k_factor() -> None:
+    """Inlet screen, first slice (ADR-0017): no screen code, only the general bent_plate capability."""
+    data = EkmRecord.compose(tomllib.loads((EXAMPLES / "screen_plate_synthetic.toml").read_text()), CONTENT.patterns)
+    ekm, built = plan_for(data, CONTENT)
+    plate, *hooks = built.parts
+    assert isinstance(plate, BentPlate) and len(plate.holes) == 3 * (24 + 22) + 4
+    setback = (2 + 2) * math.tan(math.radians(85 / 2))  # outer face: (R + T) tan(angle / 2) at each bend
+    assert plate.legs_mm == pytest.approx([90 - setback, 300 - 2 * setback, 90 - setback])
+    assert [h.bends_deg for h in hooks if isinstance(h, BentPlate)] == [[180], [180]]
+    assert {p.assembly for p in built.parts} == {"ScreenPlate"}
+    assert ekm.parameters["k_factor"].status is Status.ASSUMED
 
 
 GOLDEN = Path(__file__).parent / "golden" / "hopper_plans.json"

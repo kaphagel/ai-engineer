@@ -1,6 +1,7 @@
-"""Generic executor of operation plans, version 5 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016): plates,
-profiles, tubes, bought-in envelopes, and cuts by a half-space or a prism (openings). Sub-assemblies (version 4,
-nested in version 5) do not change the geometry; the template lists them and draws one drawing per sub-assembly.
+"""Generic executor of operation plans, version 6 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017):
+plates, plates bent along straight lines (with round holes), profiles, tubes, bought-in envelopes, and cuts by a
+half-space or a prism (openings). Sub-assemblies (version 4, nested in version 5) do not change the geometry; the
+template lists them and draws one drawing per sub-assembly.
 
 The plan is produced and validated on the platform (``iaiep.cad.plan``); this module only builds FreeCAD solids
 from it and knows nothing about the equipment. Object names are the part names with '-' replaced by '_'; the
@@ -13,8 +14,10 @@ import itertools
 import FreeCAD as App
 import Part
 
+from iaiep_worker import sheet
+
 V = App.Vector
-PLAN_SCHEMA_VERSION = 5
+PLAN_SCHEMA_VERSION = 6
 
 
 def execute(doc, plan):
@@ -30,6 +33,8 @@ def execute(doc, plan):
             shapes[part["name"]] = profile(part)
         elif op == "tube":
             shapes[part["name"]] = tube(part)
+        elif op == "bent_plate":
+            shapes[part["name"]] = bent_plate(part)
         else:
             raise ValueError(f"{part['name']}: unknown operation {op!r}")
     for cut in plan.get("cuts", []):
@@ -72,6 +77,32 @@ def tube(part):
     if part.get("solid", False):
         return outer
     return outer.cut(Part.makeCylinder(r - t, length, start, axis))
+
+
+def bent_plate(part):
+    """The exact section (lines and arcs) swept along the direction; all holes cut in one boolean."""
+    origin, x_axis, y_axis = V(*part["origin"]), V(*part["x_axis"]), V(*part["y_axis"])
+    direction = V(*part["direction"]).normalize()
+    legs, bends = part["legs_mm"], part["bends_deg"]
+    r, t, k = part["inner_radius_mm"], part["thickness_mm"], part["k_factor"]
+
+    def at(p):
+        return origin + x_axis * p[0] + y_axis * p[1]
+
+    edges = []
+    for seg in sheet.segments(legs, bends, r, t):
+        if seg[0] == "line":
+            edges.append(Part.LineSegment(at(seg[1]), at(seg[2])).toShape())
+        else:
+            edges.append(Part.Arc(at(seg[1]), at(seg[2]), at(seg[3])).toShape())
+    solid = Part.Face(Part.Wire(edges)).extrude(direction * part["length_mm"])
+    tools = []
+    for h in part.get("holes", []):
+        point, normal = sheet.hole_on_face(h["v_mm"], legs, bends, r, t, k)
+        axis = x_axis * normal[0] + y_axis * normal[1]
+        centre = at(point) + direction * h["u_mm"] - axis * 1.0
+        tools.append(Part.makeCylinder(h["diameter_mm"] / 2, t + 2.0, centre, axis))
+    return solid.cut(Part.makeCompound(tools)) if tools else solid
 
 
 def half_space(point, normal, size=1.0e5):

@@ -4,10 +4,11 @@ import math
 
 import pytest
 
+from iaiep.cad import sheet
 from iaiep.cad.members import _interrupt
 from iaiep.cad.placement import face_frame, place_nozzle, place_wall_opening
-from iaiep.cad.plan import Plate
-from iaiep.cad.plan_geometry import volume
+from iaiep.cad.plan import BentPlate, Hole, Plate
+from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.shell import Wall, rectangles, shell_from_sections
 from iaiep.ekm.library import NozzleItem, WallOpeningItem
 
@@ -190,3 +191,54 @@ def test_members_are_interrupted_where_they_cross_a_component() -> None:
         _interrupt((0, 1500), (-30, 20), [[(-100.0, 10.0), (100.0, 10.0), (100.0, 1480.0), (-100.0, 1480.0)]], 25, 50)
         == []
     )
+
+
+def _bent(legs: list[float], bends: list[float], holes: list[dict[str, float]] | None = None) -> BentPlate:
+    return BentPlate(
+        name="channel",
+        role="screen plate",
+        zone="channel",
+        origin=(0, 0, 0),
+        x_axis=(1, 0, 0),
+        y_axis=(0, 1, 0),
+        direction=(0, 0, 1),
+        length_mm=1000,
+        legs_mm=legs,
+        bends_deg=bends,
+        thickness_mm=2,
+        inner_radius_mm=2,
+        k_factor=0.5,
+        holes=[Hole.model_validate(h) for h in holes or []],
+        material="S235",
+        density_kg_m3=7850,
+        description="Channel",
+    )
+
+
+def test_a_channel_bent_towards_its_thickness_has_its_developed_width_area_and_extents() -> None:
+    legs, bends = [100.0, 360.0, 100.0], [90.0, 90.0]
+    # Two 90° bends: each adds (pi/2) x (R + K T) to the width and (pi/2) x ((R+T)² - R²) / 2 to the section.
+    assert sheet.developed_width(legs, bends, 2, 2, 0.5) == pytest.approx(560 + math.pi * 3)
+    assert sheet.section_area(legs, bends, 2, 2) == pytest.approx(1120 + math.pi * 6)
+    xs, ys = zip(*sheet.outline(legs, bends, 2, 2), strict=True)
+    # Face A is the outer face of a bend towards the thickness: radius R + T.
+    assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx((0, 104, 0, 368), abs=1e-6)
+    channel = _bent(legs, bends, [{"diameter_mm": 85, "u_mm": 500, "v_mm": 100 + math.pi * 1.5 + 180}])
+    assert box(channel) == pytest.approx((0, 0, 0, 104, 368, 1000), abs=1e-3)
+    hole = math.pi * 42.5**2 * 2
+    assert volume(channel) == pytest.approx((1120 + math.pi * 6) * 1000 - hole)
+
+
+def test_a_hook_bent_back_by_180_degrees_and_a_bend_away_from_the_thickness() -> None:
+    xs, ys = zip(*sheet.outline([50.0, 10.0], [180.0], 5.5, 5), strict=True)
+    assert (max(xs), max(ys)) == pytest.approx((60.5, 21), abs=1e-3)  # outer radius 10.5 around (50, 10.5)
+    xs, ys = zip(*sheet.outline([100.0, 100.0], [-90.0], 2, 2), strict=True)
+    # Face A is the inner face of a bend away from the thickness: radius R.
+    assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx((0, 104, -102, 2), abs=1e-3)
+
+
+def test_a_hole_must_lie_inside_one_straight_leg() -> None:
+    with pytest.raises(ValueError, match=r"hole at \(500, 100\) mm is not inside one straight leg"):
+        _bent([100.0, 360.0, 100.0], [90.0, 90.0], [{"diameter_mm": 20, "u_mm": 500, "v_mm": 100}])
+    with pytest.raises(ValueError, match="3 legs need 2 bends"):
+        _bent([100.0, 360.0, 100.0], [90.0])

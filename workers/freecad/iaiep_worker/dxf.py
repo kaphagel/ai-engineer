@@ -10,14 +10,24 @@ Point = tuple[float, float]
 
 
 def write_flat_pattern(
-    path: str, contours: Sequence[Sequence[Point]], labels: Sequence[tuple[Point, float, str]]
+    path: str,
+    contours: Sequence[Sequence[Point]],
+    labels: Sequence[tuple[Point, float, str]],
+    circles: Sequence[tuple[Point, float]] = (),
+    bend_lines: Sequence[tuple[Point, Point]] = (),
 ) -> None:
+    """``circles`` (centre, radius) are holes on layer CUT; ``bend_lines`` go on layer BEND."""
     lines: list[str] = ["0", "SECTION", "2", "ENTITIES"]
     for contour in contours:
         lines += ["0", "POLYLINE", "8", "CUT", "66", "1", "70", "1", "10", "0.0", "20", "0.0", "30", "0.0"]
         for x, y in contour:
             lines += ["0", "VERTEX", "8", "CUT", "10", _num(x), "20", _num(y), "30", "0.0"]
         lines += ["0", "SEQEND", "8", "CUT"]
+    for (x, y), r in circles:
+        lines += ["0", "CIRCLE", "8", "CUT", "10", _num(x), "20", _num(y), "30", "0.0", "40", _num(r)]
+    for (x0, y0), (x1, y1) in bend_lines:
+        lines += ["0", "LINE", "8", "BEND", "10", _num(x0), "20", _num(y0), "30", "0.0"]
+        lines += ["11", _num(x1), "21", _num(y1), "31", "0.0"]
     for (x, y), height, text in labels:
         lines += ["0", "TEXT", "8", "MARK", "10", _num(x), "20", _num(y), "30", "0.0", "40", _num(height), "1", text]
     lines += ["0", "ENDSEC", "0", "EOF"]
