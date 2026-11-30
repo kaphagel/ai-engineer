@@ -61,9 +61,11 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
     drawings = result.get("drawings", [])
     checks += register_checks(plan, result["assemblies"], drawings, out_dir)
     checks += dxf_checks(plan, result["bom"], result["flat_patterns"], out_dir)
-    checks += pdf_checks(plan, [out_dir / d["pdf"] for d in drawings])
+    main_scale = drawings[0].get("scale") if drawings else None
+    checks += pdf_checks(plan, [(out_dir / d["pdf"], len(d.get("sheets", [])) or 1) for d in drawings], main_scale)
     children = expected_children(plan, result["assemblies"])
     pages = {d["page"]: (d["number"], children.get(_scope(d), set())) for d in drawings}
+    pages |= {s["page"]: (d["number"], set()) for d in drawings for s in d.get("sheets", [])[1:]}
     checks += native_checks(plan, out_dir / result["files"]["model"], pages)
     return checks
 
@@ -414,30 +416,53 @@ def dxf_checks(
     return checks
 
 
-def pdf_checks(plan: Plan, paths: Sequence[Path]) -> list[CheckResult]:
-    """Every PDF carries the status marking; the first (the general arrangement) every planned dimension, as text."""
-    texts = {}
-    for path in paths:
+def pdf_checks(plan: Plan, pdfs: Sequence[tuple[Path, int]], main_scale: str | None = None) -> list[CheckResult]:
+    """Every PDF (with its number of sheets) has one page per sheet and carries the status marking on each; the first
+    (the general arrangement) every planned dimension and the label and scale of every section and detail, as text
+    (ADR-0016 D-4, D-5). A section without its own scale is drawn at ``main_scale`` (as "1:50")."""
+    texts, pages = {}, {}
+    for path, _ in pdfs:
         try:
-            texts[path.name] = " ".join(" ".join(page.extract_text() or "" for page in PdfReader(path).pages).split())
+            reader = PdfReader(path)
+            pages[path.name] = [" ".join((page.extract_text() or "").split()) for page in reader.pages]
         except (OSError, ValueError) as exc:
             return [_check("pdf.readable", False, f"cannot read {path.name}: {exc}", "pdf")]
+        texts[path.name] = " ".join(pages[path.name])
     if not texts:
         return [_check("pdf.readable", False, "no drawing PDF", "pdf")]
-    unmarked = [name for name, text in texts.items() if DRAFT_STATUS not in text]
+    unmarked = [
+        f"{name} page {i}" for name, p in pages.items() for i, text in enumerate(p, 1) if DRAFT_STATUS not in text
+    ]
+    wrong_count = [
+        f"{path.name}: {len(pages[path.name])} pages, {n} sheets" for path, n in pdfs if len(pages[path.name]) != n
+    ]
+    sheets = sum(n for _, n in pdfs)
     checks = [
         _check(
             "pdf.status_marking",
             not unmarked,
-            f"missing on {unmarked}" if unmarked else f"'{DRAFT_STATUS}' on all {len(texts)} drawings",
+            f"missing on {unmarked}"
+            if unmarked
+            else f"'{DRAFT_STATUS}' on all {sheets} sheets of {len(texts)} drawings",
             "pdf",
-        )
+        ),
+        _check("pdf.sheets", not wrong_count, "; ".join(wrong_count) or "one page per sheet", "pdf"),
     ]
-    words = set(texts[paths[0].name].split())
+    ga = texts[pdfs[0][0].name]
+    words = set(ga.split())
     missing = [f"{d.name} {d.expected_mm:.0f}" for d in plan.drawing.dimensions if f"{d.expected_mm:.0f}" not in words]
     if plan.drawing.dimensions:
         detail = f"missing: {missing}" if missing else f"all {len(plan.drawing.dimensions)} dimensions present"
         checks.append(_check("pdf.dimensions", not missing, detail, "pdf"))
+    labels = [
+        (f"SECTION {s.letter}-{s.letter}", f"1:{s.scale_denominator}" if s.scale_denominator else main_scale)
+        for s in plan.drawing.sections
+    ]
+    labels += [(f"DETAIL {d.letter}", f"1:{d.scale_denominator}") for d in plan.drawing.details]
+    if labels:
+        absent = [label for label, scale in labels if f"{label} SCALE {scale}" not in ga]
+        detail = f"missing: {absent}" if absent else f"all {len(labels)} sections and details labelled with their scale"
+        checks.append(_check("pdf.views", not absent, detail, "pdf"))
     return checks
 
 

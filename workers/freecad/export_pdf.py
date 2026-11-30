@@ -1,4 +1,5 @@
-"""Second worker phase: export every drawing page of the saved model as its own PDF (ADR-0016 D-15).
+"""Second worker phase: export every sheet (drawing page) of the saved model as its own PDF (ADR-0016 D-1, D-15);
+the platform merges the sheets of a drawing into one PDF.
 
 Runs in the FreeCAD GUI binary with QT_QPA_PLATFORM=offscreen, because PDF export exists only in
 TechDrawGui (ADR-0001). Adds the export check to $IAIEP_JOB_DIR/out/result.json and saves the model
@@ -61,7 +62,9 @@ def _start():
             result = json.load(fh)
         doc = App.openDocument(os.path.join(OUT_DIR, result["files"]["model"]))
         dw.use_millimetres(doc)  # dimension text is rendered at export
-        pages = [(doc.getObject(d["page"]), os.path.join(OUT_DIR, d["pdf"])) for d in result["drawings"]]
+        pages = [
+            (doc.getObject(s["page"]), os.path.join(OUT_DIR, s["pdf"])) for d in result["drawings"] for s in d["sheets"]
+        ]
         _state.update(doc=doc, pages=pages, page_index=0, index=0, ready=True, exported=[])
         _state["views"] = [v for page, _ in pages for v in page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
         _state["deadline"] = time.time() + TIMEOUT_S

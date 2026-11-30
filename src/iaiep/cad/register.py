@@ -51,7 +51,9 @@ def drawing_register(
                 "title": d["title"],
                 "status": plan.drawing.status,
                 "sheet": d["sheet"],
+                "sheets": len(d.get("sheets", [])) or 1,
                 "scale": d["scale"],
+                "views": [v for s in d.get("sheets", []) for v in s.get("views", [])],
                 "file": d["pdf"],
                 "sha256": files_sha256.get(d["pdf"]),
                 "scope": scope,
@@ -119,11 +121,12 @@ def register_markdown(register: Mapping[str, Any]) -> str:
         "",
         "## Drawings",
         "",
-        "| Drawing | Rev | Kind | Title | Scope | Sheet | Scale | Parts | File |",
-        "|:---|:---|:---|:---|:---|:---|:---|:---|:---|",
+        "| Drawing | Rev | Kind | Title | Scope | Sheet | Sheets | Scale | Sections, details | Parts | File |",
+        "|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|",
         *[
             f"| {d['number']} | {d['revision']} | {d['kind']} | {d['title']} | {', '.join(d['scope']['ids'])} | "
-            f"{d['sheet']} | {d['scale']} | {len(d['part_uuids'])} | `{d['file']}` |"
+            f"{d['sheet']} | {d['sheets']} | {d['scale']} | {', '.join(d['views']) or '-'} | {len(d['part_uuids'])} | "
+            f"`{d['file']}` |"
             for d in register["drawings"]
         ],
         "",

@@ -204,13 +204,44 @@ class NoteSpec(_Model):
     when: str | None = None
 
 
+class SectionSpec(_Model):
+    """A section view (ADR-0016 D-5): the model cut by the plane through ``point`` (expression giving [x, y, z] in mm)
+    with the normal ``normal``, seen against the normal (the material on the side the normal points to is removed).
+    The cutting line is drawn on the main view ``view``, whose direction must be perpendicular to the normal. Its
+    letter is given by the builder; ``scale`` is the ISO 5455 denominator (default: the main scale)."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    view: Literal["front", "top", "side"]
+    point: str
+    normal: tuple[float, float, float]
+    x_direction: tuple[float, float, float] | None = None  # default: horizontal, to the right of the viewer
+    scale: int | None = None
+    when: str | None = None
+
+
+class DetailSpec(_Model):
+    """A detail view (ADR-0016 D-5): the circle of ``radius_mm`` around the model point ``centre`` (expression) of the
+    main view or section ``view`` (a section's ``id``), enlarged at ``scale`` (ISO 5455 denominator). ``each`` and
+    ``when`` as for dimensions."""
+
+    view: str = Field(min_length=1)
+    centre: str
+    radius_mm: float = Field(gt=0)
+    scale: int
+    each: str | None = None
+    when: str | None = None
+
+
 class DrawingLayout(_Model):
-    """What the overview drawing shows (v4 §9.1): views, critical dimensions and notes, as data."""
+    """What the general arrangement shows (v4 §9.1): views, critical dimensions, notes, sections and details, as
+    data."""
 
     document_type: str = "Weldment drawing"
     views: list[ViewSpec] = DEFAULT_VIEWS
     dimensions: list[DimensionSpec] = []
     notes: list[NoteSpec] = []
+    sections: list[SectionSpec] = []
+    details: list[DetailSpec] = []
 
 
 class EkmRecord(_Model):

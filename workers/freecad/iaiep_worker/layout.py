@@ -6,7 +6,7 @@ from the left to the right of the front view.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 SHEETS: dict[str, tuple[float, float]] = {
@@ -26,6 +26,7 @@ TITLE_BLOCK_HEIGHT = 70.0
 STATUS_STRIP_HEIGHT = 14.0  # top strip for the "DRAFT" status marking
 DIMENSION_MARGIN = 15.0  # space around orthographic views for dimensions
 GAP = 8.0
+LABEL_HEIGHT = 14.0  # two text lines under a section or detail ("SECTION A-A", "SCALE 1:20")
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,55 @@ class Layout:
         return f"1:{self.scale_denominator}"
 
 
+@dataclass(frozen=True)
+class Sheet:
+    """A further sheet: its size and, per placed view (by index), the view's centre and size; the label is centred
+    LABEL_HEIGHT / 2 below the view."""
+
+    sheet: str
+    views: dict[int, Placement]
+
+
+def pack_sheets(sizes: Sequence[tuple[float, float]], sheet: str) -> list[Sheet]:
+    """Place views of the given paper sizes (mm), in order, on the sheets after the first (ADR-0016 D-1, D-5), each
+    with its label below, clear of the title block and the status strip: every view goes to the highest, then
+    leftmost, free place on the current sheet (also under a shorter view placed before it). Sheets have the size of
+    the first sheet, or the next larger size when a view does not fit on an empty one."""
+    sheets: list[Sheet] = []
+    boxes: list[Rect] = []
+    for index, (w, h) in enumerate(sizes):
+        if sheets and _place(sheets[-1], boxes, index, w, h):
+            continue
+        for size in list(SHEETS)[list(SHEETS).index(sheet) :]:
+            candidate, fresh = Sheet(size, {}), list[Rect]()
+            if _place(candidate, fresh, index, w, h):
+                sheets.append(candidate)
+                boxes = fresh
+                break
+        else:
+            raise ValueError(f"view {index + 1} ({w:.0f} x {h:.0f} mm) does not fit on any sheet up to A0")
+    return sheets
+
+
+def _place(sheet: Sheet, boxes: list[Rect], index: int, w: float, h: float) -> bool:
+    """Put the view (with its label and a gap all round) at the highest, then leftmost, corner where it fits."""
+    fr, tb = frame(sheet.sheet), title_block(sheet.sheet)
+    top = fr.y1 - STATUS_STRIP_HEIGHT
+    keep_free = Rect(tb.x0 - GAP, tb.y0, tb.x1, tb.y1 + GAP)
+    box_w, box_h = w + 2 * GAP, h + LABEL_HEIGHT + 2 * GAP
+    xs = sorted({fr.x0, *(b.x1 for b in boxes)})
+    tops = sorted({top, *(b.y0 for b in boxes)}, reverse=True)
+    for y1 in tops:
+        for x0 in xs:
+            box = Rect(x0, y1 - box_h, x0 + box_w, y1)
+            if box.x1 > fr.x1 or box.y0 < fr.y0 or box.overlaps(keep_free) or any(box.overlaps(b) for b in boxes):
+                continue
+            boxes.append(box)
+            sheet.views[index] = Placement(x0 + box_w / 2, y1 - GAP - h / 2, w, h)
+            return True
+    return False
+
+
 def frame(sheet: str) -> Rect:
     width, height = SHEETS[sheet]
     return Rect(FRAME_LEFT, FRAME_OTHER, width - FRAME_OTHER, height - FRAME_OTHER)
@@ -94,6 +144,25 @@ def projected_size(
     corners = [(x, y, z) for x in (0.0, extents[0]) for y in (0.0, extents[1]) for z in (0.0, extents[2])]
     us = [_dot(c, u) for c in corners]
     vs = [_dot(c, v) for c in corners]
+    return max(us) - min(us), max(vs) - min(vs)
+
+
+def section_size(
+    low: tuple[float, float, float],
+    high: tuple[float, float, float],
+    normal: tuple[float, float, float],
+    x_direction: tuple[float, float, float],
+    circles: Sequence[tuple[tuple[float, float, float], float]] = (),
+) -> tuple[float, float]:
+    """Width and height (model mm) of a section of the box ``low``..``high``, seen against ``normal``, including the
+    circles (centre, radius) of the details taken from it: TechDraw draws those on the section."""
+    u = _unit(x_direction)
+    v = _cross(_unit(normal), u)
+    corners = [(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]
+    us, vs = [_dot(c, u) for c in corners], [_dot(c, v) for c in corners]
+    for centre, r in circles:
+        us += [_dot(centre, u) - r, _dot(centre, u) + r]
+        vs += [_dot(centre, v) - r, _dot(centre, v) + r]
     return max(us) - min(us), max(vs) - min(vs)
 
 

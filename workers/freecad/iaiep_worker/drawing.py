@@ -101,6 +101,41 @@ def add_view(doc, page, name, sources, direction, x_direction, scale, x, y):
     return view
 
 
+def add_section(doc, page, name, base, sources, section, scale, x, y):
+    """Section view cut from ``base`` (ADR-0016 D-5). The plane's normal is also the view direction; XDirection must be
+    set explicitly, else TechDraw cannot build the section's coordinate system when it is parallel to the normal."""
+    view = doc.addObject("TechDraw::DrawViewSection", name)
+    page.addView(view)
+    view.BaseView = base
+    view.Source = sources
+    view.SectionNormal = App.Vector(*section["normal"])
+    view.Direction = App.Vector(*section["normal"])
+    view.SectionOrigin = App.Vector(*section["point"])
+    view.XDirection = App.Vector(*section["x_direction"])
+    view.SectionSymbol = section["letter"]
+    view.ScaleType = "Custom"
+    view.Scale = scale
+    view.X, view.Y = x, y
+    return view
+
+
+def add_detail(doc, page, name, base, sources, detail, scale, x, y):
+    """Detail view of ``base`` (computed) around a model point: the anchor is in the base view's own coordinates,
+    relative to the projection of its geometric centre (as for dimension points, ``find_vertex``)."""
+    view = doc.addObject("TechDraw::DrawViewDetail", name)
+    page.addView(view)
+    view.BaseView = base
+    view.Source = sources
+    centre = base.projectPoint(base.getGeometricCenter())
+    view.AnchorPoint = base.projectPoint(App.Vector(*detail["centre"])) - centre
+    view.Radius = detail["radius_mm"]
+    view.Reference = detail["letter"]
+    view.ScaleType = "Custom"
+    view.Scale = scale
+    view.X, view.Y = x, y
+    return view
+
+
 def wait_for_views(doc, views, timeout=120.0):
     """Recompute until every view has visible edges (freecadcmd, no GUI). Returns False on timeout."""
     deadline = time.time() + timeout
@@ -193,6 +228,29 @@ def add_text(doc, page, name, lines, x, y, size):
     return note
 
 
+def view_rect(view):
+    """The paper rectangle (mm) of a computed view's vertices, or None if it has none."""
+    points = [p for _, p in view_vertices(view)]
+    if not points:
+        return None
+    s, x, y = view.Scale, _mm(view.X), _mm(view.Y)
+    return lay.Rect(
+        x + min(p.x for p in points) * s,
+        y + min(p.y for p in points) * s,
+        x + max(p.x for p in points) * s,
+        y + max(p.y for p in points) * s,
+    )
+
+
+def centre_view(view, x, y):
+    """Move a computed view so that its geometry is centred on (x, y). TechDraw centres a section on the projection of
+    the uncut model, so its visible geometry can lie off-centre (ADR-0001 finding 19)."""
+    rect = view_rect(view)
+    if rect is not None:
+        view.X = _mm(view.X) + x - (rect.x0 + rect.x1) / 2
+        view.Y = _mm(view.Y) + y - (rect.y0 + rect.y1) / 2
+
+
 def view_checks(views, sheet, reserved):
     """Every view has geometry, lies inside the frame and stays clear of the reserved areas."""
     checks = []
@@ -200,17 +258,10 @@ def view_checks(views, sheet, reserved):
     for view in views:
         edges = _safe_edges(view)
         checks.append(_check(f"view.{view.Name}.has_geometry", bool(edges), f"{len(edges)} visible edges"))
-        points = [p for _, p in view_vertices(view)]
-        if not points:
+        rect = view_rect(view)
+        if rect is None:
             checks.append(_check(f"view.{view.Name}.inside_frame", False, "no vertices"))
             continue
-        s, x, y = view.Scale, _mm(view.X), _mm(view.Y)
-        rect = lay.Rect(
-            x + min(p.x for p in points) * s,
-            y + min(p.y for p in points) * s,
-            x + max(p.x for p in points) * s,
-            y + max(p.y for p in points) * s,
-        )
         inside = rect.inside(usable)
         clear = not any(rect.overlaps(r) for r in reserved)
         detail = f"x {rect.x0:.1f}..{rect.x1:.1f}, y {rect.y0:.1f}..{rect.y1:.1f} mm"

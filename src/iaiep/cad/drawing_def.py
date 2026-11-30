@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from iaiep.cad.build import Built
-from iaiep.cad.plan import Dimension, DrawingDefinition, View
+from iaiep.cad.plan import DetailView, Dimension, DrawingDefinition, SectionView, View, letters
 from iaiep.ekm.model import DrawingLayout, EkmRecord
 from iaiep.rules.expressions import Value, evaluate
 
@@ -71,6 +71,7 @@ def drawing_definition(ekm: EkmRecord, built: Built, generator: Mapping[str, str
     for note in layout.notes:
         for env in _instances(note.each, note.when, values):
             notes.append(f"{len(notes)}. {_format(note.text, env)}")
+    sections, details = _sections_and_details(layout, values)
     return DrawingDefinition(
         title_block=title_block,
         status=DRAFT_STATUS,
@@ -78,7 +79,54 @@ def drawing_definition(ekm: EkmRecord, built: Built, generator: Mapping[str, str
         dimensions=dimensions,
         notes=notes,
         document_type=layout.document_type,
+        sections=sections,
+        details=details,
     )
+
+
+def _sections_and_details(
+    layout: DrawingLayout, values: dict[str, Value]
+) -> tuple[list[SectionView], list[DetailView]]:
+    """Sections, then details, lettered in that order (ADR-0016 D-5). A detail of a section names the section's ID."""
+    found = [s for s in layout.sections if s.when is None or evaluate(s.when, values)]
+    detail_envs = [(d, env) for d in layout.details for env in _instances(d.each, d.when, values)]
+    names = letters(len(found) + len(detail_envs))
+    letter_of = {s.id: names[i] for i, s in enumerate(found)}
+    sections = [
+        SectionView(
+            letter=letter_of[s.id],
+            view=s.view,
+            point=_point(s.point, values),
+            normal=s.normal,
+            x_direction=s.x_direction or _right_of(s.normal),
+            scale_denominator=s.scale,
+        )
+        for s in found
+    ]
+    details = []
+    for (d, env), letter in zip(detail_envs, names[len(found) :], strict=True):
+        if d.view not in {"front", "top", "side"} and d.view not in letter_of:
+            raise ValueError(f"detail on {d.view!r}: no main view or section of that ID (sections left out by 'when'?)")
+        details.append(
+            DetailView(
+                letter=letter,
+                view=letter_of.get(d.view, d.view),
+                centre=_point(d.centre, env),
+                radius_mm=d.radius_mm,
+                scale_denominator=d.scale,
+            )
+        )
+    return sections, details
+
+
+def _right_of(normal: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Horizontal x direction of a view looking against ``normal`` (as the main views: up is +z); for a vertical
+    normal, +x."""
+    x, y, _ = normal
+    length = (x * x + y * y) ** 0.5
+    if length < 1e-9:
+        return 1.0, 0.0, 0.0
+    return -y / length + 0.0, x / length + 0.0, 0.0
 
 
 def _part_values(built: Built) -> dict[str, Value]:
@@ -110,7 +158,7 @@ def _instances(each: str | None, when: str | None, values: dict[str, Value]) -> 
 def _point(expression: str, env: Mapping[str, Value]) -> tuple[float, float, float]:
     value = evaluate(expression, env)
     if not isinstance(value, list) or len(value) != 3:
-        raise ValueError(f"a dimension point must be [x, y, z]: {expression!r}")
+        raise ValueError(f"a drawing point must be [x, y, z]: {expression!r}")
     x, y, z = (float(v) for v in value)
     return x, y, z
 

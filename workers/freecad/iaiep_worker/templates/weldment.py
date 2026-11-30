@@ -521,6 +521,8 @@ def _make_drawings(doc, parts, plan, bom, assemblies, m):
         rows,
         definition["notes"],
         definition["dimensions"],
+        definition.get("sections", []),
+        definition.get("details", []),
     )
     drawings = [
         {
@@ -532,6 +534,7 @@ def _make_drawings(doc, parts, plan, bom, assemblies, m):
             "assemblies": [],
             "page": ga["page"],
             "pdf": _pdf_name(number),
+            "sheets": _sheet_files(number, ga["sheets"]),
             "sheet": ga["sheet"],
             "scale": ga["scale"],
             "parts_list": [r[3] for r in rows],
@@ -606,6 +609,7 @@ def _make_drawings(doc, parts, plan, bom, assemblies, m):
                 "assemblies": a["assemblies"],
                 "page": page["page"],
                 "pdf": _pdf_name(a["drawing_number"]),
+                "sheets": _sheet_files(a["drawing_number"], page["sheets"]),
                 "sheet": page["sheet"],
                 "scale": page["scale"],
                 "parts_list": [r[3] for r in rows],
@@ -614,9 +618,11 @@ def _make_drawings(doc, parts, plan, bom, assemblies, m):
     return drawings
 
 
-def _make_page(doc, prefix, sources, extents, definition, title_block, rows, notes, dims):
-    """One drawing page: front, top, side and isometric views of ``sources`` at a scale and on a sheet chosen to fit,
-    the planned dimensions, the parts list with notes, the title block and the status marking."""
+def _make_page(doc, prefix, sources, extents, definition, title_block, rows, notes, dims, sections=(), details=()):
+    """One drawing: on its first sheet the front, top, side and isometric views of ``sources`` at a scale and on a
+    sheet chosen to fit, the planned dimensions, the parts list with notes; then the sections and details, in letter
+    order, on further sheets (ADR-0016 D-1, D-4, D-5). Every sheet has the title block ("sheet n/m") and the status
+    marking."""
     ex, ey, ez = extents
     views_def = {v["name"]: v for v in definition["views"]}
     iso = views_def["iso"]
@@ -634,9 +640,24 @@ def _make_page(doc, prefix, sources, extents, definition, title_block, rows, not
         },
     )
     scale = 1.0 / layout.scale_denominator
-    dw.log(f"{prefix or 'GA '}layout {layout.sheet} {layout.scale_label}")
+    cuts = [("section", s) for s in sections] + [("detail", d) for d in details]
+    cut_scales = [c.get("scale_denominator") or layout.scale_denominator for _, c in cuts]
+    low, high = _bounds(sources) if cuts else ((0, 0, 0), extents)
+    sizes = []
+    for (kind, c), n in zip(cuts, cut_scales, strict=True):
+        if kind == "detail":
+            sizes.append((2 * c["radius_mm"] / n, 2 * c["radius_mm"] / n))
+            continue
+        circles = [(tuple(d["centre"]), d["radius_mm"]) for d in details if d["view"] == c["letter"]]
+        w, h = lay.section_size(low, high, tuple(c["normal"]), tuple(c["x_direction"]), circles)
+        sizes.append((w / n, h / n))
+    more = lay.pack_sheets(sizes, layout.sheet) if cuts else []
+    sheet_count = 1 + len(more)
+    dw.log(f"{prefix or 'GA '}layout {layout.sheet} {layout.scale_label}, {sheet_count} sheets")
     page, template = dw.create_page(doc, layout.sheet, prefix)
-    checks = dw.fill_title_block(template, {**title_block, "scale": layout.scale_label})
+    checks = dw.fill_title_block(
+        template, {**title_block, "scale": layout.scale_label, "sheet_number": f"1/{sheet_count}"}
+    )
 
     pv = layout.views
     views = {
@@ -676,6 +697,13 @@ def _make_page(doc, prefix, sources, extents, definition, title_block, rows, not
     doc.recompute()
 
     checks += dw.view_checks(list(views.values()), layout.sheet, [lay.title_block(layout.sheet), panel])
+    sheets = [{"page": page.Name, "sheet": layout.sheet, "views": []}]
+    if cuts:
+        more_sheets, more_checks = _cut_sheets(
+            doc, prefix, sources, definition, title_block, layout, views, cuts, cut_scales, more
+        )
+        sheets += more_sheets
+        checks += more_checks
     return {
         "page": page.Name,
         "sheet": layout.sheet,
@@ -684,7 +712,64 @@ def _make_page(doc, prefix, sources, extents, definition, title_block, rows, not
         "standard_profile": "ISO (EN ISO)",
         "notes": notes,
         "checks": checks,
+        "sheets": sheets,
     }
+
+
+def _cut_sheets(doc, prefix, sources, definition, title_block, layout, views, cuts, scales, more):
+    """The sheets after the first with the sections and details (ADR-0016 D-5): a section is cut from its main view
+    (the cutting line and letters appear there), a detail enlarges a circle of a main view or section around a model
+    point. Each is labelled with its letter and scale. Details are added after the sections they are taken from are
+    computed, because their anchor is a point projected into the computed base view."""
+    total = 1 + len(more)
+    sheets, pages, checks = [], [], []
+    for n, sheet in enumerate(more, start=2):
+        page, template = dw.create_page(doc, sheet.sheet, f"{prefix}S{n}_")
+        fields = {**title_block, "scale": layout.scale_label, "sheet_number": f"{n}/{total}"}
+        checks += [{**c, "id": f"sheet{n}.{c['id']}"} for c in dw.fill_title_block(template, fields)]
+        fr = lay.frame(sheet.sheet)
+        dw.add_text(doc, page, f"{prefix}S{n}_StatusMark", [definition["status"]], (fr.x0 + fr.x1) / 2, fr.y1 - 7, 7.0)
+        pages.append(page)
+        sheets.append({"page": page.Name, "sheet": sheet.sheet, "views": []})
+    where = {i: (k, placed) for k, sheet in enumerate(more) for i, placed in sheet.views.items()}
+    bases = dict(views)
+    made = []
+    for phase in ("section", "detail"):
+        for i, (kind, c) in enumerate(cuts):
+            if kind != phase:
+                continue
+            k, placed = where[i]
+            page, letter, scale = pages[k], c["letter"], 1.0 / scales[i]
+            if kind == "section":
+                view = dw.add_section(
+                    doc, page, f"{prefix}Section_{letter}", bases[c["view"]], sources, c, scale, placed.x, placed.y
+                )
+                label = f"SECTION {letter}-{letter}"
+                bases[letter] = view
+            else:
+                view = dw.add_detail(
+                    doc, page, f"{prefix}Detail_{letter}", bases[c["view"]], sources, c, scale, placed.x, placed.y
+                )
+                label = f"DETAIL {letter}"
+            label_y = placed.y - placed.height / 2 - lay.LABEL_HEIGHT / 2 - 2
+            dw.add_text(doc, page, f"{view.Name}_Label", [label, f"SCALE 1:{scales[i]}"], placed.x, label_y, 5.0)
+            sheets[k]["views"].append(label)
+            made.append((view, more[k].sheet, placed))
+        if not dw.wait_for_views(doc, [v for v, _, _ in made]):
+            raise RuntimeError(f"{phase} views of {prefix or 'the general arrangement'} were not computed in time")
+        for view, _, placed in made:
+            dw.centre_view(view, placed.x, placed.y)
+        dw.log(f"{prefix or 'GA '}{phase}s computed")
+    doc.recompute()
+    for view, size, _ in made:
+        checks += dw.view_checks([view], size, [lay.title_block(size)])
+    return sheets, checks
+
+
+def _sheet_files(number, sheets):
+    """One PDF per sheet, merged by the platform into the drawing's PDF in sheet order."""
+    stem = _pdf_name(number).removesuffix(".pdf")
+    return [{**s, "pdf": f"{stem}.sheet{n}.pdf"} for n, s in enumerate(sheets, start=1)]
 
 
 def _descendants(plan, assembly):
@@ -699,10 +784,16 @@ def _descendants(plan, assembly):
 
 
 def _extents(parts):
-    box = parts[0]["obj"].Shape.optimalBoundingBox()
-    for p in parts[1:]:
-        box.add(p["obj"].Shape.optimalBoundingBox())
-    return box.XLength, box.YLength, box.ZLength
+    low, high = _bounds([p["obj"] for p in parts])
+    return tuple(b - a for a, b in zip(low, high, strict=True))
+
+
+def _bounds(objects):
+    """Lowest and highest corner of the objects' exact bounding box (ADR-0001 finding 4)."""
+    box = objects[0].Shape.optimalBoundingBox()
+    for o in objects[1:]:
+        box.add(o.Shape.optimalBoundingBox())
+    return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
 
 
 def _kg(item, quantity):

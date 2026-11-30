@@ -3,7 +3,8 @@
 The worker never imports platform code and the platform never imports worker code; they exchange
 job.json and result.json plus output files. Files are copied in and out of the container with
 `docker cp`, so no host paths need to be shared (this also works from inside the Dev Container,
-which uses the host's Docker daemon).
+which uses the host's Docker daemon). FreeCAD exports one PDF per drawing page; the sheets of a drawing are merged here
+into the drawing's PDF (ADR-0016 D-1).
 """
 
 import hashlib
@@ -16,6 +17,24 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from pypdf import PdfWriter
+
+
+def merge_sheets(result: Mapping[str, Any], out_dir: Path) -> None:
+    """Merge each drawing's sheet PDFs, in order, into its PDF and remove them. A drawing with a missing sheet is left
+    unmerged; the worker's export check and the platform's PDF checks report it."""
+    for drawing in result.get("drawings", []):
+        sheets = [out_dir / s["pdf"] for s in drawing.get("sheets", [])]
+        if not sheets or not all(p.is_file() for p in sheets):
+            continue
+        writer = PdfWriter()
+        for sheet in sheets:
+            writer.append(sheet)
+        with (out_dir / drawing["pdf"]).open("wb") as fh:
+            writer.write(fh)
+        for sheet in sheets:
+            sheet.unlink()
 
 
 class WorkerError(RuntimeError):
@@ -78,6 +97,7 @@ def run_job(job: Mapping[str, Any], out_dir: Path, settings: WorkerSettings) -> 
     if not result_path.exists():
         raise WorkerError(f"CAD worker wrote no result (exit code {completed.returncode}):\n{log[-2000:]}")
     result: dict[str, Any] = json.loads(result_path.read_text(encoding="utf-8"))
+    merge_sheets(result, out_dir)
     hashes = {p.name: _sha256(p) for p in sorted(out_dir.iterdir()) if p.is_file() and p.name != "result.json"}
     return WorkerRun(result=result, out_dir=out_dir, image_id=image_id, log=log, files_sha256=hashes)
 

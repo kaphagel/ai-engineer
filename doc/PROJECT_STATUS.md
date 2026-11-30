@@ -1,6 +1,6 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-11-30, afternoon (plan step 2.1 built, work in progress: sections, details, several sheets; level indicator modelled incompletely, fix planned; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (118 unit, 2 integration); the synthetic hopper runs with 105 checks, the reference hopper with 106, the synthetic casing with 55, all 0 failed.
 
@@ -8,7 +8,47 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-30): plan steps 1 and 2.0 done, next step 2.1 (sheets, sections, details)
+## Where we left off (session 2026-11-30, afternoon): step 2.1 built (work in progress), level indicator to fix
+
+**To resume:** first finish step 2.1 (list below), then the level indicator (decision 2 below). Commit `WIP` of 30 Nov afternoon holds step 2.1; it passed lint, mypy and the unit tests and the synthetic hopper run, but **not yet** the casing, the reference hopper and the integration tests.
+
+### Step 2.1: sections, details, several sheets (ADR-0016 D-1, D-4, D-5)
+
+Built (synthetic hopper: general arrangement on 2 A2 sheets, 131 checks, 0 failed):
+
+- **Data:** `drawing_layout.sections` (`id`, main `view`, `point` expression on the cutting plane, `normal`, optional `x_direction` and `scale`, `when`) and `drawing_layout.details` (`view` = main view or section `id`, `centre` expression, `radius_mm`, `scale`, `each`, `when`) in `iaiep.ekm.model`. Pattern `esp.hopper-trough` 0.4.0: section A-A across at mid length (1:20), B-B along the centre line (main scale), details C, D (tier joints, `each`), E (top edge), F (slot) on A-A.
+- **Plan:** `SectionView`, `DetailView` in the drawing definition; letters A, B, … without I, O, Q (`iaiep.cad.plan.letters`), sections first; refused: normal not perpendicular to the main view, x direction not perpendicular to the normal, a scale that is not ISO 5455 preferred, a detail on an unknown view.
+- **Worker** (template `weldment` still 0.6.0, bump to 0.7.0 when committing properly): sheet 1 as before; sections and details on sheets 2…n, packed highest-then-leftmost (`layout.pack_sheets`), sections sized with the detail circles drawn on them, computed views re-centred (`drawing.centre_view`), label and scale under each ("SECTION A-A", "SCALE 1:20"), title block "sheet n/m" and status marking on every sheet. One PDF per sheet; the platform merges them per drawing (`iaiep.cad.worker.merge_sheets`).
+- **Checks:** `pdf.sheets` (one page per sheet), `pdf.views` (every label with its scale), `pdf.status_marking` per page, `native.drawing_pages` covers every sheet, per-sheet title block checks; the register lists sheets and views.
+- FreeCAD facts: ADR-0001 finding 19; spike `spikes/drawing-set`.
+
+Still to do for step 2.1:
+
+1. Tidy the new PDF helper in `tests/unit/test_cad_checks.py` (two helpers `_pdf`/`_text_page` → one; a pydantic serializer warning in `test_the_sheets_of_a_drawing_are_merged_in_order_and_checked`: build the drawing definition with `DrawingDefinition.model_validate` instead of `model_copy`). Add a test of `drawing_def` sections/details for the hopper (letters A–F, details on section A).
+2. Version bumps: worker template `weldment` 0.7.0 (`workers/freecad/iaiep_worker/templates/weldment.py`, `WORKER_TEMPLATE` in `src/iaiep/cad/cli.py`), builder 0.7.0.
+3. Run the casing (`uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --out out/casing-synthetic`), the reference hopper (command under "Running"), and `uv run pytest -m integration` after `docker build`.
+4. Docs: ADR-0016 "Progress" (step 2.1) and state, README (sheets), this file; then commit properly.
+5. Not in 2.1, seen on the PDFs: sub-assembly drawings have no dimensions; views follow the hopper axes (sloped panels foreshortened; a view normal to the panel is needed); sheet and scale choice of sub-assembly drawings leaves large empty sheets.
+
+### Level indicator: modelled incompletely (found 30 Nov afternoon)
+
+In section A-A the parts outside the wall (pipe, flange, instrument envelope) lie on one axis, but inside the hopper only the protective cover is drawn, 150 mm above the axis, so it looks like a broken continuation. Cause: the library items (synthetic and the confidential company item) were transcribed by hand from the company's level stud and protective cover drawings, and what those do not show was assumed (the item's `source` says so):
+
+- the bought-in level instrument is only a cylinder outside the flange; **its rod inside the vessel (what the cover protects) is not modelled**;
+- the cover position (ridge 150 mm above the axis) was assumed, not measured on the panel drawings; the cover's angle bar is not modelled; the cover is two flat legs instead of one bent plate;
+- the stud is one flange disc; the reference has a weld plate, a bolted blind flange with gasket and a threaded socket for the instrument.
+
+The pipe outside the wall, its length and the tilt agree with the reference. Details with drawing references: local session note `level-indicator-analysis.md` in the coding agent's session files (not committed; confidential).
+
+Proposed fix (general, data only where possible): (1) the instrument as its own bought-in library item with datasheet values (connection, housing, rod length and diameter, mass), referenced by the stud item; (2) the instrument's part inside the vessel as a rod on the axis, and a general check that a protected part lies under its cover; (3) the cover position and angle bar from the panel drawings, the cover as one bent plate; (4) the stud as weld plate, blind flange, gasket, bolts and socket.
+
+**Decisions / input needed from the product owner:**
+
+1. The instrument's datasheet values for the order code on the reference general arrangement (rod length and diameter, housing size, mass); they are not decoded from the order code by guessing.
+2. Order of work: finish and commit step 2.1 first (recommended), then the level indicator fix.
+3. Still open from earlier: the valid reference revision of the hopper (drawings used, or the later revisions in the zips of 5 Sep and 17 Oct 2025); whether to record the ESP-assembly recommendations (reference frames and interfaces in records, an assembly ADR with the casing step, an analysis-model ADR later).
+
+## Session 2026-11-30, morning: plan steps 1 and 2.0 done
 
 **Product-owner goal (29 Nov):** complete the drawing creation system, get the hopper drawing set correct against the reference, then apply the same system to a new subsystem with data only. This brings Phase 4 CAD work forward while Phase 1 is built; requirement analysis and TSD work stay frozen.
 

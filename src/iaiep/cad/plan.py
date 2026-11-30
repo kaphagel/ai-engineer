@@ -164,6 +164,45 @@ class View(_Model):
     x_direction: Vec3
 
 
+# ISO 5455 preferred scales 1:n (ADR-0016 D-4) and the letters of sections and details (D-5: no I, O or Q).
+SCALE_DENOMINATORS = (1, 2, 5, 10, 20, 50, 100, 200)
+LETTERS = list("ABCDEFGHJKLMNPRSTUVWXYZ")
+LETTER = r"^[A-HJ-NPR-Z]{1,2}$"
+
+
+def letters(n: int) -> list[str]:
+    """The first ``n`` view letters: A to Z without I, O and Q, then AA, AB, …"""
+    single = LETTERS
+    double = [a + b for a in single for b in single]
+    if n > len(single) + len(double):
+        raise ValueError(f"{n} sections and details: too many letters")
+    return [*single, *double][:n]
+
+
+class SectionView(_Model):
+    """A section (ADR-0016 D-5): the cutting plane through ``point`` with ``normal`` (towards the viewer; the material
+    on that side is removed), drawn as a cutting line on the main view ``view``; ``scale_denominator`` none: the main
+    scale. Placed on a sheet after the first, labelled "SECTION A-A" with its scale."""
+
+    letter: str = Field(pattern=LETTER)
+    view: Literal["front", "top", "side"]
+    point: Vec3
+    normal: Vec3
+    x_direction: Vec3
+    scale_denominator: int | None = None
+
+
+class DetailView(_Model):
+    """A detail (ADR-0016 D-5): the circle of ``radius_mm`` (model mm) around the model point ``centre`` of the main
+    view or section ``view`` (a section's letter), enlarged at ``scale_denominator``; labelled "DETAIL C"."""
+
+    letter: str = Field(pattern=LETTER)
+    view: str
+    centre: Vec3
+    radius_mm: float = Field(gt=0)
+    scale_denominator: int
+
+
 class Dimension(_Model):
     """Distance between two model points in a view. Rows count outwards from the view (0 nearest); ``side`` is the
     side of the view the dimension stands on."""
@@ -186,6 +225,44 @@ class DrawingDefinition(_Model):
     notes: list[str]
     document_type: str = "Weldment drawing"
     assembly_document_type: str = "Assembly drawing"  # the drawings of the sub-assemblies (ADR-0016 D-15)
+    sections: list[SectionView] = []
+    details: list[DetailView] = []
+
+    @model_validator(mode="after")
+    def _views(self) -> Self:
+        errors = []
+        directions = {v.name: v.direction for v in self.views}
+        found = [s.letter for s in self.sections] + [d.letter for d in self.details]
+        if len(found) != len(set(found)):
+            errors.append("section and detail letters must be unique")
+        for s in self.sections:
+            if s.view not in directions:
+                errors.append(f"section {s.letter}: no main view {s.view!r}")
+            elif abs(_dot(_unit(s.normal), _unit(directions[s.view]))) > 1e-6:
+                errors.append(f"section {s.letter}: its normal must be perpendicular to the {s.view} view direction")
+            if abs(_dot(_unit(s.normal), _unit(s.x_direction))) > 1e-6:
+                errors.append(f"section {s.letter}: x_direction must be perpendicular to the normal")
+        bases = set(directions) - {"iso"} | {s.letter for s in self.sections}
+        errors += [
+            f"detail {d.letter}: no main view or section {d.view!r}" for d in self.details if d.view not in bases
+        ]
+        scales = [s.scale_denominator for s in self.sections if s.scale_denominator is not None]
+        scales += [d.scale_denominator for d in self.details]
+        errors += [f"scale 1:{n} is not a preferred scale (ISO 5455)" for n in scales if n not in SCALE_DENOMINATORS]
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self
+
+
+def _unit(v: Vec3) -> Vec3:
+    n = (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) ** 0.5
+    if n == 0:
+        raise ValueError("a direction must not be zero")
+    return v[0] / n, v[1] / n, v[2] / n
+
+
+def _dot(a: Vec3, b: Vec3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
 class Plan(_Model):

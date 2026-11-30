@@ -6,7 +6,7 @@
 # a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
 # sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.3.0"
+version = "0.4.0"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
@@ -333,3 +333,40 @@ when = "has_bought_in"
 [[drawing_layout.notes]]
 text = "{item}"
 each = "standard_notes"
+
+# --- sections and details (ADR-0016 D-5): lettered A, B, … in this order, drawn on the sheets after the first ------
+
+# Cross-section at mid length, seen from the outlet end: wall slopes, tier and top beams, stiffeners in section.
+[[drawing_layout.sections]]
+id = "cross"
+view = "front"
+point = "[0, 0, height_mm / 2]"
+normal = [1, 0, 0]
+scale = 20
+
+# Longitudinal section on the centre line: the end walls.
+[[drawing_layout.sections]]
+id = "long"
+view = "top"
+point = "[0, 0, height_mm / 2]"
+normal = [0, -1, 0]
+
+# On the cross-section, +y side wall: every tier joint (panel joint with its tier beam), the top edge and the slot.
+[[drawing_layout.details]]
+view = "cross"
+each = "tier_joints_mm"
+centre = "[0, (slot_width_inside_mm + (inner_top_width_mm - slot_width_inside_mm) * item / height_mm) / 2, item]"
+radius_mm = 300
+scale = 5
+
+[[drawing_layout.details]]
+view = "cross"
+centre = "[0, inner_top_width_mm / 2, height_mm]"
+radius_mm = 400
+scale = 10
+
+[[drawing_layout.details]]
+view = "cross"
+centre = "[0, slot_width_inside_mm / 2, 0]"
+radius_mm = 250
+scale = 10
