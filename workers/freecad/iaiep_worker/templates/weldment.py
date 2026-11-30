@@ -20,7 +20,7 @@ from iaiep_worker import operations as ops
 from iaiep_worker import panel as pnl
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 V = App.Vector
 

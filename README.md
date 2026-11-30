@@ -67,7 +67,8 @@ uv run iaiep-build out/demo/case/ekm_record.json --out out/demo/hopper
 
 Results: `out/demo/case/sizing.md` (where every input value comes from, open issues), `out/demo/hopper/report.md`
 (checks) and `out/demo/hopper/register.md` (drawing register and delivery list: the general arrangement and one PDF
-per sub-assembly, ADR-0016).
+per sub-assembly, ADR-0016). The drawing set can use several sheets: sections and details are generated on additional
+A4-to-A0 sheets and the platform merges those sheets into one PDF per drawing scope.
 
 Every design is an EKM record built by the generic `iaiep-build` (ADR-0007, ADR-0008); there is no equipment-specific
 build code. The record's `domain` selects the content its domain package registered: for ESP, rule files per

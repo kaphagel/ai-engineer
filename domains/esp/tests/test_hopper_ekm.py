@@ -70,6 +70,13 @@ def test_a_record_naming_a_pattern_is_composed_and_reloads_without_it(tmp_path: 
         EkmRecord.compose(raw())
 
 
+def test_the_hopper_drawing_defines_sections_then_details_with_lettering() -> None:
+    hopper = plan(raw())
+    assert [s.letter for s in hopper.drawing.sections] == ["A", "B"]
+    assert [d.letter for d in hopper.drawing.details] == ["C", "D", "E", "F"]
+    assert [d.view for d in hopper.drawing.details] == ["A", "A", "A", "A"]
+
+
 def test_bracing_that_does_not_fit_between_the_walls_is_refused() -> None:
     """A pyramid narrower than the bracing positions: the old generator placed tubes outside the hopper."""
     ekm, _ = derived(variant(VARIANTS["square outlet"]))

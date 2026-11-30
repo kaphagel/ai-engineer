@@ -1,16 +1,16 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-30, afternoon (plan step 2.1 built, work in progress: sections, details, several sheets; level indicator modelled incompletely, fix planned; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (118 unit, 2 integration); the synthetic hopper runs with 105 checks, the reference hopper with 106, the synthetic casing with 55, all 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (122 unit/domain/worker tests, 2 integration); the synthetic hopper and reference hopper run with 131 checks, the synthetic casing with 56, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-30, afternoon): step 2.1 built (work in progress), level indicator to fix
+## Where we left off (session 2026-11-30, afternoon): step 2.1 complete, level indicator to fix
 
-**To resume:** first finish step 2.1 (list below), then the level indicator (decision 2 below). Commit `WIP` of 30 Nov afternoon holds step 2.1; it passed lint, mypy and the unit tests and the synthetic hopper run, but **not yet** the casing, the reference hopper and the integration tests.
+**To resume:** step 2.1 is complete and validated; next do the level indicator fix (decision 2 below). The WIP work was cleaned up and tested before the proper commit.
 
 ### Step 2.1: sections, details, several sheets (ADR-0016 D-1, D-4, D-5)
 
@@ -22,13 +22,15 @@ Built (synthetic hopper: general arrangement on 2 A2 sheets, 131 checks, 0 faile
 - **Checks:** `pdf.sheets` (one page per sheet), `pdf.views` (every label with its scale), `pdf.status_marking` per page, `native.drawing_pages` covers every sheet, per-sheet title block checks; the register lists sheets and views.
 - FreeCAD facts: ADR-0001 finding 19; spike `spikes/drawing-set`.
 
-Still to do for step 2.1:
+Step 2.1 completion:
 
-1. Tidy the new PDF helper in `tests/unit/test_cad_checks.py` (two helpers `_pdf`/`_text_page` → one; a pydantic serializer warning in `test_the_sheets_of_a_drawing_are_merged_in_order_and_checked`: build the drawing definition with `DrawingDefinition.model_validate` instead of `model_copy`). Add a test of `drawing_def` sections/details for the hopper (letters A–F, details on section A).
-2. Version bumps: worker template `weldment` 0.7.0 (`workers/freecad/iaiep_worker/templates/weldment.py`, `WORKER_TEMPLATE` in `src/iaiep/cad/cli.py`), builder 0.7.0.
-3. Run the casing (`uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --out out/casing-synthetic`), the reference hopper (command under "Running"), and `uv run pytest -m integration` after `docker build`.
-4. Docs: ADR-0016 "Progress" (step 2.1) and state, README (sheets), this file; then commit properly.
-5. Not in 2.1, seen on the PDFs: sub-assembly drawings have no dimensions; views follow the hopper axes (sloped panels foreshortened; a view normal to the panel is needed); sheet and scale choice of sub-assembly drawings leaves large empty sheets.
+1. PDF test helpers are consolidated and the Pydantic warning is removed.
+2. A hopper test asserts sections A and B, details C through F, and all details on section A.
+3. Worker template `weldment` and the builder are both 0.7.0.
+4. The synthetic casing, synthetic hopper and confidential reference hopper build with 0 failed checks; the integration suite passes.
+5. ADR-0016 and README describe the several-sheet result.
+
+Still seen on the PDFs: sub-assembly drawings have no dimensions; views follow the hopper axes (sloped panels are foreshortened; a view normal to the panel is needed); sheet and scale choice of sub-assembly drawings leaves large empty sheets.
 
 ### Level indicator: modelled incompletely (found 30 Nov afternoon)
 

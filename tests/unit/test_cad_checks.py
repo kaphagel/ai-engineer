@@ -350,48 +350,42 @@ def test_a_section_must_be_cut_across_its_main_view_at_a_preferred_scale(casing:
 
 
 def _pdf(path: Path, texts: list[str]) -> None:
-    """A PDF with one page per text (blank pages; the text goes into the page as a content stream)."""
-    writer = PdfWriter()
-    for text in texts:
-        page = writer.add_blank_page(width=200, height=100)
-        page.merge_page(_text_page(text))
-    with path.open("wb") as fh:
-        writer.write(fh)
-
-
-def _text_page(text: str) -> Any:
+    """A PDF with one page per text, written as a small text content stream."""
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
     writer = PdfWriter()
-    page = writer.add_blank_page(width=200, height=100)
-    font = DictionaryObject(
-        {
-            NameObject("/Type"): NameObject("/Font"),
-            NameObject("/Subtype"): NameObject("/Type1"),
-            NameObject("/BaseFont"): NameObject("/Helvetica"),
-        }
-    )
-    page[NameObject("/Resources")] = DictionaryObject(
-        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})}
-    )
-    stream = DecodedStreamObject()
-    stream.set_data(f"BT /F1 6 Tf 5 50 Td ({text}) Tj ET".encode())
-    page[NameObject("/Contents")] = writer._add_object(stream)
-    return page
+    for text in texts:
+        page = writer.add_blank_page(width=200, height=100)
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})}
+        )
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 6 Tf 5 50 Td ({text}) Tj ET".encode())
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    with path.open("wb") as fh:
+        writer.write(fh)
 
 
 def test_the_sheets_of_a_drawing_are_merged_in_order_and_checked(
     casing: tuple[EkmRecord, Any, Plan], tmp_path: Path
 ) -> None:
     _, _, plan = casing
-    drawing = plan.drawing.model_copy(
-        update={
+    drawing = DrawingDefinition.model_validate(
+        {
+            **plan.drawing.model_dump(),
             "sections": [
                 {"letter": "A", "view": "front", "point": (0, 0, 0), "normal": (1, 0, 0), "x_direction": (0, 1, 0)}
-            ]
+            ],
         }
     )
-    plan = plan.model_copy(update={"drawing": DrawingDefinition.model_validate(drawing.model_dump())})
+    plan = plan.model_copy(update={"drawing": drawing})
     marked = "DRAFT - NOT FOR FABRICATION"
     _pdf(tmp_path / "ga.sheet1.pdf", [f"{marked} " + " ".join(f"{d.expected_mm:.0f}" for d in plan.drawing.dimensions)])
     _pdf(tmp_path / "ga.sheet2.pdf", [f"{marked} SECTION A-A SCALE 1:20"])
