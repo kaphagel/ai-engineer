@@ -1,12 +1,96 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (168 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
+> Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Project paused: read this first".
+
+## Project paused: read this first (2026-12-01)
+
+The product owner paused the project on 1 Dec 2026. This section is the one-page summary for resuming; the session sections below have the details.
+
+### Where things stand
+
+- **Phases:** Phase 0 is complete (ADR-0009 to ADR-0013) and Phase 1, the virtual organisation, is built (ADR-0014). CAD work was brought forward from Phase 4.
+- **Hopper (Sub1003-1):** built as data with general capabilities: shell, beams, stiffeners, supports, bracing, doors and level indicators. Its drawing set has several sheets, sections and details, one drawing per sub-assembly, and a register.
+- **Inlet screen (Sub1008-1):** two slices built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md)): bent plates with holes and slots, repeated elements, a screen field.
+- **Sizing flexibility:** a plan-level sweep of 30 resized variants passes. Structural sizing (thickness, profiles, stiffeners) is **not** covered; they are inputs.
+- **Experimental MCP server:** read-only and what-if, public data only ([ADR-0018](adr/0018-experimental-mcp-server.md)). It works in VS Code Copilot chat; verified on 1 Dec with `iaiep_compare_variant`.
+
+### Before you start again
+
+1. **Push or back up.** At the pause, `main` was **32 commits ahead of `origin/main`**: none of the work since 29 Nov is on GitHub. Before pushing, scan the commits for confidential content (customer names, drawing numbers, real values); the commits were scanned when made.
+2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (the hopper, screen plate C and suspension plate B records, company library items) and `data/evaluation/`. Back them up separately; they are not in git.
+3. **Check the environment** (versions may have moved):
+
+   ```bash
+   export UV_LINK_MODE=copy
+   uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
+   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad
+   uv run pytest -m integration          # about 8 minutes
+   uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
+       --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
+   ```
+
+   At the pause: 168 unit/domain/worker tests and 3 integration tests passed. Reference hopper: 131 checks, 0 failed, geometry signature `47cad94a…`. Casing: 56 checks; screen plates: 54 each; synthetic screen field: 62; all 0 failed.
+
+### Decisions and inputs waiting for people
+
+**Product owner:**
+
+1. The MCP try-out in VS Code (instructions under "Where we left off"): should this interface become the base of the engineering manager?
+2. **Engineering manager:** see the recommendation of 1 Dec below. Fork VS Code, or extensions on stock VS Code plus a backend service? If a fork is still wanted, check the licence terms for the Marketplace and Copilot in forks first.
+3. **ESP-level record and interfaces (G-4):** build one now, or wait for the Phase 2 EKM store? Which interfaces first?
+4. The relationship model may map onto SysML v2 and AP242 (see the 1 Dec notes below): yes or no.
+5. Still open from earlier: the valid reference revision of the hopper; the level instrument's datasheet values; the actions in section 3 ("Product owner actions").
+
+**Engineering owner (E-02, E-03):**
+
+1. Design load cases, the design code and safety factors.
+2. Company rules for plate thickness, stiffener spacing and profiles.
+3. **The bend rule (K-factor or bend table).** K = 0.33 is an assumption, marked on every bent flat pattern; no flat pattern may be cut before this is settled.
+4. Whether the screen plate's web dimension is inside or outside, and the hook blank length (ADR-0017).
+5. A source of section properties (G-1), and the earlier questions in section 4.
+
+**Company data:** standard inspection door sizes, level instrument datasheets, which items are company standards (G-2).
+
+### Recommended next work (in order)
+
+1. Report structural sizes as "not sized" until strength rules exist (about ¼ session).
+2. **Stable part identities under resizing:** support parts are named after their coordinates, so a longer hopper shows 104 parts added and 98 removed instead of moved. Change tracking and approval views need identities that survive a change of size.
+3. Sub1008-1: baffles, flaps and the guide cross bar; parts of other deliveries as referenced envelopes; the company's full screen field.
+4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
+5. After the product owner's decisions: the ESP-level record (3 to 6 sessions), strength-rule mechanism (1 to 2), library families (1 to 2), editor and engineering manager.
+
+### Discussed on 1 Dec, not yet in an ADR
+
+- **Graphical editor for records, rules and library:** feasible. It needs explicit relationships (G-4), relative placements and a fast 3D preview first. Suggested stages:
+  1. a read-only explorer in VS Code;
+  2. forms with validation;
+  3. variants and the approval flow.
+- **Standards for relationship files:** none covers the whole of our format. Keep TOML for writing, and generate the standard formats from it:
+  - SysML v2 for structure, interfaces and ESP variants;
+  - AP242 for assemblies and relative placement;
+  - IEC 61360 / ECLASS property IDs on library items;
+  - AutomationML only if a plant tool needs it.
+
+  Without licensed standards this stays a concept-level mapping.
+- **Engineering manager on VS Code:** the assistant recommended against forking Microsoft's VS Code:
+  - it releases every month, and keeping a fork current is a permanent job;
+  - the Marketplace and some extensions are licensed only for Microsoft's VS Code;
+  - Copilot's status in forks is uncertain;
+  - VS Code is single-user, while project data needs a backend.
+
+  Instead: an IAIEP extension pack on stock VS Code, with the Phase 1 database and services as the backend, and possibly a simple web page for approvers. Proposed views:
+  - project explorer, dashboard, tasks, approvals;
+  - record editor with provenance, relationship view, rules and library;
+  - what-if and variants, 3D preview with drawings and register;
+  - check results in the Problems panel;
+  - requirements with sources, provenance and audit, a classification indicator.
+- **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
 
 ## Where we left off (session 2026-12-01, later): experimental MCP server
 
@@ -411,6 +495,8 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 | [adr/0014-phase-1-organisational-foundation.md](adr/0014-phase-1-organisational-foundation.md) | Phase 1 design and acceptance criteria A1–A6: organisation as data, durable tasks and events, permissions, the hopper workflow. |
 | [adr/0015-fabrication-sub-assemblies.md](adr/0015-fabrication-sub-assemblies.md) | Fabrication sub-assemblies: from the owner's `assembly`, plan schema 4, grouped overview parts list and its checks. |
 | [adr/0016-drawing-profile.md](adr/0016-drawing-profile.md) | IAIEP drawing profile: ISO sheet, view, dimension and weld-symbol (ISO 2553) conventions; what the drawing set still needs. |
+| [adr/0017-bent-plates-and-hole-patterns.md](adr/0017-bent-plates-and-hole-patterns.md) | Bent plates, holes and slots, repeated elements; the open bend rule (K-factor). |
+| [adr/0018-experimental-mcp-server.md](adr/0018-experimental-mcp-server.md) | Experimental read-only MCP server: tools, public data only, conditions for a full server. |
 | [adr/0007-edm-rules-library-generative-hopper.md](adr/0007-edm-rules-library-generative-hopper.md) | Design model (now EKM record), rules as data, component library, general capabilities. |
 | [archive/IAIEP_Comprehensive_Specification_v3.0.md](archive/IAIEP_Comprehensive_Specification_v3.0.md) | Superseded spec v3.0 (and the v4.0 source docx), kept for history only. |
 | Earlier specification versions | v1.2 is in git history (removed from `doc/` on 2026-11-23); v1.1 is in `archive/`. The history sections of this status file refer to v1.2. |
