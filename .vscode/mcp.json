@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "iaiep": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--quiet", "iaiep-mcp"],
+      "cwd": "${workspaceFolder}"
+    }
+  }
+}

@@ -89,5 +89,11 @@ uv run iaiep-build domains/esp/examples/screen_plate_synthetic.toml --out out/sc
 uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
 ```
 
+**Experimental MCP server** ([ADR-0018](doc/adr/0018-experimental-mcp-server.md)): read-only and what-if tools on
+the public example records (list content, validate a record, explain a value, plan summary, compare a variant), answered
+by the rules and the plan builder without FreeCAD. VS Code starts it from `.vscode/mcp.json`; ask the assistant, for
+example, "what changes if the synthetic hopper is 9 m long?". Run it by hand with `uv run iaiep-mcp`. Confidential
+records are refused, and nothing is saved.
+
 Conventions: [doc/adr/0003-repository-conventions.md](doc/adr/0003-repository-conventions.md). Company reference data is confidential (Appendix C.1) and lives only in the git-ignored `doc/drawings/`, `doc/spec/`,
 `data/reference/` and `data/evaluation/` folders.

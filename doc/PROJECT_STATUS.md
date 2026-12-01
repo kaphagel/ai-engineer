@@ -1,14 +1,39 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (162 unit/domain/worker tests including the sizing sweep, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (168 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-12-01): sizing flexibility
+## Where we left off (session 2026-12-01, later): experimental MCP server
+
+**Product-owner decision (1 Dec):** start an experimental MCP server now, read-only and what-if, public data only ([ADR-0018](adr/0018-experimental-mcp-server.md)).
+
+**Built:** `iaiep-mcp` 0.1.0 (`src/iaiep/mcp_server.py`, MCP Python SDK 2.3). It runs over stdio only. Its five tools, listed below, answer from the rules and the plan builder, without FreeCAD:
+
+- `iaiep_list_content`
+- `iaiep_validate_record`
+- `iaiep_explain_value`
+- `iaiep_plan_summary`
+- `iaiep_compare_variant`
+
+Records are named by file name in `domains/esp/examples`. Confidential and non-record files are refused, and nothing is saved. Tests: `tests/unit/test_mcp_server.py`, plus a smoke test over stdio.
+
+**Try-out (product owner):** open the repository in VS Code (Dev Container) and start the server "iaiep" from `.vscode/mcp.json` (MCP: List Servers). In the chat, ask for example:
+
+- "which records are there?";
+- "why is the valley angle of the synthetic hopper what it is?";
+- "what changes if the synthetic hopper is 9 m long, slot 7.5 m?";
+- "can the inlet screen field have 6 plates?".
+
+The try-out decides whether this interface becomes the base of the engineering manager (ADR-0014). Not in this version: write, approval, workflow and FreeCAD tools, and confidential data; these need a new ADR (permissions per role, audit, model-route classification, background jobs).
+
+**Next, if nothing else is decided:** report structural sizes as "not sized" (about ¼ session), then Sub1008-1 baffles, flaps and guide bar. The questions for the product owner and the engineering owner below are still open.
+
+## Session 2026-12-01: sizing flexibility
 
 **Analysis (product owner's question, 1 Dec):** are rules, patterns and library flexible enough for changes in size of the whole ESP, a subsystem or a component? A plan-level sweep resized the synthetic hopper, casing and screen field. Shell geometry, slopes, capacity and support layout followed. Refused or silently wrong were:
 

@@ -7,6 +7,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "ezdxf>=1.3",
     "jsonschema>=4.23",
+    "mcp>=2.3,<3",
     "openai>=1.50",
     "psycopg[binary]>=3.2",
     "pydantic>=2.8",
@@ -18,6 +19,7 @@ dependencies = [
 iaiep-build = "iaiep.cad.cli:main"
 iaiep-conversation = "iaiep.extraction.conversation:main"
 iaiep-db = "iaiep.db:main"
+iaiep-mcp = "iaiep.mcp_server:main"
 iaiep-org = "iaiep.work.cli:main"
 
 [dependency-groups]
