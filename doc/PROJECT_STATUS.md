@@ -1,14 +1,35 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption; see "Where we left off"); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (130 unit/domain/worker tests, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, all 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (132 unit/domain/worker tests, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-30, evening): Sub1008-1 inlet screen, first slice
+## Where we left off (session 2026-11-30, night): Sub1008-1 inlet screen, second slice
+
+**Built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md), plan schema 7, worker template `weldment` and builder 0.11.0):**
+
+- **Slots:** holes may be rectangles with rounded corners. They are cut in 3D and written to the DXF as closed outlines, with arc bulges for the corners. A flat bar is a bent plate with one leg and no bends.
+- **Repeated elements** (`each` on an element): one instance per list item. Names and sub-assemblies are numbered, and designations count on (-SP1, -SP2, …). Identical instances share one sub-assembly drawing.
+- **Synthetic screen field** (`domains/esp/examples/inlet_screen_synthetic.toml`): 4 plates side by side, 8 hooks through the slots of a suspension plate. 62 checks, 0 failed; the hooks clear the slots.
+- **Confidential B suspension plate** (`data/reference/esp-project/suspension_plate_b_record.toml`): matches its part drawing exactly.
+
+**Found ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20):** the drawing export recomputes the views in the GUI far more slowly than headless. A field of 6 plates with 852 holes needed about 15 minutes for its PDFs. The export now has a deadline per view, and the limits are settings ([workers/freecad/README.md](../workers/freecad/README.md), "Limits"). The company's full C screen field (about 1,600 holes) has therefore not been built yet.
+
+**Next for Sub1008-1 (in order):**
+
+1. Baffles, flaps and the guide cross bar: a flat plate from an outline (the flap is a trapezoid), a round bar, an angle with notches; baffles in a grid and flaps along the bottom edge with `each`.
+2. Parts of other deliveries on the general arrangement as referenced envelopes (rapping system, support beams).
+3. The company's screen field with both screens (B and C), after reading the C suspension plate drawing; it needs higher export limits, or item 4.
+4. Faster drawing export for large perforated assemblies: compute base views first and their dependents one at a time, or reuse the headless geometry.
+5. Drawing layout: true-shape views of bent parts, dimensions on part drawings, the long plate's dimension text collides with the section marker, sheets larger than their content.
+
+The bend rule and the questions for the engineering owner below are still open.
+
+## Session 2026-11-30, evening: Sub1008-1 inlet screen, first slice
 
 **Product-owner decisions (30 Nov, evening):** the next subsystem is Sub1008-1, the inlet gas distribution screens (reference delivery, confidential), started with a narrow first slice: one C screen plate end to end, then the whole screen; parts of other deliveries on its general arrangement (rapping system 1009-5/WP110, bolts 1030) shown later as referenced envelopes; an assumed K-factor for bent plates, **clearly documented as open**.
 
@@ -19,7 +40,7 @@ To resume, open this repository in VS Code (Dev Container) and tell the coding a
 
 **OPEN, must be solved before any flat pattern is used for cutting:** the company bend rule. K = 0.33 is an assumed rule of thumb (parameter `k_factor`, status `assumed`; reported by `design.assumed_values`, written on every drawing and DXF). Questions for the engineering owner (E-02): the company bend rule (bend table or K per material, thickness and radius); whether the screen plate's web dimension is inside or outside; the hook blank length.
 
-**Next for Sub1008-1 (in order):**
+**Next for Sub1008-1 at that point (slots and arrays done in the night session):**
 
 1. Slots and other hole shapes (the suspension plates have rectangular slots with corner radii).
 2. Arrays of parts without a shell host: screen plates side by side in the screen plane, baffles in a grid, flaps along the bottom edge; one record for the whole screen with its sub-assemblies.

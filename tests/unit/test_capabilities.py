@@ -1,6 +1,7 @@
 """General geometric capabilities (ADR-0007): shell from sections and component placement."""
 
 import math
+from typing import Any
 
 import pytest
 
@@ -193,7 +194,7 @@ def test_members_are_interrupted_where_they_cross_a_component() -> None:
     )
 
 
-def _bent(legs: list[float], bends: list[float], holes: list[dict[str, float]] | None = None) -> BentPlate:
+def _bent(legs: list[float], bends: list[float], holes: list[dict[str, Any]] | None = None) -> BentPlate:
     return BentPlate(
         name="channel",
         role="screen plate",
@@ -242,3 +243,13 @@ def test_a_hole_must_lie_inside_one_straight_leg() -> None:
         _bent([100.0, 360.0, 100.0], [90.0, 90.0], [{"diameter_mm": 20, "u_mm": 500, "v_mm": 100}])
     with pytest.raises(ValueError, match="3 legs need 2 bends"):
         _bent([100.0, 360.0, 100.0], [90.0])
+
+
+def test_a_slot_is_a_rounded_rectangle_that_must_lie_in_one_leg() -> None:
+    bar = _bent([80.0], [], [{"size_mm": (55, 28), "corner_radius_mm": 1, "u_mm": 100, "v_mm": 40}])
+    slot = 55 * 28 - (4 - math.pi) * 1
+    assert volume(bar) == pytest.approx(80 * 2 * 1000 - slot * 2)
+    with pytest.raises(ValueError, match="not inside one straight leg"):
+        _bent([80.0], [], [{"size_mm": (55, 28), "u_mm": 100, "v_mm": 70}])  # reaches past the bar's edge
+    with pytest.raises(ValueError, match="either diameter_mm or size_mm"):
+        Hole.model_validate({"u_mm": 0, "v_mm": 0})

@@ -168,6 +168,20 @@ def test_the_screen_plate_is_bent_plates_with_holes_and_an_assumed_k_factor() ->
     assert ekm.parameters["k_factor"].status is Status.ASSUMED
 
 
+def test_an_element_repeated_with_each_numbers_its_parts_assemblies_and_designations() -> None:
+    """The screen field (ADR-0017): plates and hooks repeated per web centre, hung through a slotted flat bar."""
+    data = EkmRecord.compose(tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text()), CONTENT.patterns)
+    _, built = plan_for(data, CONTENT)
+    parts = {p.name: p for p in built.parts}
+    assert [n for n in parts if n.startswith("ScreenPlate")] == [f"ScreenPlate-{i}" for i in range(1, 5)]
+    assert parts["ScreenPlate-2"].reference_designation == "-GS1-SP2"
+    assert (parts["Hook-L4"].reference_designation, parts["Hook-R1"].reference_designation) == ("-GS1-HK4", "-GS1-HK5")
+    assert parts["Hook-R3"].assembly == parts["ScreenPlate-3"].assembly == "ScreenPlate-3"
+    assert len({p.uuid for p in built.parts}) == len(built.parts)
+    bar = parts["SuspensionPlate"]
+    assert isinstance(bar, BentPlate) and [h.size_mm for h in bar.holes] == [(50, 28)] * 8
+
+
 GOLDEN = Path(__file__).parent / "golden" / "hopper_plans.json"
 TOL_MM = 0.01
 

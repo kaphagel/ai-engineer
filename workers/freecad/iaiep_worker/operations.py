@@ -1,7 +1,7 @@
-"""Generic executor of operation plans, version 6 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017):
-plates, plates bent along straight lines (with round holes), profiles, tubes, bought-in envelopes, and cuts by a
-half-space or a prism (openings). Sub-assemblies (version 4, nested in version 5) do not change the geometry; the
-template lists them and draws one drawing per sub-assembly.
+"""Generic executor of operation plans, version 7 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017):
+plates, plates bent along straight lines (with round holes and slots), profiles, tubes, bought-in envelopes, and
+cuts by a half-space or a prism (openings). Sub-assemblies (version 4, nested in version 5) do not change the
+geometry; the template lists them and draws one drawing per sub-assembly.
 
 The plan is produced and validated on the platform (``iaiep.cad.plan``); this module only builds FreeCAD solids
 from it and knows nothing about the equipment. Object names are the part names with '-' replaced by '_'; the
@@ -17,7 +17,7 @@ import Part
 from iaiep_worker import sheet
 
 V = App.Vector
-PLAN_SCHEMA_VERSION = 6
+PLAN_SCHEMA_VERSION = 7
 
 
 def execute(doc, plan):
@@ -100,9 +100,38 @@ def bent_plate(part):
     for h in part.get("holes", []):
         point, normal = sheet.hole_on_face(h["v_mm"], legs, bends, r, t, k)
         axis = x_axis * normal[0] + y_axis * normal[1]
+        along = x_axis * normal[1] - y_axis * normal[0]  # the leg's direction
         centre = at(point) + direction * h["u_mm"] - axis * 1.0
-        tools.append(Part.makeCylinder(h["diameter_mm"] / 2, t + 2.0, centre, axis))
+        if h.get("diameter_mm") is not None:
+            tools.append(Part.makeCylinder(h["diameter_mm"] / 2, t + 2.0, centre, axis))
+        else:
+            size = h["size_mm"]
+            face = rounded_rectangle(centre, direction, along, size[0] / 2, size[1] / 2, h.get("corner_radius_mm", 0))
+            tools.append(face.extrude(axis * (t + 2.0)))
     return solid.cut(Part.makeCompound(tools)) if tools else solid
+
+
+def rounded_rectangle(centre, u, v, a, b, r):
+    """Face of the rectangle 2a x 2b around ``centre`` in the plane of the unit vectors u and v, corners rounded."""
+
+    def p(x, y):
+        return centre + u * x + v * y
+
+    if r <= 0:
+        pts = [p(-a, -b), p(a, -b), p(a, b), p(-a, b)]
+        return Part.Face(Part.makePolygon([*pts, pts[0]]))
+    c = r * (1 - 2**-0.5)  # a corner arc's middle point lies this far in from the corner
+    edges = [
+        Part.LineSegment(p(-a + r, -b), p(a - r, -b)).toShape(),
+        Part.Arc(p(a - r, -b), p(a - c, -b + c), p(a, -b + r)).toShape(),
+        Part.LineSegment(p(a, -b + r), p(a, b - r)).toShape(),
+        Part.Arc(p(a, b - r), p(a - c, b - c), p(a - r, b)).toShape(),
+        Part.LineSegment(p(a - r, b), p(-a + r, b)).toShape(),
+        Part.Arc(p(-a + r, b), p(-a + c, b - c), p(-a, b - r)).toShape(),
+        Part.LineSegment(p(-a, b - r), p(-a, -b + r)).toShape(),
+        Part.Arc(p(-a, -b + r), p(-a + c, -b + c), p(-a + r, -b)).toShape(),
+    ]
+    return Part.Face(Part.Wire(edges))
 
 
 def half_space(point, normal, size=1.0e5):

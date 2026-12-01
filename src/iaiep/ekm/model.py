@@ -117,6 +117,10 @@ class Element(_Model):
     args: dict[str, Any]
     sequence: int | None = None  # position of its parts in the parts list (default: element order)
     when: str | None = None  # expression: the element is built only when it is true
+    # Expression giving a list: the element is built once per item, with ``item`` and ``i`` (from 1) in its
+    # arguments' expressions; "{i}" in its string arguments and its assembly becomes the number, and the last level of
+    # its designations counts on from their number (-SP1, -SP2, …).
+    each: str | None = None
 
 
 class Placement(_Model):

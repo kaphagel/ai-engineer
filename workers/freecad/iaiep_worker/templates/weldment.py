@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 
 V = App.Vector
 
@@ -289,9 +289,7 @@ def _bent_bom(parts, start):
     for p in parts:
         s = p["spec"]
         width = sm.developed_width(s["legs_mm"], s["bends_deg"], s["inner_radius_mm"], s["thickness_mm"], s["k_factor"])
-        holes = tuple(
-            sorted((round(h["u_mm"], 1), round(h["v_mm"], 1), round(h["diameter_mm"], 1)) for h in s["holes"])
-        )
+        holes = tuple(sorted(_hole_key(h) for h in s["holes"]))
         bends = tuple(round(b, 3) for b in s["bends_deg"])
         key = (round(s["length_mm"], 1), round(width, 1), s["thickness_mm"], s["material"], bends, holes)
         groups.setdefault(key, []).append((p, width))
@@ -318,12 +316,37 @@ def _bent_bom(parts, start):
                 "total_mass_kg": round(unit_mass * len(members), 2),
                 "k_factor": s["k_factor"],
                 "contour": [(0.0, 0.0), (length, 0.0), (length, width), (0.0, width)],
-                "holes": [],
-                "circles": [((h["u_mm"], h["v_mm"]), h["diameter_mm"] / 2) for h in s["holes"]],
+                "holes": [_slot_outline(h) for h in s["holes"] if h.get("size_mm") is not None],
+                "circles": [((h["u_mm"], h["v_mm"]), h["diameter_mm"] / 2) for h in s["holes"] if h.get("diameter_mm")],
                 "bend_lines": [((0.0, v), (length, v)) for v in lines],
             }
         )
     return items
+
+
+def _hole_key(h):
+    size = h.get("size_mm") or (h["diameter_mm"], 0)
+    return round(h["u_mm"], 1), round(h["v_mm"], 1), round(size[0], 1), round(size[1], 1), h.get("corner_radius_mm", 0)
+
+
+def _slot_outline(h):
+    """A slot on the flat pattern: closed outline with bulges for its rounded corners (quarter arcs)."""
+    cu, cv = h["u_mm"], h["v_mm"]
+    a, b = h["size_mm"][0] / 2, h["size_mm"][1] / 2
+    r = h.get("corner_radius_mm", 0)
+    if r <= 0:
+        return [(cu - a, cv - b), (cu + a, cv - b), (cu + a, cv + b), (cu - a, cv + b)]
+    q = math.tan(math.pi / 8)  # bulge of a counter-clockwise quarter arc
+    return [
+        (cu - a + r, cv - b, 0.0),
+        (cu + a - r, cv - b, q),
+        (cu + a, cv - b + r, 0.0),
+        (cu + a, cv + b - r, q),
+        (cu + a - r, cv + b, 0.0),
+        (cu - a + r, cv + b, q),
+        (cu - a, cv + b - r, 0.0),
+        (cu - a, cv - b + r, q),
+    ]
 
 
 def _profile_bom(profiles, start):
@@ -532,7 +555,7 @@ def _write_flat_patterns(bom, drawing_number, out_dir):
         )
         result = {"mark": item["mark"], "file": file_name, "contour": [[round(u, 3), round(v, 3)] for u, v in contour]}
         if holes:
-            result["holes"] = [[[round(u, 3), round(v, 3)] for u, v in h] for h in holes]
+            result["holes"] = [[[round(p[0], 3), round(p[1], 3)] for p in h] for h in holes]
         results.append(result)
     return results
 

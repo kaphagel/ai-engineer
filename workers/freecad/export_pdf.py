@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide import QtCore
 
-TIMEOUT_S = 180
+VIEW_TIMEOUT_S = float(os.environ.get("IAIEP_VIEW_TIMEOUT_S", "300"))  # each view (ADR-0001, finding 20)
 POLL_MS = 500
 SETTLE_MS = 1000
 
@@ -67,7 +67,6 @@ def _start():
         ]
         _state.update(doc=doc, pages=pages, page_index=0, index=0, ready=True, exported=[])
         _state["views"] = [v for page, _ in pages for v in page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
-        _state["deadline"] = time.time() + TIMEOUT_S
         timer = QtCore.QTimer()
         timer.timeout.connect(_poll)
         _state["timer"] = timer
@@ -80,6 +79,7 @@ def _compute_next_view():
     """Start the hidden-line computation of the next view (one background thread at a time)."""
     view = _state["views"][_state["index"]]
     _log(f"computing {view.Name}")
+    _state["deadline"] = time.time() + VIEW_TIMEOUT_S
     view.recompute()
     _state["timer"].start(POLL_MS)
 

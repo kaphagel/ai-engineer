@@ -43,8 +43,14 @@ class WorkerError(RuntimeError):
 
 @dataclass(frozen=True)
 class WorkerSettings:
+    """Limits stop a hung FreeCAD: the model phase, the drawing export phase (its views are recomputed with the GUI,
+    much more slowly than headless: ADR-0001 finding 20), each view in it, and the whole container run."""
+
     image: str = "iaiep-freecad-worker:dev"
-    timeout_s: float = 900.0
+    timeout_s: float = 1800.0
+    build_timeout_s: float = 600.0
+    export_timeout_s: float = 1080.0
+    view_timeout_s: float = 300.0
     docker: str = "docker"
 
     @classmethod
@@ -54,7 +60,19 @@ class WorkerSettings:
         return cls(
             image=env.get("IAIEP_FREECAD_IMAGE", default.image),
             timeout_s=float(env.get("IAIEP_FREECAD_TIMEOUT_S", default.timeout_s)),
+            build_timeout_s=float(env.get("IAIEP_FREECAD_BUILD_TIMEOUT_S", default.build_timeout_s)),
+            export_timeout_s=float(env.get("IAIEP_FREECAD_EXPORT_TIMEOUT_S", default.export_timeout_s)),
+            view_timeout_s=float(env.get("IAIEP_FREECAD_VIEW_TIMEOUT_S", default.view_timeout_s)),
         )
+
+    def container_env(self) -> list[str]:
+        """``docker create`` options passing the phase limits to ``run_job.sh``."""
+        limits = {
+            "IAIEP_BUILD_TIMEOUT_S": self.build_timeout_s,
+            "IAIEP_EXPORT_TIMEOUT_S": self.export_timeout_s,
+            "IAIEP_VIEW_TIMEOUT_S": self.view_timeout_s,
+        }
+        return [arg for name, value in limits.items() for arg in ("-e", f"{name}={value:.0f}")]
 
 
 @dataclass(frozen=True)
@@ -69,7 +87,7 @@ class WorkerRun:
 def run_job(job: Mapping[str, Any], out_dir: Path, settings: WorkerSettings) -> WorkerRun:
     """Run `job` in a fresh worker container and copy all outputs to `out_dir` (replaced if present)."""
     image_id = _docker(settings, "image", "inspect", "--format", "{{.Id}}", settings.image).strip()
-    container = _docker(settings, "create", settings.image).strip()
+    container = _docker(settings, "create", *settings.container_env(), settings.image).strip()
     try:
         with tempfile.TemporaryDirectory() as tmp:
             job_path = Path(tmp) / "job.json"

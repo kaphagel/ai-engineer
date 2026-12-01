@@ -82,7 +82,7 @@ def volume(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[C
     the plate."""
     if isinstance(part, BentPlate):
         area = sheet.section_area(part.legs_mm, part.bends_deg, part.inner_radius_mm, part.thickness_mm)
-        holes = sum(math.pi * (h.diameter_mm / 2) ** 2 for h in part.holes) * part.thickness_mm
+        holes = sum(h.area for h in part.holes) * part.thickness_mm
         return area * part.length_mm - holes
     if isinstance(part, Plate | BoughtIn):
         extrude = math.sqrt(_dot(part.extrude, part.extrude))

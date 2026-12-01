@@ -62,17 +62,22 @@ def test_end_wall_bending_inside_a_tier_end_to_end(tmp_path: Path) -> None:
     assert ekm["parameters"]["end_wall_vertical_height_mm"]["value"] == 1800
 
 
-SCREEN_PLATE = EXAMPLE.parent / "screen_plate_synthetic.toml"
+SCREEN = EXAMPLE.parent / "inlet_screen_synthetic.toml"
 
 
 @pytest.mark.integration
 @pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
-def test_synthetic_screen_plate_end_to_end(tmp_path: Path) -> None:
-    """Bent plates with holes (ADR-0017): the solid's volume (holes included) matches the plan, and each flat pattern
-    has its holes and bend lines."""
+def test_synthetic_screen_field_end_to_end(tmp_path: Path) -> None:
+    """Bent plates with holes and slots, repeated with "each" (ADR-0017): the solids' volumes (holes included) match
+    the plan, the hooks pass through the suspension plate's slots, each flat pattern has its holes, slots and bend
+    lines, and the identical plates share one sub-assembly drawing."""
     out = tmp_path / "screen"
-    assert main([str(SCREEN_PLATE), "--out", str(out)]) == 0
+    assert main([str(SCREEN), "--out", str(out)]) == 0
     checks = {c["id"]: c for c in json.loads((out / "report.json").read_text())["checks"]}
-    assert checks["model.screen_plate"]["status"] == "pass" and checks["model.hook"]["status"] == "pass"
-    assert "142 holes, 2 bend lines" in checks["dxf.P1"]["detail"]
+    assert all(checks[f"model.{r}"]["status"] == "pass" for r in ("screen_plate", "hook", "suspension_plate"))
+    assert checks["model.no_interference"]["status"] == "pass"
+    assert "70 holes, 2 bend lines" in checks["dxf.P1"]["detail"]
+    assert "8 openings or slots" in checks["dxf.P3"]["detail"]
     assert checks["design.assumed_values"]["status"] == "pass_unapproved_criterion"  # the K-factor
+    register = json.loads((out / "register.json").read_text())
+    assert [d["quantity"] for d in register["delivery_list"]] == [4, 1]

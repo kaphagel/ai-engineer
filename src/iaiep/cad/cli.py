@@ -39,8 +39,8 @@ from iaiep.ekm.model import EkmRecord, derive, read_record
 from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
-BUILDER_VERSION = "0.10.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.10.0"}
+BUILDER_VERSION = "0.11.0"
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.11.0"}
 JOB_SCHEMA_VERSION = 2
 
 

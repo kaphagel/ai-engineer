@@ -7,12 +7,14 @@ plus keep-out regions for checks and a drawing definition. Version 2 added prism
 version 3 gives every part a persistent UUID and the reference designation of its owner; version 4 adds the
 fabrication sub-assemblies the parts are welded into; version 5 nests sub-assemblies (``parent``), and the worker
 draws one drawing per scope: the record and every sub-assembly (ADR-0016 D-15); version 6 adds plates bent along
-straight lines with round holes on their flat pattern (ADR-0017).
+straight lines with round holes on their flat pattern, version 7 slots (rounded rectangles) among those holes
+(ADR-0017).
 The plan builder (``iaiep.cad.build`` from an EKM record) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
 """
 
+import math
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -20,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from iaiep.cad import sheet
 
-PLAN_SCHEMA_VERSION = 6
+PLAN_SCHEMA_VERSION = 7
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
@@ -121,11 +123,40 @@ class BoughtIn(_Part):
 
 
 class Hole(_Model):
-    """A round hole through a bent plate, at (``u_mm``, ``v_mm``) on its flat pattern (ADR-0017)."""
+    """A hole through a bent plate, centred at (``u_mm``, ``v_mm``) on its flat pattern (ADR-0017): round
+    (``diameter_mm``) or a slot, a rectangle of ``size_mm`` (along u, along v) with rounded corners."""
 
-    diameter_mm: float = Field(gt=0)
     u_mm: float
     v_mm: float
+    diameter_mm: float | None = Field(default=None, gt=0)
+    size_mm: Vec2 | None = None
+    corner_radius_mm: float = Field(default=0.0, ge=0)
+
+    @model_validator(mode="after")
+    def _form(self) -> Self:
+        if (self.diameter_mm is None) == (self.size_mm is None):
+            raise ValueError("a hole needs either diameter_mm or size_mm")
+        if self.size_mm is not None:
+            if min(self.size_mm) <= 0:
+                raise ValueError("a slot's size must be positive")
+            if 2 * self.corner_radius_mm > min(self.size_mm):
+                raise ValueError("a slot's corner radius must be at most half its width")
+        return self
+
+    @property
+    def half_size(self) -> Vec2:
+        """Half its extent along u and along v."""
+        if self.size_mm is None:
+            r = (self.diameter_mm or 0.0) / 2
+            return r, r
+        return self.size_mm[0] / 2, self.size_mm[1] / 2
+
+    @property
+    def area(self) -> float:
+        if self.size_mm is None:
+            return math.pi * ((self.diameter_mm or 0.0) / 2) ** 2
+        r = self.corner_radius_mm
+        return self.size_mm[0] * self.size_mm[1] - (4 - math.pi) * r * r
 
 
 class BentPlate(_Part):
@@ -167,8 +198,9 @@ class BentPlate(_Part):
         if not errors:
             steps = sheet.walk(self.legs_mm, self.bends_deg, self.inner_radius_mm, self.thickness_mm, self.k_factor)
             for h in self.holes:
-                r = h.diameter_mm / 2
-                if not r <= h.u_mm <= self.length_mm - r or sheet.hole_leg(h.v_mm, r, steps) is None:
+                half_u, half_v = h.half_size
+                inside = half_u <= h.u_mm <= self.length_mm - half_u
+                if not inside or sheet.hole_leg(h.v_mm, half_v, steps) is None:
                     errors.append(f"hole at ({h.u_mm:g}, {h.v_mm:g}) mm is not inside one straight leg")
         if errors:
             raise ValueError(f"{self.name}: " + "; ".join(errors))

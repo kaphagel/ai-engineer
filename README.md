@@ -85,6 +85,8 @@ uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-s
 uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --out out/casing-synthetic
 # Screen plate of an inlet screen: a channel bent from thin plate with rows of holes, two hooks (ADR-0017)
 uv run iaiep-build domains/esp/examples/screen_plate_synthetic.toml --out out/screen-plate-synthetic
+# Inlet screen field: screen plates side by side, hung by their hooks through a slotted suspension plate
+uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
 ```
 
 Conventions: [doc/adr/0003-repository-conventions.md](doc/adr/0003-repository-conventions.md). Company reference data is confidential (Appendix C.1) and lives only in the git-ignored `doc/drawings/`, `doc/spec/`,

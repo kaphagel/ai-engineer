@@ -423,7 +423,12 @@ def dxf_checks(
             checks.append(_check(check_id, False, f"plates of {pattern['mark']} have different openings", "dxf"))
             continue
         want = 1 + holes.pop()
-        want_circles = {len(p.holes) for p in parts} or {0}
+        want_circles = {sum(h.diameter_mm is not None for h in p.holes) for p in parts} or {0}
+        slots = {sum(h.size_mm is not None for h in p.holes) for p in parts} or {0}
+        if len(slots) != 1:
+            checks.append(_check(check_id, False, f"plates of {pattern['mark']} differ in slots", "dxf"))
+            continue
+        want += slots.pop()
         want_bends = {len(p.bends_deg) for p in parts} or {0}
         if len(want_circles) != 1 or len(want_bends) != 1:
             checks.append(_check(check_id, False, f"plates of {pattern['mark']} differ in holes or bends", "dxf"))
@@ -447,10 +452,12 @@ def dxf_checks(
             pw, ph = pg.developed_size(parts[0])
             ok &= abs(w - pw) <= 0.1 and abs(h - ph) <= 0.1
         detail = f"{pattern['file']}: {w:.1f} x {h:.1f} mm (BOM {ew} x {eh})" + (
-            f", {want - 1} openings" if want > 1 else ""
+            f", {want - 1} openings or slots" if want > 1 else ""
         )
         if parts:
-            detail += f", {n_circles} holes, {n_bends} bend lines, developed with K = {parts[0].k_factor:g}"
+            detail += f", {n_circles} holes, {n_bends} bend lines"
+            if n_bends:
+                detail += f", developed with K = {parts[0].k_factor:g}"
         checks.append(_check(check_id, ok, detail, "dxf"))
     return checks
 

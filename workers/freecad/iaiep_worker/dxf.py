@@ -7,21 +7,25 @@ receives closed outlines. Labels go on layer MARK. Units are millimetres. Output
 from collections.abc import Sequence
 
 Point = tuple[float, float]
+Vertex = tuple[float, float] | tuple[float, float, float]  # x, y and optional bulge
 
 
 def write_flat_pattern(
     path: str,
-    contours: Sequence[Sequence[Point]],
+    contours: Sequence[Sequence[Vertex]],
     labels: Sequence[tuple[Point, float, str]],
     circles: Sequence[tuple[Point, float]] = (),
     bend_lines: Sequence[tuple[Point, Point]] = (),
 ) -> None:
-    """``circles`` (centre, radius) are holes on layer CUT; ``bend_lines`` go on layer BEND."""
+    """``circles`` (centre, radius) are holes on layer CUT; ``bend_lines`` go on layer BEND. A contour vertex may
+    carry a bulge (tan of a quarter of the arc's angle) for an arc to the next vertex."""
     lines: list[str] = ["0", "SECTION", "2", "ENTITIES"]
     for contour in contours:
         lines += ["0", "POLYLINE", "8", "CUT", "66", "1", "70", "1", "10", "0.0", "20", "0.0", "30", "0.0"]
-        for x, y in contour:
-            lines += ["0", "VERTEX", "8", "CUT", "10", _num(x), "20", _num(y), "30", "0.0"]
+        for vertex in contour:
+            lines += ["0", "VERTEX", "8", "CUT", "10", _num(vertex[0]), "20", _num(vertex[1]), "30", "0.0"]
+            if len(vertex) > 2 and vertex[2]:
+                lines += ["42", _num(vertex[2])]  # bulge: the segment to the next vertex is an arc
         lines += ["0", "SEQEND", "8", "CUT"]
     for (x, y), r in circles:
         lines += ["0", "CIRCLE", "8", "CUT", "10", _num(x), "20", _num(y), "30", "0.0", "40", _num(r)]

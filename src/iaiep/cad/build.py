@@ -65,21 +65,30 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             raise ValueError(f"element {element.id}: unknown capability {element.capability!r}")
         if element.when is not None and not evaluate(element.when, values):
             continue
-        before, before_bent = len(built.plates), len(built.bent)
-        ctx.profiles, ctx.fittings = [], []
-        try:
-            CAPABILITIES[element.capability](element, resolve_args(element.args, values), built, ctx)
-        except ValueError as exc:
-            if str(exc).startswith(element.id):
-                raise
-            raise ValueError(f"element {element.id}: {exc}") from exc
-        owner = (ekm.uuid_of(element), ekm.designation_of(element, Aspect.PRODUCT), element.assembly)
-        built.plates[before:] = _identify(built.plates[before:], *owner)
-        built.bent[before_bent:] = _identify(built.bent[before_bent:], *owner)
-        ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)
-        sequence = element.sequence if element.sequence is not None else index
-        staged.append((sequence, index, ctx.profiles, ctx.fittings))
-        own = [*built.plates[before:], *built.bent[before_bent:], *ctx.profiles, *ctx.fittings]
+        before = len(built.plates)
+        own: list[Plate | BentPlate | Profile | Tube] = []
+        for i, env in _instances(element, values):
+            ctx.profiles, ctx.fittings = [], []
+            start, start_bent = len(built.plates), len(built.bent)
+            args = resolve_args(element.args, env)
+            designation = ekm.designation_of(element, Aspect.PRODUCT)
+            assembly = element.assembly
+            if i is not None:
+                args = _numbered(args, i)
+                designation, assembly = _renumbered(designation, i), assembly.replace("{i}", str(i))
+            try:
+                CAPABILITIES[element.capability](element, args, built, ctx)
+            except ValueError as exc:
+                if str(exc).startswith(element.id):
+                    raise
+                raise ValueError(f"element {element.id}: {exc}") from exc
+            owner = (ekm.uuid_of(element), designation, assembly)
+            built.plates[start:] = _identify(built.plates[start:], *owner)
+            built.bent[start_bent:] = _identify(built.bent[start_bent:], *owner)
+            ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)
+            sequence = element.sequence if element.sequence is not None else index
+            staged.append((sequence, index, ctx.profiles, ctx.fittings))
+            own += [*built.plates[start:], *built.bent[start_bent:], *ctx.profiles, *ctx.fittings]
         built.element_parts[element.id] = [p.name for p in own]
         if element.assembly_description:
             for p in own:
@@ -247,8 +256,9 @@ def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: membe
     thickness), legs_measured ("tangent", default, or "mould": to the virtual sharp corners of the walked face), the
     section frame x_axis and y_axis, and either origin (where the walk starts) or anchor ({leg, at}: the centre of that
     leg on the walked face at the point ``at``, at the start of the length); optional role (default "bent plate"),
-    zone (default: name) and holes: [{diameter_mm, leg, across_mm, u_mm}], ``across_mm`` from the leg's centre along
-    the leg, ``u_mm`` along the length; each a number, a list, or runs {start, pitch, count}."""
+    zone (default: name) and holes: [{diameter_mm or size_mm (along the length, along the leg) with
+    corner_radius_mm, leg, across_mm, u_mm}], ``across_mm`` from the leg's centre along the leg, ``u_mm`` along the
+    length; each a number, a list, or runs {start, pitch, count}. A flat bar is one leg without bends."""
     t, r, k = float(args["thickness_mm"]), float(args["inner_radius_mm"]), float(args["k_factor"])
     bends = [float(b) for b in args.get("bends_deg", [])]
     legs = [float(x) for x in args["legs_mm"]]
@@ -271,10 +281,14 @@ def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: membe
     holes = []
     for grid in args.get("holes", []):
         leg = steps[int(grid["leg"])]
+        shape: dict[str, Any] = (
+            {"diameter_mm": float(grid["diameter_mm"])}
+            if "diameter_mm" in grid
+            else {"size_mm": _vec2(grid["size_mm"]), "corner_radius_mm": float(grid.get("corner_radius_mm", 0))}
+        )
         for across in _positions(grid["across_mm"]):
             for u in _positions(grid["u_mm"]):
-                v = leg.v_start + leg.length / 2 + across
-                holes.append(Hole(diameter_mm=float(grid["diameter_mm"]), u_mm=u, v_mm=v))
+                holes.append(Hole(u_mm=u, v_mm=leg.v_start + leg.length / 2 + across, **shape))
     name = str(args["name"])
     built.bent.append(
         BentPlate(
@@ -300,6 +314,34 @@ def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: membe
     )
 
 
+def _instances(element: Element, values: dict[str, Value]) -> list[tuple[int | None, dict[str, Value]]]:
+    """The element's instances: one without ``each``, else one per item of its list with ``item`` and ``i``."""
+    if element.each is None:
+        return [(None, values)]
+    items = evaluate(element.each, values)
+    if not isinstance(items, list):
+        raise ValueError(f"element {element.id}: 'each' must give a list")
+    return [(i, {**values, "i": i, "item": item}) for i, item in enumerate(items, start=1)]
+
+
+def _numbered(value: Any, i: int) -> Any:
+    """``value`` with "{i}" replaced by the instance number in every string."""
+    if isinstance(value, str):
+        return value.replace("{i}", str(i))
+    if isinstance(value, Mapping):
+        return {k: _numbered(v, i) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_numbered(v, i) for v in value]
+    return value
+
+
+def _renumbered(designation: str | None, i: int) -> str | None:
+    """The designation of instance ``i``: its last level counts on from its number."""
+    if designation is None:
+        return None
+    return re.sub(r"(\d+)$", lambda m: str(int(m.group(1)) + i - 1), designation)
+
+
 def _tangent_legs(legs: list[float], bends: list[float], radius: float, thickness: float) -> list[float]:
     """Straight lengths from lengths to the virtual sharp corners of the walked face: each bend sets the face back
     by its face radius x tan(angle / 2) on both sides (not defined for 180° bends)."""
@@ -322,6 +364,11 @@ def _positions(spec: Any) -> list[float]:
     if isinstance(spec, Mapping):
         return [float(spec["start"]) + i * float(spec["pitch"]) for i in range(int(spec["count"]))]
     return [x for item in spec for x in _positions(item)]
+
+
+def _vec2(v: Any) -> tuple[float, float]:
+    x, y = (float(c) for c in v)
+    return x, y
 
 
 def _vec(v: Any) -> tuple[float, float, float]:

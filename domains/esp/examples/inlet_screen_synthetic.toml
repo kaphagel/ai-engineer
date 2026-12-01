@@ -1,0 +1,226 @@
+# EKM record (ADR-0008): a field of an inlet gas distribution screen. SYNTHETIC example (spec D-16): invented
+# sizes, not a company design, kept small so that its drawings export quickly (ADR-0001, finding 20). Second slice
+# of the inlet screen subsystem (ADR-0017): screen plates side by side (elements repeated with "each"), each hung by
+# two hooks through the slots of a horizontal suspension plate (a flat bar: a bent plate with one leg and no bends).
+# No screen code.
+#
+#   uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
+schema_version = 2
+uuid = "a3e9d1f4-7b26-4c0a-8e55-2f61c9b4d730"
+id = "inlet-screen-synthetic"
+designations = { product = "-GS1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+plate_length_mm = { value = 3000, unit = "mm", status = "specified", source = "synthetic" }
+plate_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
+plate_bend_radius_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic: inner radius = thickness" }
+web_mm = { value = 300, unit = "mm", status = "specified", source = "synthetic: to the outer sharp corners" }
+flange_mm = { value = 90, unit = "mm", status = "specified", source = "synthetic: along the flange, to the outer sharp corner" }
+flange_bend_deg = { value = 85, unit = "deg", status = "specified", source = "synthetic: flanges at 95° to the web" }
+hole_diameter_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic" }
+hole_rows_mm = { value = [-100, 0, 100], unit = "mm", status = "specified", source = "synthetic: from the web centre" }
+hole_runs = { status = "specified", source = "synthetic: two runs, a gap at mid length", value = [
+  { start = 150, pitch = 120, count = 11 },
+  { start = 1650, pitch = 120, count = 11 },
+] }
+small_hole_diameter_mm = { value = 16, unit = "mm", status = "specified", source = "synthetic" }
+small_holes_u_mm = { value = [1425, 1575], unit = "mm", status = "specified", source = "synthetic: in the gap" }
+hook_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+hook_bend_radius_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+hook_width_mm = { value = 40, unit = "mm", status = "specified", source = "synthetic" }
+hook_leg_mm = { value = 160, unit = "mm", status = "specified", source = "synthetic: straight part on the web" }
+hook_return_mm = { value = 12, unit = "mm", status = "specified", source = "synthetic" }
+hook_centres_mm = { value = [-90, 90], unit = "mm", status = "specified", source = "synthetic: from the web centre" }
+hook_overhang_mm = { value = 50, unit = "mm", status = "specified", source = "synthetic: beyond the plate top" }
+material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
+material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
+# OPEN (ADR-0017): the company's bend rule is not known. K = 0.33 is a rule of thumb for steel bent with an inner
+# radius about equal to the thickness; it sets every developed width and flat pattern. Replace it by the company
+# rule (bend table or K per material, thickness and radius) when the engineering owner gives it (E-02).
+k_factor = { value = 0.33, status = "assumed", source = "concept prototype assumption: company bend rule unknown (ADR-0017, E-02)" }
+plate_count = { value = 4, status = "specified", source = "synthetic" }
+plate_pitch_mm = { value = 360, unit = "mm", status = "specified", source = "synthetic: centre to centre of the webs" }
+suspension_length_mm = { value = 1600, unit = "mm", status = "specified", source = "synthetic" }
+suspension_width_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic" }
+suspension_thickness_mm = { value = 6, unit = "mm", status = "specified", source = "synthetic" }
+suspension_gap_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic: plate top to the underside of the suspension plate" }
+slot_size_mm = { value = [50, 28], unit = "mm", status = "specified", source = "synthetic: along the plate, across it" }
+slot_corner_radius_mm = { value = 1, unit = "mm", status = "specified", source = "synthetic" }
+
+# Screen plates side by side (one instance per web centre, "item"): channels as in screen_plate_synthetic.toml,
+# the web's outer face in the plane y = 0, flanges downstream (+y), running up along +z.
+[[elements]]
+id = "plates"
+designations = { product = "-SP1" }
+capability = "bent_plate"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "ScreenPlate-{i}"
+assembly_description = "Screen plate with hooks"
+
+[elements.args]
+name = "ScreenPlate-{i}"
+role = "screen plate"
+description = "Screen plate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=plate_thickness_mm"
+inner_radius_mm = "=plate_bend_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=plate_length_mm"
+legs_mm = "=[flange_mm, web_mm, flange_mm]"
+bends_deg = "=[flange_bend_deg, flange_bend_deg]"
+legs_measured = "mould"
+x_axis = "=[cos(radians(-flange_bend_deg)), sin(radians(-flange_bend_deg)), 0]"
+y_axis = "=[-sin(radians(-flange_bend_deg)), cos(radians(-flange_bend_deg)), 0]"
+anchor = { leg = 1, at = "=[item, 0, 0]" }
+holes = [
+  { diameter_mm = "=hole_diameter_mm", leg = 1, across_mm = "=hole_rows_mm", u_mm = "=hole_runs" },
+  { diameter_mm = "=small_hole_diameter_mm", leg = 1, across_mm = "=[hole_rows_mm[0], hole_rows_mm[-1]]", u_mm = "=small_holes_u_mm" },
+]
+
+[[elements]]
+id = "hooks_left"
+designations = { product = "-HK1" }
+capability = "bent_plate"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "ScreenPlate-{i}"
+
+[elements.args]
+name = "Hook-L{i}"
+role = "hook"
+description = "Hook"
+zone = "ScreenPlate-{i}"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=hook_thickness_mm"
+inner_radius_mm = "=hook_bend_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=hook_width_mm"
+legs_mm = "=[hook_leg_mm, hook_return_mm]"
+bends_deg = [180]
+x_axis = [0, 0, 1]
+y_axis = [0, -1, 0]
+origin = "=[item + hook_centres_mm[0] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
+
+[[elements]]
+id = "hooks_right"
+designations = { product = "-HK5" }
+capability = "bent_plate"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "ScreenPlate-{i}"
+
+[elements.args]
+name = "Hook-R{i}"
+role = "hook"
+description = "Hook"
+zone = "ScreenPlate-{i}"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=hook_thickness_mm"
+inner_radius_mm = "=hook_bend_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=hook_width_mm"
+legs_mm = "=[hook_leg_mm, hook_return_mm]"
+bends_deg = [180]
+x_axis = [0, 0, 1]
+y_axis = [0, -1, 0]
+origin = "=[item + hook_centres_mm[1] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
+
+# Suspension plate: a horizontal flat bar above the plates, its slots around the hooks (the hooks pass through
+# them and are bent back above it). Section in the y-z plane (across the bar, thickness up), swept along +x.
+[[elements]]
+id = "suspension"
+designations = { product = "-SU1" }
+capability = "bent_plate"
+assembly = "SuspensionPlate"
+assembly_description = "Suspension plate"
+
+[elements.args]
+name = "SuspensionPlate"
+role = "suspension plate"
+description = "Suspension plate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=suspension_thickness_mm"
+inner_radius_mm = 0
+k_factor = "=k_factor"
+length_mm = "=suspension_length_mm"
+legs_mm = "=[suspension_width_mm]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+# The bar's centre line lies over the middle of the hooks' plate (y = -thickness / 2), its underside above the plates.
+anchor = { leg = 0, at = "=[-suspension_length_mm / 2, -hook_thickness_mm / 2, plate_length_mm + suspension_gap_mm]" }
+holes = [
+  { size_mm = "=slot_size_mm", corner_radius_mm = "=slot_corner_radius_mm", leg = 0, across_mm = 0, u_mm = [
+    { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm + hook_centres_mm[0]", pitch = "=plate_pitch_mm", count = "=plate_count" },
+    { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm + hook_centres_mm[1]", pitch = "=plate_pitch_mm", count = "=plate_count" },
+  ] },
+]
+
+[drawing]
+title = "INLET SCREEN"
+subtitle = "Synthetic example (ADR-0017)"
+drawing_number = "P0000-GDS-0002"
+revision_index = "A"
+date_of_issue = "2026-11-30"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "plate_length"
+kind = "DistanceY"
+view = "front"
+a = "[0, 0, 0]"
+b = "[0, 0, plate_length_mm]"
+expected = "plate_length_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "plate_pitch"
+kind = "DistanceX"
+view = "front"
+a = "[-(plate_count - 1) / 2 * plate_pitch_mm, 0, 0]"
+b = "[-(plate_count - 3) / 2 * plate_pitch_mm, 0, 0]"
+expected = "plate_pitch_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "suspension_length"
+kind = "DistanceX"
+view = "front"
+a = "[-suspension_length_mm / 2, -hook_thickness_mm / 2, plate_length_mm + suspension_gap_mm + suspension_thickness_mm]"
+b = "[suspension_length_mm / 2, -hook_thickness_mm / 2, plate_length_mm + suspension_gap_mm + suspension_thickness_mm]"
+expected = "suspension_length_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. SCREEN PLATES T={plate_thickness_mm:g}, SUSPENSION PLATE T={suspension_thickness_mm:g}, {material}."
+
+[[drawing_layout.notes]]
+text = "FLAT PATTERNS WITH K = {k_factor:g} (ASSUMED, COMPANY BEND RULE OPEN)."
+
+[[drawing_layout.notes]]
+text = "HOOKS PASS THROUGH THE SLOTS OF THE SUSPENSION PLATE."
+
+# Cross-section at mid height through all plates; the top of the first plate with its hook and the suspension plate.
+[[drawing_layout.sections]]
+id = "cross"
+view = "front"
+point = "[0, 0, plate_length_mm / 2]"
+normal = [0, 0, 1]
+scale = 10
+
+[[drawing_layout.details]]
+view = "front"
+centre = "[-(plate_count - 1) / 2 * plate_pitch_mm, 0, plate_length_mm + suspension_gap_mm]"
+radius_mm = 150
+scale = 5
