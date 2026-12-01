@@ -12,7 +12,7 @@ designations = { product = "-GS1" }
 designation_policy = "esp.designation-draft"
 domain = "esp"
 data_classification = "public"
-rule_packages = []
+rule_packages = ["esp.screen-field"]
 
 [parameters]
 plate_length_mm = { value = 3000, unit = "mm", status = "specified", source = "synthetic" }
@@ -23,12 +23,11 @@ flange_mm = { value = 90, unit = "mm", status = "specified", source = "synthetic
 flange_bend_deg = { value = 85, unit = "deg", status = "specified", source = "synthetic: flanges at 95° to the web" }
 hole_diameter_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic" }
 hole_rows_mm = { value = [-100, 0, 100], unit = "mm", status = "specified", source = "synthetic: from the web centre" }
-hole_runs = { status = "specified", source = "synthetic: two runs, a gap at mid length", value = [
-  { start = 150, pitch = 120, count = 11 },
-  { start = 1650, pitch = 120, count = 11 },
-] }
+hole_pitch_mm = { value = 120, unit = "mm", status = "specified", source = "synthetic" }
+hole_end_margin_mm = { value = 150, unit = "mm", status = "specified", source = "synthetic: plate end to the first hole" }
+hole_gap_mm = { value = 300, unit = "mm", status = "specified", source = "synthetic: between the two hole runs at mid length" }
 small_hole_diameter_mm = { value = 16, unit = "mm", status = "specified", source = "synthetic" }
-small_holes_u_mm = { value = [1425, 1575], unit = "mm", status = "specified", source = "synthetic: in the gap" }
+small_holes_spacing_mm = { value = 150, unit = "mm", status = "specified", source = "synthetic: two small holes centred in the gap" }
 hook_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
 hook_bend_radius_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
 hook_width_mm = { value = 40, unit = "mm", status = "specified", source = "synthetic" }
@@ -44,7 +43,7 @@ material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", s
 k_factor = { value = 0.33, status = "assumed", source = "concept prototype assumption: company bend rule unknown (ADR-0017, E-02)" }
 plate_count = { value = 4, status = "specified", source = "synthetic" }
 plate_pitch_mm = { value = 360, unit = "mm", status = "specified", source = "synthetic: centre to centre of the webs" }
-suspension_length_mm = { value = 1600, unit = "mm", status = "specified", source = "synthetic" }
+suspension_overhang_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic: beyond the outer plates' half pitch" }
 suspension_width_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic" }
 suspension_thickness_mm = { value = 6, unit = "mm", status = "specified", source = "synthetic" }
 suspension_gap_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic: plate top to the underside of the suspension plate" }
@@ -78,8 +77,12 @@ x_axis = "=[cos(radians(-flange_bend_deg)), sin(radians(-flange_bend_deg)), 0]"
 y_axis = "=[-sin(radians(-flange_bend_deg)), cos(radians(-flange_bend_deg)), 0]"
 anchor = { leg = 1, at = "=[item, 0, 0]" }
 holes = [
-  { diameter_mm = "=hole_diameter_mm", leg = 1, across_mm = "=hole_rows_mm", u_mm = "=hole_runs" },
-  { diameter_mm = "=small_hole_diameter_mm", leg = 1, across_mm = "=[hole_rows_mm[0], hole_rows_mm[-1]]", u_mm = "=small_holes_u_mm" },
+  # Two runs that fill the plate length at the pitch, with a gap at mid length for the small holes.
+  { diameter_mm = "=hole_diameter_mm", leg = 1, across_mm = "=hole_rows_mm", u_mm = [
+    { from = "=hole_end_margin_mm", to = "=(plate_length_mm - hole_gap_mm) / 2", pitch = "=hole_pitch_mm" },
+    { from = "=(plate_length_mm + hole_gap_mm) / 2", to = "=plate_length_mm - hole_end_margin_mm", pitch = "=hole_pitch_mm" },
+  ] },
+  { diameter_mm = "=small_hole_diameter_mm", leg = 1, across_mm = "=[hole_rows_mm[0], hole_rows_mm[-1]]", u_mm = "=[(plate_length_mm - small_holes_spacing_mm) / 2, (plate_length_mm + small_holes_spacing_mm) / 2]" },
 ]
 
 [[elements]]

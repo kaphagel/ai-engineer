@@ -14,7 +14,7 @@ from typing import Any, cast
 from uuid import UUID
 
 from iaiep.cad import members, sheet
-from iaiep.cad.placement import place
+from iaiep.cad.placement import face_frame, place
 from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, Hole, Plate, Profile, Region, Tube
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, shell_from_sections
 from iaiep.designation import Aspect
@@ -104,7 +104,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
                 raise ValueError(f"component {c.id}: element {where.element} has no plate {where.part!r}")
             if where.face != "outer":
                 raise ValueError(f"component {c.id}: only the outer face is supported")
-            env = {**values, **item.values()}
+            env = {**values, **item.values(), **_host_values(plates[where.part])}
             u, v = (float(resolve_args(x, env)) for x in (where.u_mm, where.v_mm))
             tilt = None if where.axis_tilt_deg is None else float(resolve_args(where.axis_tilt_deg, env))
             placed = place(c.id, item, plates[where.part], u, v, tilt)
@@ -258,7 +258,8 @@ def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: membe
     leg on the walked face at the point ``at``, at the start of the length); optional role (default "bent plate"),
     zone (default: name) and holes: [{diameter_mm or size_mm (along the length, along the leg) with
     corner_radius_mm, leg, across_mm, u_mm}], ``across_mm`` from the leg's centre along the leg, ``u_mm`` along the
-    length; each a number, a list, or runs {start, pitch, count}. A flat bar is one leg without bends."""
+    length; each a number, a list, runs {start, pitch, count} or fills {from, to, pitch}. A flat bar is one leg
+    without bends."""
     t, r, k = float(args["thickness_mm"]), float(args["inner_radius_mm"]), float(args["k_factor"])
     bends = [float(b) for b in args.get("bends_deg", [])]
     legs = [float(x) for x in args["legs_mm"]]
@@ -314,6 +315,13 @@ def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: membe
     )
 
 
+def _host_values(host: Plate) -> dict[str, Value]:
+    """The host plate's size on its flat pattern, for placement expressions: positions relative to the plate
+    (``host.width_mm / 2``: centred; ``host.width_mm - 500``: 500 from the right edge) follow it when it is resized."""
+    flat = face_frame(host).flat(host.outline)
+    return {"host.width_mm": max(u for u, _ in flat), "host.height_mm": max(v for _, v in flat)}
+
+
 def _instances(element: Element, values: dict[str, Value]) -> list[tuple[int | None, dict[str, Value]]]:
     """The element's instances: one without ``each``, else one per item of its list with ``item`` and ``i``."""
     if element.each is None:
@@ -359,8 +367,17 @@ def _tangent_legs(legs: list[float], bends: list[float], radius: float, thicknes
 
 
 def _positions(spec: Any) -> list[float]:
+    """A number, a list, a run ``{start, pitch, count}``, or a fill ``{from, to, pitch}``: from ``from`` at the pitch
+    as far as ``to`` (the count follows the length)."""
     if isinstance(spec, int | float):
         return [float(spec)]
+    if isinstance(spec, Mapping) and "from" in spec:
+        start, stop, pitch = float(spec["from"]), float(spec["to"]), float(spec["pitch"])
+        if pitch <= 0:
+            raise ValueError("a fill needs a positive pitch")
+        return (
+            [start + i * pitch for i in range(math.floor((stop - start) / pitch + 1e-9) + 1)] if stop >= start else []
+        )
     if isinstance(spec, Mapping):
         return [float(spec["start"]) + i * float(spec["pitch"]) for i in range(int(spec["count"]))]
     return [x for item in spec for x in _positions(item)]

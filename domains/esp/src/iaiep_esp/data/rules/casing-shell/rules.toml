@@ -1,7 +1,7 @@
 # Rule package: casing walls (ADR-0007 step 1, second sub-system). Prototype draft rules, SYNTHETIC, not approved.
 schema_version = 1
 id = "esp.casing-shell"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Casing walls"
 description = "Vertical casing walls from the inside length, width and height, divided into panel rows; door sill height."
 source = "prototype draft rule (ADR-0007), synthetic"
@@ -39,6 +39,15 @@ output = "row_joints_mm"
 unit = "mm"
 expression = "cumsum(row_heights_mm)[:-1]"
 tests = [{ given = { row_heights_mm = [2000, 2500, 1500] }, expect = [2000, 4500] }]
+
+[[rules]]
+id = "row-beam-extensions"
+type = "equation"
+description = "The same row beam end extension at every row joint, so that the number of rows can change."
+output = "row_beam_extensions_mm"
+unit = "mm"
+expression = "[row_beam_extension_mm] * len(row_joints_mm)"
+tests = [{ given = { row_beam_extension_mm = 10, row_joints_mm = [2000, 4000, 6000] }, expect = [10, 10, 10] }]
 
 [[rules]]
 id = "rows-fill-height"

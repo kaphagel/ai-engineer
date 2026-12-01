@@ -341,7 +341,9 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     """Arguments: host; grid_x, grid_y (column lines); profile, length_mm, top_level_mm (top of the cap plate);
     cap_plate_mm and cap_offset_mm (moved outwards along the host's normal) by host kind; base_plate_mm;
     material; density_kg_m3; names (formats with {tag}); stub role/prefix/description; zone_label.
-    The host of a point is the top-tier plate whose outward direction points most towards it."""
+    The host of a point is the top-tier plate it stands beside: outside the plate's top edge and within its length
+    (the nearest such plate). A point beside no top edge (a corner column) takes the plate whose outward direction
+    points most towards it."""
     shell = ctx.shell(args["host"])
     tops: dict[str, ShellPanel] = {}
     for p in shell.panels:
@@ -356,7 +358,9 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     for x in args["grid_x"]:
         for y in args["grid_y"]:
             x, y = float(x), float(y)
-            host = max(tops.values(), key=lambda p: _facing(p, x - centre[0], y - centre[1]))
+            host = _host_beside(list(tops.values()), x, y) or max(
+                tops.values(), key=lambda p: _facing(p, x - centre[0], y - centre[1])
+            )
             tag = f"{x:+.0f}_{y:+.0f}".replace("+", "P").replace("-", "M")
             points.append(Point(tag, x, y, host))
             cap = [float(v) for v in args["cap_plate_mm"][host.kind]]
@@ -755,6 +759,24 @@ def _half_extent_at(panel: ShellPanel, along: Vec3, z: float) -> float:
     if not found:
         raise ValueError(f"{panel.name}: no outline at z = {z:.1f}")
     return max(found)
+
+
+def _host_beside(panels: list[ShellPanel], x: float, y: float) -> ShellPanel | None:
+    """The top plate whose top edge the point (x, y) stands beside, outside the edge and within its length (in plan
+    view); the nearest if several. None for a point beside no edge."""
+    best: tuple[float, ShellPanel] | None = None
+    for panel in panels:
+        (a, b), _ = _top_edge(panel)
+        out, _ = _outward(panel)
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        length2 = ex * ex + ey * ey
+        if length2 <= 0:
+            continue
+        along = ((x - a[0]) * ex + (y - a[1]) * ey) / length2
+        distance = (x - a[0]) * out[0] + (y - a[1]) * out[1]
+        if -TOL <= along <= 1 + TOL and distance > 0 and (best is None or distance < best[0]):
+            best = (distance, panel)
+    return best[1] if best else None
 
 
 def _facing(panel: ShellPanel, dx: float, dy: float) -> float:

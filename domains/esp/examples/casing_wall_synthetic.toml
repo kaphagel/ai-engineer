@@ -22,7 +22,7 @@ panel_gap_mm = { value = 20, unit = "mm", status = "specified", source = "synthe
 material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
 material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
 door_sill_above_row_mm = { value = 400, unit = "mm", status = "selected", rationale = "synthetic: reachable from a walkway at the row joint" }
-row_beam_extensions_mm = { value = [0, 0], unit = "mm", status = "specified", source = "synthetic" }
+row_beam_extension_mm = { value = 0, unit = "mm", status = "specified", source = "synthetic: at every row joint (rule row-beam-extensions)" }
 stiffener_layouts = { status = "assumed", source = "synthetic draft spacing", value = [
   { kind = "side", position = "bottom", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
   { kind = "side", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },

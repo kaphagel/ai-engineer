@@ -195,7 +195,8 @@ mass_per_m_kg = 7.11
 source = "synthetic: typical catalogue values, not checked"
 
 # Accessories: library items placed on wall panels (ADR-0007 step 4). Positions in the panel's flat-pattern
-# coordinates: u along the panel from its lower-left corner, v up the panel. Stiffeners are interrupted at them.
+# coordinates: u along the panel from its lower-left corner, v up the panel; relative to the panel's size
+# (host.width_mm, host.height_mm) where they should follow it. Stiffeners are interrupted at them.
 # "{zone}": welded parts of an item (a nozzle) join the panel's sub-assembly; bought-in items are delivered loose.
 [[components]]
 id = "door_side"
@@ -203,7 +204,7 @@ designations = { product = "-DR1" }
 item = "esp.inspection-door-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "SideRight-T2", u_mm = 2000, v_mm = 800 }
+placement = { element = "shell", part = "SideRight-T2", u_mm = 2000, v_mm = "=host.height_mm / 2" }
 status = "specified"
 rationale = "synthetic: access to the hopper, middle tier"
 
@@ -213,7 +214,7 @@ designations = { product = "-DR2" }
 item = "esp.inspection-door-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "EndOutlet-T2", u_mm = 1289.4, v_mm = 800 }
+placement = { element = "shell", part = "EndOutlet-T2", u_mm = "=host.width_mm / 2", v_mm = "=host.height_mm / 2" }
 status = "specified"
 rationale = "synthetic: access from the outlet end, centred"
 
@@ -223,7 +224,7 @@ designations = { product = "-LI1" }
 item = "esp.level-indicator-nozzle-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "SideLeft-T2", u_mm = 2600, v_mm = 500, axis_tilt_deg = 20 }
+placement = { element = "shell", part = "SideLeft-T2", u_mm = "=host.width_mm / 2 - 1022.5", v_mm = 500, axis_tilt_deg = 20 }
 status = "specified"
 rationale = "synthetic: high-level indicator"
 
@@ -233,7 +234,7 @@ designations = { product = "-LI2" }
 item = "esp.level-indicator-nozzle-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "SideLeft-T2", u_mm = 4645, v_mm = 500, axis_tilt_deg = 20 }
+placement = { element = "shell", part = "SideLeft-T2", u_mm = "=host.width_mm / 2 + 1022.5", v_mm = 500, axis_tilt_deg = 20 }
 status = "specified"
 rationale = "synthetic: second level indicator"
 

@@ -1,0 +1,23 @@
+# Rule package: inlet gas distribution screen field (ADR-0017). Prototype draft rules, SYNTHETIC, not approved.
+schema_version = 1
+id = "esp.screen-field"
+version = "0.1.0"
+sub_assembly = "Screen field"
+description = "Sizes of a screen field that follow the number and spacing of its plates."
+source = "prototype draft rule (ADR-0017), synthetic"
+approved = false
+
+[[rules]]
+id = "suspension-length"
+type = "equation"
+description = "The suspension plate spans all plates at their spacing and overhangs the outer ones."
+output = "suspension_length_mm"
+unit = "mm"
+expression = "plate_count * plate_pitch_mm + 2 * suspension_overhang_mm"
+tests = [{ given = { plate_count = 4, plate_pitch_mm = 360, suspension_overhang_mm = 80 }, expect = 1600 }]
+
+[[rules]]
+id = "plates-under-suspension"
+type = "constraint"
+description = "The outer plates' flanges stay under the suspension plate."
+expression = "suspension_overhang_mm >= 0"

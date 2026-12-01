@@ -126,7 +126,8 @@ class Element(_Model):
 class Placement(_Model):
     """Position of a component on a face of a part built by an element: (u, v) in the face's own coordinates
     (u horizontal, v up the face, origin at the lower-left corner of the plate outline, as in the flat
-    pattern) of the component's reference point."""
+    pattern) of the component's reference point. Expressions may use the plate's size, ``host.width_mm`` and
+    ``host.height_mm``, so that a position relative to the plate follows it when it is resized."""
 
     element: str
     part: str

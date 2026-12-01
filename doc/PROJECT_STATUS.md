@@ -1,14 +1,62 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (132 unit/domain/worker tests, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (162 unit/domain/worker tests including the sizing sweep, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
 > Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Where we left off".
 
-## Where we left off (session 2026-11-30, night): Sub1008-1 inlet screen, second slice
+## Where we left off (session 2026-12-01): sizing flexibility
+
+**Analysis (product owner's question, 1 Dec):** are rules, patterns and library flexible enough for changes in size of the whole ESP, a subsystem or a component? A plan-level sweep resized the synthetic hopper, casing and screen field. Shell geometry, slopes, capacity and support layout followed. Refused or silently wrong were:
+
+- accessories at fixed positions on named panels;
+- support brackets on longer hoppers;
+- a per-joint list in the casing record;
+- absolute hole and slot positions in the screen.
+
+Not covered at all: structural sizing (thickness, profiles, stiffeners are inputs, there are no strength rules), an ESP-level record linking the subsystems (G-4), and library size families (G-2).
+
+**Built (product owner: "go with your plan"), items 7, 1, 2 and 3 of the recommendation:**
+
+- **Sweep as a regression test:** `domains/esp/tests/test_sizing_sweep.py`, 30 variants at plan level in about 1 s. Each must build, must fail a named rule, or must be refused for a real design conflict with a clear message. No known limit is left.
+- **Relative placement:** placement expressions may use `host.width_mm` and `host.height_mm`. The synthetic hopper's doors are now centred in height, so its geometry changed slightly.
+  - The reference hopper's accessories moved by at most 0.047 mm (the rounding of hand-transcribed positions). Its new geometry signature, `47cad94a…`, is the baseline.
+- **Column hosts:** a column stands on the plate whose top edge it is beside. Inner columns of long hoppers were on the end walls. A hopper 1.5 times as long passes all 119 FreeCAD checks.
+- **Derived lists:**
+  - `esp.casing-shell` 0.2.0 derives the beam extensions per row joint.
+  - The new rule package `esp.screen-field` derives the suspension plate length.
+  - Hole runs can fill a length (`{from, to, pitch}`).
+  - The synthetic screen field's geometry is unchanged.
+
+Recorded in [ADR-0007](adr/0007-edm-rules-library-generative-hopper.md) "Progress" (1 Dec) and [ADR-0017](adr/0017-bent-plates-and-hole-patterns.md).
+
+### Questions for the next steps (items 4 to 6 of the recommendation)
+
+**Product owner: ESP-level record and interfaces (G-4; estimated 3 to 6 sessions for a minimal version):**
+
+1. Should we now build an ESP-level record (one per ESP), holding the sizes shared by the subsystems (for example field length and width from the ESP code or TSD) and passing them to the subsystem records? Or should this wait for the Phase 2 EKM store?
+2. Which interfaces first: hopper top to casing bottom, inlet screen to inlet funnel, others?
+3. May the relationship kinds follow SysML v2 and AP242 (interfaces, constraints, relative placement), recorded in an ADR, as a concept-level mapping without licensed standards?
+
+**Engineering owner: load and strength rules (E-02, E-03; mechanism 1 to 2 sessions, content depends on these answers):**
+
+1. Design load cases for hoppers and casing walls: internal pressure and vacuum, dust load and density, temperature, wind, seismic; which apply where?
+2. Design code and verification method (for example EN 1993 parts, a company design manual), and the safety factors.
+3. Company rules for plate thickness, stiffener spacing and profile choice (tables or formulas); today they are inputs.
+4. The bend rule (bend table or K-factor), already open from ADR-0017.
+5. The source of section properties (section modulus, second moment of area) for a shared catalogue (G-1).
+
+**Company data: library size families (G-2; 1 to 2 sessions):**
+
+1. The sizes of the standard inspection doors in use, as a table; the level instruments' datasheets.
+2. Which bought-in and standard items are company standards, and which are chosen per project.
+
+Until the engineering answers exist, structural sizes should be reported as "not sized" rather than passed (about ¼ session, not yet done).
+
+## Session 2026-11-30, night: Sub1008-1 inlet screen, second slice
 
 **Built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md), plan schema 7, worker template `weldment` and builder 0.11.0):**
 
