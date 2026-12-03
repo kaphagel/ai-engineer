@@ -592,6 +592,7 @@ def rule_checks(
             if rule is not None and inputs(rule) & set(measured):
                 checks.append(_constraint(c, ekm, used, "rule (measured)", ".measured"))
     checks.append(assumed_values(ekm))
+    checks.append(structural_sizing(ekm))
     return checks
 
 
@@ -602,6 +603,25 @@ def assumed_values(ekm: EkmRecord) -> CheckResult:
     detail = "; ".join(f"{n} ({ekm.parameters[n].source})" for n in assumed) + " - NOT ESTABLISHED"
     return CheckResult(
         id="design.assumed_values", status=CheckStatus.PASS_UNAPPROVED, detail=detail, source="EKM record"
+    )
+
+
+def structural_sizing(ekm: EkmRecord) -> CheckResult:
+    """Structural inputs are geometry until an approved strength-sizing rule produces them.
+
+    This check is deliberately platform-wide and does not infer that a thickness or profile is adequate. It keeps
+    build reports honest until pressure, temperature, load cases and code/safety factors exist.
+    """
+    del ekm
+    detail = (
+        "NOT SIZED: plate thicknesses, rolled profiles, stiffeners and support/bracing selections are inputs; "
+        "there is no strength-sizing rule."
+    )
+    return CheckResult(
+        id="design.structural_sizing",
+        status=CheckStatus.PASS_UNAPPROVED,
+        detail=detail,
+        source="E-02/E-03 engineering owner; no approved strength-sizing rules",
     )
 
 

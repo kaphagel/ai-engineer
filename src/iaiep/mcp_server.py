@@ -168,6 +168,11 @@ def validate_record(records: Records, name: str, changes: Mapping[str, Any] | No
         "failed_rules": failed,
         "assumed_values": {n: p.source for n, p in ekm.parameters.items() if p.status is Status.ASSUMED},
         "unapproved_rules": sorted(used),
+        "structural_sizing": {
+            "status": "not_sized",
+            "detail": "Plate thicknesses, rolled profiles, stiffeners and support/bracing selections are inputs; "
+            "there is no approved strength-sizing rule.",
+        },
         "parts": len(plan.parts),
         "sub_assemblies": len(plan.assemblies),
     }
@@ -273,6 +278,11 @@ def _figures(plan: Plan, evaluation: Evaluation) -> dict[str, Any]:
         "parts_by_role": dict(sorted(roles.items())),
         "mass_kg": round(sum(mass.values()), 1),
         "mass_by_role_kg": {r: round(m, 1) for r, m in sorted(mass.items())},
+        "structural_sizing": {
+            "status": "not_sized",
+            "detail": "Plate thicknesses, rolled profiles, stiffeners and support/bracing selections are inputs; "
+            "there is no approved strength-sizing rule.",
+        },
         "sub_assemblies": [
             {
                 "id": a.id,

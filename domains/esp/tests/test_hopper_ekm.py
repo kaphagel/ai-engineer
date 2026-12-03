@@ -332,15 +332,15 @@ def test_every_panel_with_its_welded_parts_and_every_bracing_frame_is_a_sub_asse
     built = plan(raw())
     parts = {p.name: p for p in built.parts}
     panels = [p.name for p in built.parts if p.role == "panel"]
-    assert [a.id for a in built.assemblies] == ["LowerPart", *panels, "Bracing-M1375", "Bracing-P1375"]
+    assert [a.id for a in built.assemblies] == ["LowerPart", *panels, "Bracing-1", "Bracing-2"]
     parents = {a.id: a.parent for a in built.assemblies}
     assert [a for a, p in parents.items() if p == "LowerPart"] == panels[:4]  # the bottom tier is nested
     assert parents["LowerPart"] is None and parents["SideLeft-T2"] is None
     descriptions = {a.id: a.description for a in built.assemblies}
-    assert (descriptions["SideLeft-T1"], descriptions["Bracing-P1375"]) == ("Side wall panel, tier 1", "Bracing frame")
+    assert (descriptions["SideLeft-T1"], descriptions["Bracing-2"]) == ("Side wall panel, tier 1", "Bracing frame")
     assert parts["Stiff-SideLeft-T1-01"].assembly == parts["Beam-SideLeft-J1"].assembly == "SideLeft-T1"
     assert parts["level_1-pipe"].assembly == "SideLeft-T2"  # welded nozzle of a library item joins its panel
-    assert parts["Truss-P1375-web"].assembly == "Bracing-P1375"
+    assert parts["Truss-2-web"].assembly == "Bracing-2"
     assert [p.name for p in built.parts if p.assembly is None] == [
         "level_1-instrument-rod",
         "level_2-instrument-rod",
@@ -349,6 +349,31 @@ def test_every_panel_with_its_welded_parts_and_every_bracing_frame_is_a_sub_asse
         "level_1",
         "level_2",
     ]
+
+
+def test_support_and_bracing_parts_keep_their_names_and_uuids_when_the_hopper_is_resized() -> None:
+    """Names (and so part UUIDs) follow grid positions, not coordinates: a longer hopper moves its columns,
+    brackets and bracing frames instead of replacing them, so change tracking sees them as changed."""
+    base = {p.name: p.uuid for p in plan(raw()).parts}
+    longer = raw()
+    longer["parameters"]["top_length_outside_mm"]["value"] = 12000
+    longer["parameters"]["slot_length_inside_mm"]["value"] = 10500
+    moved = {p.name: p.uuid for p in plan(longer).parts}
+    support = [n for n in base if n.split("-")[0] in ("Stub", "ColumnPlate", "BasePlate", "Bracket", "Strut", "Truss")]
+    assert "Stub-A1" in support and "Truss-2-web" in support
+    assert {n: moved.get(n) for n in support} == {n: base[n] for n in support}
+
+
+def test_a_grid_with_the_same_line_twice_is_refused() -> None:
+    data = variant({})
+    data["parameters"]["support_grid_y_mm"] = {
+        "value": [-2000, -2000],
+        "unit": "mm",
+        "status": "specified",
+        "source": "test",
+    }
+    with pytest.raises(ValueError, match="grid_y has the same line twice"):
+        plan(data)
 
 
 def test_a_nesting_declaration_must_match_and_may_not_put_a_sub_assembly_in_two_parents() -> None:

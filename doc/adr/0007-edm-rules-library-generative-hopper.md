@@ -186,3 +186,10 @@ Each step keeps the synthetic case, the sizing demo, the reference case and the 
 - **Derived lists:** `esp.casing-shell` 0.2.0 derives the row beam extensions per row joint (`row-beam-extensions`), so the number of rows can change.
 - Real conflicts stay refused, with the component and panel named: the synthetic door (1300 mm envelope) does not fit a tier panel that is lower than that.
 - **Still not covered:** structural sizing. Plate thickness, profiles, stiffener spacing and bays remain inputs, so a larger hopper keeps its plates and beams and passes the checks. There are no load or strength rules yet (E-02, E-03).
+
+**2026-12-03: part identities that survive a resize** (builder 0.12.0):
+
+- Part names, and the part UUIDs derived from them (ADR-0008), no longer contain coordinates. `column_stubs` tags a column by its grid position: a letter per `grid_y` line and a number per `grid_x` line, both counted in ascending position (`Stub-A1`, `ColumnPlate-B3`, `Bracket-A2-05`). `spans` numbers its positions the same way (`Bracing-1`, `Strut-2-J1`, `Truss-1-web`). A grid with the same line twice is refused.
+- **Result:** the geometry of every example and regression plan is unchanged; only 106 names changed, one to one (the golden plans were renamed accordingly). A synthetic hopper 1.5 times as long now shows 27 parts added and 1 removed, with 181 changed, instead of 125 added and 99 removed. The remaining additions are the extra stiffeners a longer wall needs. The one removal is a stiffener split by a door into `-1` and `-2`. Both are real changes.
+- **Limits:** a part keeps its identity only while its position number does. Adding a column line or a stiffener renumbers those after it. Explicit, persistent part identities (for example kept by an approved revision) belong to the Phase 2 EKM store.
+- The reference hopper's parts are renamed the same way, so its geometry signature changed once (new baseline in `doc/PROJECT_STATUS.md`); its geometry, BOM and reference differences are unchanged.

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from iaiep.cad.placement import Zone as ComponentZone
-from iaiep.cad.plan import Plate, Profile, Section, Tube, Vec3
+from iaiep.cad.plan import Plate, Profile, Section, Tube, Vec3, letters
 from iaiep.cad.shell import Shell, ShellPanel
 from iaiep.ekm.model import Section as CatalogueSection
 from iaiep.rules.expressions import evaluate
@@ -341,6 +341,8 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     """Arguments: host; grid_x, grid_y (column lines); profile, length_mm, top_level_mm (top of the cap plate);
     cap_plate_mm and cap_offset_mm (moved outwards along the host's normal) by host kind; base_plate_mm;
     material; density_kg_m3; names (formats with {tag}); stub role/prefix/description; zone_label.
+    ``tag`` names the grid position, not its coordinates, so that names and part UUIDs survive a resize: a letter per
+    grid_y line and a number per grid_x line, both counted in ascending position (``A1`` is the lowest x and y).
     The host of a point is the top-tier plate it stands beside: outside the plate's top edge and within its length
     (the nearest such plate). A point beside no top edge (a corner column) takes the plate whose outward direction
     points most towards it."""
@@ -355,13 +357,15 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     length, top_level = float(args["length_mm"]), float(args["top_level_mm"])
     points = ctx.points.setdefault(eid, [])
     ctx.stub_sections[eid] = section_name
-    for x in args["grid_x"]:
-        for y in args["grid_y"]:
-            x, y = float(x), float(y)
+    xs, ys = [float(v) for v in args["grid_x"]], [float(v) for v in args["grid_y"]]
+    numbers = _grid_labels(xs, eid, "grid_x")
+    rows = {y: letters(len(ys))[int(n) - 1] for y, n in _grid_labels(ys, eid, "grid_y").items()}
+    for x in xs:
+        for y in ys:
             host = _host_beside(list(tops.values()), x, y) or max(
                 tops.values(), key=lambda p: _facing(p, x - centre[0], y - centre[1])
             )
-            tag = f"{x:+.0f}_{y:+.0f}".replace("+", "P").replace("-", "M")
+            tag = f"{rows[y]}{numbers[x]}"
             points.append(Point(tag, x, y, host))
             cap = [float(v) for v in args["cap_plate_mm"][host.kind]]
             shift = _scale(_outward(host)[0], float(args.get("cap_offset_mm", {}).get(host.kind, 0.0)))
@@ -388,6 +392,13 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             )
             base = [float(v) for v in args["base_plate_mm"]]
             _box(ctx, args, str(args["base_name"]).format(tag=tag), host, "base", (x, y, stub_bottom - base[2]), base)
+
+
+def _grid_labels(positions: Sequence[float], eid: str, what: str) -> dict[float, str]:
+    """Position number (from 1) of each grid line in ascending order; grid lines must be distinct."""
+    if len(set(positions)) != len(positions):
+        raise ValueError(f"{eid}: {what} has the same line twice: {list(positions)}")
+    return {v: str(n) for n, v in enumerate(sorted(positions), start=1)}
 
 
 def _box(
@@ -565,8 +576,9 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     struts (profile, division (none: every division), level_offset_mm, overhang_mm beyond the inner wall face,
     plate_projection_mm (end plate beyond the member end), end_plate_mm [length, height, thickness]);
     trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm);
-    zone (formats with {tag}: one zone per position), role, mark_prefix, description, plate_role, plate_description,
-    material, density_kg_m3, names (formats with {tag}, {division}, {end}, {part})."""
+    zone (formats with {tag}, the position's number from 1 in ascending order: one zone per position), role,
+    mark_prefix, description, plate_role, plate_description, material, density_kg_m3, names (formats with {tag},
+    {division}, {end}, {part})."""
     shell = ctx.shell(args["host"])
     d = _unit(tuple(float(v) for v in args["direction"]))  # type: ignore[arg-type]
     c = _cross(d, UP)  # the axis the positions are measured on
@@ -618,8 +630,10 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
         origin = (c[0] * s, c[1] * s)
         return (shell.inner_reach(z, origin, (d[0], d[1])) + shell.inner_reach(z, origin, (-d[0], -d[1]))) / 2
 
-    for s in (float(v) for v in args["at"]):
-        tag = f"{s:+.0f}".replace("+", "P").replace("-", "M")
+    at = [float(v) for v in args["at"]]
+    numbers = _grid_labels(at, eid, "at")
+    for s in at:
+        tag = numbers[s]
         zone = str(args["zone"]).format(tag=tag)
         for strut in args.get("struts", []):
             for division in [strut["division"]] if strut.get("division") is not None else range(1, len(divisions) + 1):

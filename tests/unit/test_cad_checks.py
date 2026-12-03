@@ -158,6 +158,8 @@ def test_unapproved_rules_and_assumed_inputs_are_never_a_plain_pass(casing: tupl
     results = {r.id: r for r in rule_checks(ekm, evaluation, find_packages(RULES))}
     assert results["rule.door-sill-height@0.1.0"].status is CheckStatus.PASS_UNAPPROVED
     assert results["design.assumed_values"].status is CheckStatus.PASS_UNAPPROVED  # the stiffener layouts
+    assert results["design.structural_sizing"].status is CheckStatus.PASS_UNAPPROVED
+    assert "NOT SIZED" in results["design.structural_sizing"].detail
 
     low = ekm.model_copy(
         update={

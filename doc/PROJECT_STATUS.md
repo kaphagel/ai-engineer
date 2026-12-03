@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (168 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 131 checks, the synthetic casing with 56, the synthetic and the reference screen plate with 54 each, the synthetic screen field with 62, all 0 failed.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (170 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -35,7 +35,7 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   At the pause: 168 unit/domain/worker tests and 3 integration tests passed. Reference hopper: 131 checks, 0 failed, geometry signature `47cad94a…`. Casing: 56 checks; screen plates: 54 each; synthetic screen field: 62; all 0 failed.
+   At the pause: 168 unit/domain/worker tests and 3 integration tests passed. Reference hopper: 131 checks, 0 failed, geometry signature `47cad94a…` (since 3 Dec: 132 checks, `355e7a2c…`, after the part renaming). Casing: 56 checks; screen plates: 54 each; synthetic screen field: 62; all 0 failed.
 
 ### Decisions and inputs waiting for people
 
@@ -59,8 +59,8 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
 
 ### Recommended next work (in order)
 
-1. Report structural sizes as "not sized" until strength rules exist (about ¼ session).
-2. **Stable part identities under resizing:** support parts are named after their coordinates, so a longer hopper shows 104 parts added and 98 removed instead of moved. Change tracking and approval views need identities that survive a change of size.
+1. ~~Report structural sizes as "not sized"~~ done 3 Dec (`design.structural_sizing`).
+2. ~~**Stable part identities under resizing**~~ done 3 Dec (grid-position names, ADR-0007 "Progress"). Still open: adding a column line or stiffener renumbers those after it; persistent identities belong to the Phase 2 EKM store.
 3. Sub1008-1: baffles, flaps and the guide cross bar; parts of other deliveries as referenced envelopes; the company's full screen field.
 4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
 5. After the product owner's decisions: the ESP-level record (3 to 6 sessions), strength-rule mechanism (1 to 2), library families (1 to 2), editor and engineering manager.
@@ -91,6 +91,33 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (session 2026-12-03): not-sized report, stable part identities
+
+Items 1 and 2 of "Recommended next work" are done:
+
+1. **Structural sizing reported as not sized.** Every build has the general check `design.structural_sizing`
+   (`pass_unapproved_criterion`, "NOT SIZED"): plate thicknesses, profiles, stiffeners, supports and bracing are
+   inputs, and no strength-sizing rule exists (E-02, E-03). The MCP server returns the same status for validations and
+   variants.
+2. **Part identities survive a resize** ([ADR-0007](adr/0007-edm-rules-library-generative-hopper.md) "Progress",
+   builder 0.12.0). Columns, brackets and bracing are named by grid position (`Stub-A1`, `Bracket-B2-05`,
+   `Bracing-1`), not by coordinates, so their part UUIDs stay the same.
+   - **Geometry:** identical in every example and regression plan. The golden plans were renamed one to one.
+   - **Resize result:** a hopper 1.5 times as long now shows 27 parts added and 1 removed, instead of 125 and 99.
+     These remaining changes are real: extra stiffeners, and one stiffener split by a door.
+   - **Reference hopper:** 132 checks, 0 failed. Geometry (257 parts), BOM, key values and reference differences are
+     unchanged; 142 parts were renamed. **New geometry-signature baseline: `355e7a2c…`** (was `47cad94a…`).
+
+**Verified:** 170 unit/domain/worker tests and 3 integration tests pass; Ruff, formatting and mypy pass.
+
+**Next (recommended order):**
+
+1. Sub1008-1: baffles, flaps and the guide cross bar.
+2. Referenced envelopes for parts of other deliveries.
+3. Faster drawing export (ADR-0001 finding 20).
+
+The product-owner and engineering-owner questions above are still open.
 
 ## Where we left off (session 2026-12-01, later): experimental MCP server
 
@@ -132,7 +159,7 @@ Not covered at all: structural sizing (thickness, profiles, stiffeners are input
 
 - **Sweep as a regression test:** `domains/esp/tests/test_sizing_sweep.py`, 30 variants at plan level in about 1 s. Each must build, must fail a named rule, or must be refused for a real design conflict with a clear message. No known limit is left.
 - **Relative placement:** placement expressions may use `host.width_mm` and `host.height_mm`. The synthetic hopper's doors are now centred in height, so its geometry changed slightly.
-  - The reference hopper's accessories moved by at most 0.047 mm (the rounding of hand-transcribed positions). Its new geometry signature, `47cad94a…`, is the baseline.
+  - The reference hopper's accessories moved by at most 0.047 mm (the rounding of hand-transcribed positions). Its new geometry signature, `47cad94a…`, was the baseline until 3 Dec (now `355e7a2c…`, part renaming only).
 - **Column hosts:** a column stands on the plate whose top edge it is beside. Inner columns of long hoppers were on the end walls. A hopper 1.5 times as long passes all 119 FreeCAD checks.
 - **Derived lists:**
   - `esp.casing-shell` 0.2.0 derives the beam extensions per row joint.

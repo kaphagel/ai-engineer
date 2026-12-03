@@ -35,6 +35,7 @@ def test_the_public_records_and_their_domain_content_are_listed() -> None:
 def test_a_record_is_validated_with_its_failed_rules_assumed_values_and_builder_refusals() -> None:
     ok = validate_record(RECORDS, HOPPER)
     assert ok["ok"] and "min_valley_angle_deg" in ok["assumed_values"] and ok["unapproved_rules"]
+    assert ok["structural_sizing"]["status"] == "not_sized"
     wide = validate_record(RECORDS, HOPPER, {"top_width_outside_mm": 3800 * 1.6})
     assert not wide["ok"] and [r["rule"] for r in wide["failed_rules"]] == ["min-valley-angle@0.1.0"]
     low = validate_record(RECORDS, HOPPER, {"tier_heights_mm": [1000, 1000, 1100, 1100]})
@@ -53,6 +54,7 @@ def test_a_derived_value_is_explained_by_its_rule_and_inputs_and_a_given_one_by_
 def test_a_variant_is_compared_with_the_record_and_a_refused_variant_gives_the_reason() -> None:
     longer = compare_variant(RECORDS, HOPPER, {"top_length_outside_mm": 9000, "slot_length_inside_mm": 7500})
     assert longer["ok"] and longer["mass_difference_kg"] > 0 and longer["parts_changed"]["count"] > 0
+    assert longer["variant"]["structural_sizing"]["status"] == "not_sized"
     assert longer["variant"]["overall_size_mm"][0] > longer["base"]["overall_size_mm"][0]
     refused = compare_variant(RECORDS, HOPPER, {"tier_heights_mm": [1000, 1000, 1100, 1100]})
     assert not refused["ok"] and "does not fit" in refused["error"]
