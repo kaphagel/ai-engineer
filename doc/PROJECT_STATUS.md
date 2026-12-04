@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0; see "Where we left off"); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-04, afternoon (design basis, ADR-0019: open engineering values as layered data, the bend rule first; see "Where we left off"); 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (176 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (181 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -47,11 +47,15 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
 4. The relationship model may map onto SysML v2 and AP242 (see the 1 Dec notes below): yes or no.
 5. Still open from earlier: the valid reference revision of the hopper; the level instrument's datasheet values; the actions in section 3 ("Product owner actions").
 
-**Engineering owner (E-02, E-03):**
+**Engineering owner (E-02, E-03):** the department is not involved at this stage (product owner, 4 Dec). Each answer
+below now has a place in the **design basis** ([ADR-0019](adr/0019-design-basis.md)): it is given later as a
+company design-basis file, with no code or record change. Until then the platform defaults apply, all assumed and
+reported. Done so far: the bend rule; the other rows of ADR-0019's table follow.
+
 
 1. Design load cases, the design code and safety factors.
 2. Company rules for plate thickness, stiffener spacing and profiles.
-3. **The bend rule (K-factor or bend table).** K = 0.33 is an assumption, marked on every bent flat pattern; no flat pattern may be cut before this is settled.
+3. **The bend rule (K-factor or bend table).** Now the design-basis table `bend_k_factors` (material, thickness, inner radius → K). The platform default K = 0.33 is an assumption, marked on every bent flat pattern; no flat pattern may be cut before a company table replaces it.
 4. Whether the screen plate's web dimension is inside or outside, and the hook blank length (ADR-0017).
 5. A source of section properties (G-1), and the earlier questions in section 4.
 
@@ -63,7 +67,8 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
 2. ~~**Stable part identities under resizing**~~ done 3 Dec (grid-position names, ADR-0007 "Progress"). Still open: adding a column line or stiffener renumbers those after it; persistent identities belong to the Phase 2 EKM store.
 3. ~~Sub1008-1: baffles, flaps and the guide cross bar~~ done 4 Dec (builder 0.13.0). Still open: parts of other deliveries as referenced envelopes; the company's full screen field.
 4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
-5. After the product owner's decisions: the ESP-level record (3 to 6 sessions), strength-rule mechanism (1 to 2), library families (1 to 2), editor and engineering manager.
+5. **Design basis, next rows of ADR-0019** (one at a time, each a general mechanism with an assumed platform default): section properties from the section dimensions (G-1); thickness and spacing selection tables; library size families for doors and instruments (G-2); load cases with a first calculation service (plate or stiffener bending).
+6. After the product owner's decisions: the ESP-level record (3 to 6 sessions), strength-rule mechanism (1 to 2), library families (1 to 2), editor and engineering manager.
 
 ### Discussed on 1 Dec, not yet in an ADR
 
@@ -91,6 +96,35 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (session 2026-12-04, afternoon): design basis, the bend rule first
+
+**Product owner (4 Dec):** the engineering department is not involved at this stage; the open engineering questions
+need a general fix that the company's rules replace later. RAG or TOML? Decision ([ADR-0019](adr/0019-design-basis.md)):
+a **layered design basis as data** (TOML), with calculation services for formulas; RAG only later, to find a rule in
+a company manual and propose a design-basis entry for approval.
+
+**Built:**
+
+- `iaiep.ekm.design_basis`: design-basis files with a level (platform, domain, company, project), values and tables
+  with status, unit and source; a higher level replaces a lower one; same-level duplicates, changed table columns or
+  units, and unnamed project files are refused. A record receives only the values it refers to, as parameters with
+  the source `design basis <id>@<version> (<level>)`, and lists the files in effect in `design_basis` (also in
+  `report.json` and `report.md`).
+- `Content` loads the platform defaults (`src/iaiep/data/design-basis/platform-defaults.toml`) first, then domain and
+  extra directories; `Content.compose` is the one way records are composed (CLI, MCP server, sizing, tests).
+  `iaiep-build --design-basis DIR` adds company or project files.
+- Expression function `lookup(table, key, ...)`: first matching row; keys match by `"*"`, `[low, high]`, text
+  patterns or equality.
+- **Bend rule:** platform default `bend_k_factors` = K 0.33 for every bend (assumed) and `bend_rule_note`. The
+  synthetic screen records and the local confidential C screen plate and B suspension plate records look up K per bent
+  element; their plans are identical, and the synthetic screen field's FreeCAD geometry signature is unchanged
+  (`ca395d63…`, 80 checks, 0 failed). The synthetic company file
+  `domains/esp/examples/design-basis/company_synthetic.toml` shows a company bend table.
+- Tests: `tests/unit/test_design_basis.py` (lookup, layers, conflicts, project files) and a screen test with the
+  synthetic company table. 181 passed; Ruff, formatting and mypy pass.
+
+**Next:** the remaining rows of ADR-0019's table, one at a time (see "Recommended next work", item 5).
 
 ## Where we left off (sessions 2026-12-03, afternoon, and 2026-12-04): Sub1008-1 third slice, done
 
@@ -570,6 +604,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 | [adr/0016-drawing-profile.md](adr/0016-drawing-profile.md) | IAIEP drawing profile: ISO sheet, view, dimension and weld-symbol (ISO 2553) conventions; what the drawing set still needs. |
 | [adr/0017-bent-plates-and-hole-patterns.md](adr/0017-bent-plates-and-hole-patterns.md) | Bent plates, holes and slots, repeated elements; the open bend rule (K-factor). |
 | [adr/0018-experimental-mcp-server.md](adr/0018-experimental-mcp-server.md) | Experimental read-only MCP server: tools, public data only, conditions for a full server. |
+| [adr/0019-design-basis.md](adr/0019-design-basis.md) | Design basis: open engineering values (bend rule, later tables, load cases) as layered data that company files replace. |
 | [adr/0007-edm-rules-library-generative-hopper.md](adr/0007-edm-rules-library-generative-hopper.md) | Design model (now EKM record), rules as data, component library, general capabilities. |
 | [archive/IAIEP_Comprehensive_Specification_v3.0.md](archive/IAIEP_Comprehensive_Specification_v3.0.md) | Superseded spec v3.0 (and the v4.0 source docx), kept for history only. |
 | Earlier specification versions | v1.2 is in git history (removed from `doc/` on 2026-11-23); v1.1 is in `archive/`. The history sections of this status file refer to v1.2. |

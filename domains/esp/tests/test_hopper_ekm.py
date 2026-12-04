@@ -15,8 +15,10 @@ from iaiep.cad.build import build
 from iaiep.cad.cli import plan_for
 from iaiep.cad.plan import BentPlate, Plan, Plate, Profile, Tube
 from iaiep.cad.plan_geometry import box, volume
+from iaiep.cad.sheet import developed_width
 from iaiep.cad.verification import verifier_for
 from iaiep.checks import CheckStatus
+from iaiep.ekm.content import Content
 from iaiep.ekm.model import EkmRecord, Status, derive
 from iaiep.rules.engine import Evaluation, RuleError, run_tests
 from iaiep_esp.content import esp_content
@@ -51,15 +53,15 @@ def variant(changes: dict[str, Any]) -> dict[str, Any]:
 
 
 def derived(data: dict[str, Any]) -> tuple[EkmRecord, Evaluation]:
-    return derive(EkmRecord.compose(data, CONTENT.patterns), CONTENT.packages)
+    return derive(CONTENT.compose(data), CONTENT.packages)
 
 
 def plan(data: dict[str, Any]) -> Plan:
-    return plan_for(EkmRecord.compose(data, CONTENT.patterns), CONTENT)[1]
+    return plan_for(CONTENT.compose(data), CONTENT)[1]
 
 
 def test_a_record_naming_a_pattern_is_composed_and_reloads_without_it(tmp_path: Path) -> None:
-    ekm = EkmRecord.compose(raw(), CONTENT.patterns)
+    ekm = CONTENT.compose(raw())
     pattern = CONTENT.patterns["esp.hopper-trough"]
     assert ekm.based_on == pattern.ref
     assert [e.id for e in ekm.elements] == [e.id for e in pattern.elements]
@@ -158,7 +160,7 @@ def test_the_casing_example_builds_with_the_same_machinery() -> None:
 
 def test_the_screen_plate_is_bent_plates_with_holes_and_an_assumed_k_factor() -> None:
     """Inlet screen, first slice (ADR-0017): no screen code, only the general bent_plate capability."""
-    data = EkmRecord.compose(tomllib.loads((EXAMPLES / "screen_plate_synthetic.toml").read_text()), CONTENT.patterns)
+    data = CONTENT.compose(tomllib.loads((EXAMPLES / "screen_plate_synthetic.toml").read_text()))
     ekm, built = plan_for(data, CONTENT)
     plate, *hooks = built.parts
     assert isinstance(plate, BentPlate) and len(plate.holes) == 3 * (24 + 22) + 4
@@ -166,12 +168,34 @@ def test_the_screen_plate_is_bent_plates_with_holes_and_an_assumed_k_factor() ->
     assert plate.legs_mm == pytest.approx([90 - setback, 300 - 2 * setback, 90 - setback])
     assert [h.bends_deg for h in hooks if isinstance(h, BentPlate)] == [[180], [180]]
     assert {p.assembly for p in built.parts} == {"ScreenPlate"}
-    assert ekm.parameters["k_factor"].status is Status.ASSUMED
+    # The bend rule is the platform default of the design basis (ADR-0019), assumed until the company gives its own.
+    table = ekm.parameters["bend_k_factors"]
+    assert table.status is Status.ASSUMED and "iaiep.platform-defaults@" in (table.source or "")
+    assert {p.k_factor for p in built.parts if isinstance(p, BentPlate)} == {0.33}
+
+
+def test_a_company_bend_table_changes_the_flat_patterns_without_changing_the_record() -> None:
+    """ADR-0019: the company's design basis replaces the platform's bend rule; every bend looks up its own K."""
+    company = Content.for_domain("esp", {"design_basis": [EXAMPLES / "design-basis"]})
+    data = tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text())
+    ekm, built = plan_for(company.compose(data), company)
+    k = {p.name: p.k_factor for p in built.parts if isinstance(p, BentPlate)}
+    assert (k["ScreenPlate-1"], k["Hook-L1"], k["SuspensionPlate"]) == (0.40, 0.42, 0.42)  # t 2 r 2, t 5, t 6
+    assert ekm.parameters["bend_k_factors"].source.startswith(  # type: ignore[union-attr]
+        "design basis company.design-basis-synthetic@0.1.0 (company)"
+    )
+    default = {p.name: p for p in plan_for(CONTENT.compose(data), CONTENT)[1].parts}
+
+    def width(p: Any) -> float:
+        return developed_width(p.legs_mm, p.bends_deg, p.inner_radius_mm, p.thickness_mm, p.k_factor)
+
+    by_name = {p.name: p for p in built.parts}
+    assert width(by_name["ScreenPlate-1"]) > width(default["ScreenPlate-1"])  # a larger K develops a wider blank
 
 
 def test_an_element_repeated_with_each_numbers_its_parts_assemblies_and_designations() -> None:
     """The screen field (ADR-0017): plates and hooks repeated per web centre, hung through a slotted flat bar."""
-    data = EkmRecord.compose(tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text()), CONTENT.patterns)
+    data = CONTENT.compose(tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text()))
     _, built = plan_for(data, CONTENT)
     parts = {p.name: p for p in built.parts}
     assert [n for n in parts if n.startswith("ScreenPlate")] == [f"ScreenPlate-{i}" for i in range(1, 5)]
@@ -187,7 +211,7 @@ def test_baffles_flaps_and_the_guide_bar_are_data_on_general_capabilities() -> N
     """Inlet screen, third slice: baffles in a grid on triangle supports, flaps with a round bar and hooks below the
     plates, a notched angle as guide bar. No screen code: flat_plate, bent_plate, member and the rules of the
     package esp.screen-field."""
-    data = EkmRecord.compose(tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text()), CONTENT.patterns)
+    data = CONTENT.compose(tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text()))
     ekm, built = plan_for(data, CONTENT)
     parts = {p.name: p for p in built.parts}
     assert [n for n in parts if n.startswith("Baffle-")] == [f"Baffle-{i}" for i in range(1, 9)]  # 4 plates x 2 rows
@@ -244,7 +268,7 @@ def test_the_plan_is_unchanged_from_the_saved_regression_plan(name: str) -> None
 
 def test_the_key_values_satisfy_their_defining_relations() -> None:
     """Independent of the rules: the outer plate face lies t / sin(slope) outside the inner top edge."""
-    values = EkmRecord.compose(variant({}), CONTENT.patterns).values()
+    values = CONTENT.compose(variant({})).values()
     k = key_values(values)
     t, h = float(values["plate_thickness_mm"]), float(values["height_mm"])  # type: ignore[arg-type]
     side = math.radians(k.side_wall_slope_deg)

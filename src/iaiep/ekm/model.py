@@ -276,6 +276,8 @@ class EkmRecord(_Model):
     # The pattern the record was composed from, as id@version (provenance; see ``compose``).
     based_on: str | None = None
     rule_packages: list[str] = []  # package IDs
+    project_basis: list[str] = []  # project design-basis files that apply to this record (ADR-0019)
+    design_basis: list[str] = []  # design-basis files in effect, as id@version (provenance; ADR-0019)
     parameters: dict[str, Parameter]
     sections: dict[str, Section] = {}  # catalogue of rolled sections used by the elements
     elements: list[Element] = []

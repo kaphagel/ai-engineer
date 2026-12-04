@@ -1,10 +1,11 @@
 """Generic build from an EKM record (ADR-0007, ADR-0008): no equipment knowledge.
 
     iaiep-build RECORD.toml --out DIR [--library DIR] [--rules DIR] [--policies DIR] [--patterns DIR]
-                [--reference FILE]
+                [--design-basis DIR] [--reference FILE]
 
 Loads the content the record's domain package registered (rule packages, library items, designation policies,
-patterns; ``iaiep.ekm.content``), plus any directories given, composes the record with the pattern it names, derives
+patterns, design basis; ``iaiep.ekm.content``), plus any directories given (for example the company's design basis,
+ADR-0019), composes the record with the pattern it names and the design-basis values it uses, derives
 its values with the rule packages it names, builds the operation plan with the general capabilities and the component
 library, runs the FreeCAD worker and checks the result with generic checks: valid solids, no interference, clearance
 zones free, openings matching the placed items, rule constraints, the BOM against the design, part identities in the
@@ -60,7 +61,7 @@ def build_plan(ekm: EkmRecord, built: Built) -> Plan:
 
 def plan_for(ekm: EkmRecord, content: Content) -> tuple[EkmRecord, Plan]:
     """The record with its derived values and its operation plan."""
-    derived, _ = derive(ekm, content.packages)
+    derived, _ = derive(content.with_design_basis(ekm), content.packages)
     return derived, build_plan(derived, build(derived, content.library))
 
 
@@ -71,15 +72,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--library", type=Path, action="append", default=[], help="extra directory of library items")
     parser.add_argument("--policies", type=Path, action="append", default=[], help="extra directory of policies")
     parser.add_argument("--patterns", type=Path, action="append", default=[], help="extra directory of patterns")
+    parser.add_argument(
+        "--design-basis", type=Path, action="append", default=[], help="extra directory of design-basis files"
+    )
     parser.add_argument("--reference", type=Path, help="issued reference design to compare with (domain verifier)")
     parser.add_argument("--out", type=Path, required=True, help="output directory (replaced)")
     args = parser.parse_args(argv)
 
     try:
         data = read_record(args.ekm)
-        extra = {"rules": args.rules, "library": args.library, "policies": args.policies, "patterns": args.patterns}
+        extra = {
+            "rules": args.rules,
+            "library": args.library,
+            "policies": args.policies,
+            "patterns": args.patterns,
+            "design_basis": args.design_basis,
+        }
         content = Content.for_domain(str(data.get("domain", "")), extra)
-        ekm, evaluation = derive(EkmRecord.compose(data, content.patterns), content.packages)
+        ekm, evaluation = derive(content.compose(data), content.packages)
         built = build(ekm, content.library)
         plan = build_plan(ekm, built)
         verifier = verifier_for(ekm)
@@ -115,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
         "builder": {"id": BUILDER_ID, "version": BUILDER_VERSION},
         "based_on": ekm.based_on,
         "rule_packages": [content.packages[p].ref for p in ekm.rule_packages],
+        "design_basis": ekm.design_basis,
         "library_items": sorted({content.library[c.item].ref for c in ekm.components}),
         "worker_template": WORKER_TEMPLATE,
         "freecad_version": run.result.get("freecad_version"),
@@ -162,6 +173,7 @@ def _markdown(
         f"FreeCAD {report['freecad_version']}",
         f"- Pattern: {ekm.based_on or 'none'}; rule packages: {', '.join(report['rule_packages'])}; "
         f"library items: {', '.join(report['library_items']) or 'none'}",
+        f"- Design basis in effect: {', '.join(report['design_basis']) or 'none'}",
         f"- Generated: {report['generated_at']}",
         f"- Checks: {len(checks)}, failed: {sum(c.failed for c in checks)}",
         "",

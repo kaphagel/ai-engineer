@@ -257,7 +257,7 @@ def size_hopper(
     while height <= rules.max_height_mm + 1e-9:
         candidate = data | {"parameters": parameters(height)}
         try:
-            ekm, _ = derive(EkmRecord.compose(candidate, content.patterns), content.packages)
+            ekm, _ = derive(content.compose(candidate), content.packages)
         except (ValueError, ValidationError) as e:
             tried.append(f"{height:g} mm: {str(e).splitlines()[0][:160]}")
         else:

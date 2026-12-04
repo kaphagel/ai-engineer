@@ -1,0 +1,29 @@
+# Design basis, company level (ADR-0019). SYNTHETIC example: invented values, not a company standard. It shows how
+# the company's own rules replace the platform defaults without code changes:
+#
+#   uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml \
+#       --design-basis domains/esp/examples/design-basis --out out/inlet-screen-company
+#
+# The real company file belongs in a git-ignored folder (for example data/reference/design-basis/, Appendix C.1),
+# with status "specified" and the company document as source once the engineering owner has approved it (E-02).
+schema_version = 1
+id = "company.design-basis-synthetic"
+version = "0.1.0"
+level = "company"
+description = "SYNTHETIC company design basis: an example bend table."
+status = "assumed"
+source = "synthetic example (ADR-0019), not a company standard"
+
+# Same columns as the platform's bend_k_factors; first matching row wins, so the fallback row goes last.
+[values.bend_k_factors]
+description = "K-factor of the neutral axis by material, plate thickness and inner bend radius"
+columns = ["material", "thickness_mm", "inner_radius_mm", "k_factor"]
+value = [
+  ["S235*", [0, 3], [0, 3], 0.40],
+  ["S235*", [3, 8], "*", 0.42],
+  ["*", "*", "*", 0.44],
+]
+
+[values.bend_rule_note]
+description = "Drawing note on the bend rule the flat patterns are developed with"
+value = "FLAT PATTERNS WITH THE SYNTHETIC COMPANY BEND TABLE (EXAMPLE ONLY)"

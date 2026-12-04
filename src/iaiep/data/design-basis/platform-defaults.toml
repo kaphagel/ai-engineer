@@ -1,0 +1,24 @@
+# Design basis, platform level (ADR-0019): general defaults shipped with the platform. Every value here is ASSUMED:
+# a rule of thumb that lets a design be built before the company gives its own value. A company design-basis file
+# (level "company") with the same value name replaces it, without code changes; it must keep the table's columns.
+schema_version = 1
+id = "iaiep.platform-defaults"
+version = "0.1.0"
+level = "platform"
+description = "General defaults of the platform: assumptions to be replaced by company standards."
+status = "assumed"
+
+# Bend rule for sheet-metal flat patterns (ADR-0017). Rows: [material, thickness_mm, inner_radius_mm, k_factor];
+# the first row whose keys match wins ("*" anything, [low, high] a closed range, text with * and ? wildcards).
+# A company bend table goes in a company file with these columns, its fallback row (if any) last.
+[values.bend_k_factors]
+description = "K-factor of the neutral axis by material, plate thickness and inner bend radius"
+columns = ["material", "thickness_mm", "inner_radius_mm", "k_factor"]
+value = [["*", "*", "*", 0.33]]
+source = "rule of thumb for steel bent with an inner radius about equal to the thickness; company bend rule unknown (ADR-0017, E-02)"
+
+# What drawings with flat patterns say about the bend rule; a company file that gives bend_k_factors gives this too.
+[values.bend_rule_note]
+description = "Drawing note on the bend rule the flat patterns are developed with"
+value = "FLAT PATTERNS WITH K = 0.33 (ASSUMED, COMPANY BEND RULE OPEN)"
+source = "goes with bend_k_factors (ADR-0019)"

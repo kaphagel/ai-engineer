@@ -18,7 +18,7 @@ import pytest
 from iaiep.cad.build import build
 from iaiep.cad.cli import build_plan
 from iaiep.cad.plan import BentPlate, Plan
-from iaiep.ekm.model import EkmRecord, derive
+from iaiep.ekm.model import derive
 from iaiep_esp.content import esp_content
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
@@ -125,7 +125,7 @@ def _plan(record: str, components: bool, change: Callable[[Params], None]) -> tu
     if not components:
         data["components"] = []
     change(data["parameters"])
-    ekm, evaluation = derive(EkmRecord.compose(data, CONTENT.patterns), CONTENT.packages)
+    ekm, evaluation = derive(CONTENT.compose(data), CONTENT.packages)
     return build_plan(ekm, build(ekm, CONTENT.library)), [c.rule for c in evaluation.failed_constraints]
 
 

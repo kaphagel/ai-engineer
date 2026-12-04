@@ -10,6 +10,7 @@ the trigonometric functions are in radians, as in Python (use ``radians`` and ``
 """
 
 import ast
+import fnmatch
 import itertools
 import math
 import operator
@@ -54,6 +55,30 @@ def _grid(a: Sequence[Any], b: Sequence[Any]) -> list[list[Any]]:
     return [[x, y] for y in b for x in a]
 
 
+def _matches(pattern: Any, key: Any) -> bool:
+    if pattern == "*":
+        return True
+    if isinstance(pattern, list):
+        if len(pattern) != 2 or isinstance(key, bool) or not isinstance(key, int | float):
+            return False
+        return bool(pattern[0] <= key <= pattern[1])
+    if isinstance(pattern, str) and isinstance(key, str):
+        return fnmatch.fnmatchcase(key, pattern)
+    return bool(pattern == key)
+
+
+def _lookup(table: Sequence[Sequence[Any]], *keys: Any) -> Any:
+    """The result of the first row of ``table`` whose keys match ``keys``. A row is its keys followed by its result;
+    a key in a row matches as ``"*"`` (anything), ``[low, high]`` (a number in that closed range), a text pattern
+    with ``*`` and ``?`` wildcards, or an equal value. Rows are tried in order, so a fallback row goes last."""
+    for row in table:
+        if len(row) != len(keys) + 1:
+            raise ValueError(f"lookup with {len(keys)} keys, but a table row has {len(row) - 1}")
+        if all(_matches(p, k) for p, k in zip(row[:-1], keys, strict=True)):
+            return row[-1]
+    raise ValueError(f"no table row matches {list(keys)!r}")
+
+
 FUNCTIONS: dict[str, Callable[..., Any]] = {
     "abs": abs,
     "min": min,
@@ -78,6 +103,7 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "linspace": _linspace,
     "sign": _sign,
     "grid": _grid,
+    "lookup": _lookup,
 }
 CONSTANTS: dict[str, float] = {"pi": math.pi}
 

@@ -90,6 +90,18 @@ uv run iaiep-build domains/esp/examples/screen_plate_synthetic.toml --out out/sc
 uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
 ```
 
+**Design basis** ([ADR-0019](doc/adr/0019-design-basis.md)): engineering values that are not part of one design
+(today the bend rule; later thickness and spacing tables, load cases) are layered data files: platform defaults
+(`src/iaiep/data/design-basis/`, all assumed), domain, company and project. A higher level replaces a lower one,
+and a record receives only the values it refers to, with their source. Company standards replace the defaults without
+code changes; keep the real company files in a git-ignored folder and add them with `--design-basis DIR`:
+
+```bash
+# The screen field with a SYNTHETIC company bend table instead of the platform's assumed K = 0.33
+uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml \
+    --design-basis domains/esp/examples/design-basis --out out/inlet-screen-company
+```
+
 **Experimental MCP server** ([ADR-0018](doc/adr/0018-experimental-mcp-server.md)): read-only and what-if tools on
 the public example records (list content, validate a record, explain a value, plan summary, compare a variant), answered
 by the rules and the plan builder without FreeCAD. VS Code starts it from `.vscode/mcp.json`; ask the assistant, for

@@ -96,7 +96,7 @@ def _is_record(data: Mapping[str, Any]) -> bool:
 
 
 def _derive(data: dict[str, Any], content: Content) -> tuple[EkmRecord, Evaluation]:
-    return derive(EkmRecord.compose(data, content.patterns), content.packages)
+    return derive(content.compose(data), content.packages)
 
 
 def _plan(ekm: EkmRecord, content: Content) -> Plan:

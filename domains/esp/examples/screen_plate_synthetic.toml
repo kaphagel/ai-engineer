@@ -37,10 +37,8 @@ hook_centres_mm = { value = [-90, 90], unit = "mm", status = "specified", source
 hook_overhang_mm = { value = 50, unit = "mm", status = "specified", source = "synthetic: beyond the plate top" }
 material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
 material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
-# OPEN (ADR-0017): the company's bend rule is not known. K = 0.33 is a rule of thumb for steel bent with an inner
-# radius about equal to the thickness; it sets every developed width and flat pattern. Replace it by the company
-# rule (bend table or K per material, thickness and radius) when the engineering owner gives it (E-02).
-k_factor = { value = 0.33, status = "assumed", source = "concept prototype assumption: company bend rule unknown (ADR-0017, E-02)" }
+# The K-factor of every bend comes from the design basis (ADR-0019): lookup(bend_k_factors, material, thickness,
+# inner radius). Until the company gives its bend rule, the platform default K = 0.33 applies, ASSUMED (ADR-0017, E-02).
 
 # The channel: the walk starts at the tip of one flange, runs to the web and bends towards the thickness (the
 # inside of the channel). The web lies along +x with its outer face in the plane y = 0, the flanges point to +y
@@ -60,7 +58,7 @@ material = "=material"
 density_kg_m3 = "=material_density_kg_m3"
 thickness_mm = "=plate_thickness_mm"
 inner_radius_mm = "=plate_bend_radius_mm"
-k_factor = "=k_factor"
+k_factor = "=lookup(bend_k_factors, material, plate_thickness_mm, plate_bend_radius_mm)"
 length_mm = "=plate_length_mm"
 legs_mm = "=[flange_mm, web_mm, flange_mm]"
 bends_deg = "=[flange_bend_deg, flange_bend_deg]"
@@ -90,7 +88,7 @@ material = "=material"
 density_kg_m3 = "=material_density_kg_m3"
 thickness_mm = "=hook_thickness_mm"
 inner_radius_mm = "=hook_bend_radius_mm"
-k_factor = "=k_factor"
+k_factor = "=lookup(bend_k_factors, material, hook_thickness_mm, hook_bend_radius_mm)"
 length_mm = "=hook_width_mm"
 legs_mm = "=[hook_leg_mm, hook_return_mm]"
 bends_deg = [180]
@@ -113,7 +111,7 @@ material = "=material"
 density_kg_m3 = "=material_density_kg_m3"
 thickness_mm = "=hook_thickness_mm"
 inner_radius_mm = "=hook_bend_radius_mm"
-k_factor = "=k_factor"
+k_factor = "=lookup(bend_k_factors, material, hook_thickness_mm, hook_bend_radius_mm)"
 length_mm = "=hook_width_mm"
 legs_mm = "=[hook_leg_mm, hook_return_mm]"
 bends_deg = [180]
@@ -147,7 +145,7 @@ row = 0
 text = "DIMENSIONS IN mm. PLATE T={plate_thickness_mm:g} {material}, INNER BEND RADIUS {plate_bend_radius_mm:g}."
 
 [[drawing_layout.notes]]
-text = "FLAT PATTERNS WITH K = {k_factor:g} (ASSUMED, COMPANY BEND RULE OPEN)."
+text = "{bend_rule_note}."
 
 [[drawing_layout.notes]]
 text = "HOLES D{hole_diameter_mm:g} AND D{small_hole_diameter_mm:g} IN THE WEB, SEE DXF FLAT PATTERN."
