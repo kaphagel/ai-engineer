@@ -185,6 +185,28 @@ class Relationship(_Model):
     detail: str | None = None
 
 
+class Subsystem(_Model):
+    """A subsystem of a system record (ADR-0020): another EKM record, named by its file relative to the system
+    record. ``drives`` gives the values the system sets in it (a value, or ``=expression`` on the system's values);
+    they replace the subsystem record's own values of the same name."""
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    record: str = Field(min_length=1)
+    drives: dict[str, Any] = {}
+
+
+class Interface(_Model):
+    """An interface between subsystems (ADR-0020): constraints on their values, written as expressions with the
+    subsystem ID as prefix (``hopper.top_length_outside_mm``) and the system's own values without one."""
+
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    between: list[str] = Field(min_length=2)
+    description: str = Field(min_length=1)
+    constraints: list[str] = Field(min_length=1)
+    source: str = Field(min_length=1)
+    approved: bool = False
+
+
 class ViewSpec(_Model):
     name: Literal["front", "top", "side", "iso"]
     direction: tuple[float, float, float]
@@ -284,6 +306,8 @@ class EkmRecord(_Model):
     components: list[Component] = []
     assemblies: list[AssemblySpec] = []  # nested sub-assemblies, in nesting order (inner first)
     relationships: list[Relationship] = []
+    subsystems: list[Subsystem] = []  # a system record: the records it connects (ADR-0020)
+    interfaces: list[Interface] = []
     drawing: dict[str, str] = {}  # title block fields
     drawing_layout: DrawingLayout | None = None
 
@@ -319,6 +343,16 @@ class EkmRecord(_Model):
         uuids = [self.uuid, *(self.uuid_of(o) for o in objects)]
         if len(uuids) != len(set(uuids)):
             errors.append("UUIDs of the record, its elements and components must be unique")
+        subsystems = [s.id for s in self.subsystems]
+        if len(subsystems) != len(set(subsystems)):
+            errors.append("subsystem IDs must be unique")
+        for s in self.subsystems:
+            _check_args(s.drives, errors, f"subsystem {s.id}")
+        for i in self.interfaces:
+            unknown = [s for s in i.between if s not in subsystems]
+            if unknown:
+                errors.append(f"interface {i.id}: no subsystem {', '.join(unknown)}")
+            _check_args([EXPRESSION_PREFIX + c for c in i.constraints], errors, f"interface {i.id}")
         if errors:
             raise ValueError("; ".join(errors))
         return self
@@ -345,12 +379,19 @@ class EkmRecord(_Model):
         return out
 
     def derived_relationships(self) -> list[Relationship]:
-        """``derived_from`` edges from the provenance of the derived parameters."""
-        return [
+        """``derived_from`` edges from the provenance of the derived parameters, and ``interfaces_with`` edges
+        between the subsystems an interface connects."""
+        derived = [
             Relationship(kind="derived_from", source=name, target=i, detail=p.rule)
             for name, p in sorted(self.parameters.items())
             for i in p.inputs
         ]
+        interfaces = [
+            Relationship(kind="interfaces_with", source=a, target=b, detail=i.id)
+            for i in self.interfaces
+            for a, b in zip(i.between, i.between[1:], strict=False)
+        ]
+        return derived + interfaces
 
     @classmethod
     def load(cls, path: Path, patterns: Mapping[str, "Pattern"] | None = None) -> "EkmRecord":

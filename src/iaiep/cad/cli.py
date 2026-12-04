@@ -90,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
         }
         content = Content.for_domain(str(data.get("domain", "")), extra)
         ekm, evaluation = derive(content.compose(data), content.packages)
+        if ekm.subsystems:
+            raise ValueError("a system record (it has subsystems): resolve and build it with iaiep-system (ADR-0020)")
         built = build(ekm, content.library)
         plan = build_plan(ekm, built)
         verifier = verifier_for(ekm)

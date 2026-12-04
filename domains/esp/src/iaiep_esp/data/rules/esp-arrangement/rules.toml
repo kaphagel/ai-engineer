@@ -1,0 +1,27 @@
+# Rule package: ESP arrangement (ADR-0020): sizes the subsystems share, derived from the ESP's own values. Prototype
+# draft rules, SYNTHETIC, not approved: one chamber, one field, one hopper under the field.
+schema_version = 1
+id = "esp.arrangement"
+version = "0.1.0"
+sub_assembly = "ESP arrangement"
+description = "Sizes the ESP passes to its subsystems: the hopper top from the field size and the casing walls."
+source = "prototype draft rule (ADR-0020), synthetic; company arrangement rules open (E-02)"
+approved = false
+
+[[rules]]
+id = "hopper-top-length"
+type = "equation"
+description = "The hopper's outer top length meets the casing's outer faces: field length plus two casing plates."
+output = "hopper_top_length_outside_mm"
+unit = "mm"
+expression = "field_length_mm + 2 * casing_plate_thickness_mm"
+tests = [{ given = { field_length_mm = 7990, casing_plate_thickness_mm = 5 }, expect = 8000 }]
+
+[[rules]]
+id = "hopper-top-width"
+type = "equation"
+description = "The hopper's outer top width meets the casing's outer faces: field width plus two casing plates."
+output = "hopper_top_width_outside_mm"
+unit = "mm"
+expression = "field_width_mm + 2 * casing_plate_thickness_mm"
+tests = [{ given = { field_width_mm = 3790, casing_plate_thickness_mm = 5 }, expect = 3800 }]

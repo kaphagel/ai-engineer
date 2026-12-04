@@ -21,6 +21,7 @@ iaiep-conversation = "iaiep.extraction.conversation:main"
 iaiep-db = "iaiep.db:main"
 iaiep-mcp = "iaiep.mcp_server:main"
 iaiep-org = "iaiep.work.cli:main"
+iaiep-system = "iaiep.cad.system:main"
 
 [dependency-groups]
 dev = [

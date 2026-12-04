@@ -44,3 +44,10 @@ source = "IAIEP drawing profile (ADR-0016): classes B and F assumed until E-03"
 description = "Company standard notes added to every drawing that lists them"
 value = []
 source = "no company standard notes yet"
+
+# Interfaces between subsystems (ADR-0020).
+[values.interface_tolerance_mm]
+description = "Largest difference between matching dimensions of two subsystems at an interface"
+unit = "mm"
+value = 1
+source = "assumed fit-up tolerance for welded or bolted steel interfaces, company value open (E-03)"

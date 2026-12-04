@@ -103,6 +103,15 @@ uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml \
     --design-basis domains/esp/examples/design-basis --out out/inlet-screen-company
 ```
 
+**System records** ([ADR-0020](doc/adr/0020-system-records.md)): an ESP-level record holds the sizes its subsystems
+share, drives them into the subsystem records and checks the interfaces between them on the subsystems' final values
+(first interface: hopper top to casing bottom). `iaiep-system` writes the driven subsystem records and a system
+report; `--build` builds every subsystem:
+
+```bash
+uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
+```
+
 **Experimental MCP server** ([ADR-0018](doc/adr/0018-experimental-mcp-server.md)): read-only and what-if tools on
 the public example records (list content, validate a record, explain a value, plan summary, compare a variant), answered
 by the rules and the plan builder without FreeCAD. VS Code starts it from `.vscode/mcp.json`; ask the assistant, for

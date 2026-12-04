@@ -1,0 +1,43 @@
+# System record (ADR-0020): a small ESP made of the synthetic hopper and the synthetic casing walls. SYNTHETIC
+# example (Appendix C.1): one chamber, one field, one hopper under the field; invented sizes. The ESP holds the sizes
+# its subsystems share and drives them into the subsystem records; the interface checks that the hopper top meets
+# the casing bottom on the subsystems' final values.
+#
+#   uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic [--build]
+schema_version = 2
+uuid = "17b4236d-eaea-4904-b789-29081d293308"
+id = "esp-synthetic"
+designations = { product = "-EP1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+rule_packages = ["esp.arrangement"]
+
+[parameters]
+# In a real project from the ESP code in the TSD (field length and width) and the ESP sizing.
+field_length_mm = { value = 7990, unit = "mm", status = "specified", source = "synthetic: casing inside length along the gas flow" }
+field_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
+casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing wall height above the hopper" }
+casing_plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+
+[[subsystems]]
+id = "hopper"
+record = "hopper_synthetic.toml"
+drives = { top_length_outside_mm = "=hopper_top_length_outside_mm", top_width_outside_mm = "=hopper_top_width_outside_mm" }
+
+[[subsystems]]
+id = "casing"
+record = "casing_wall_synthetic.toml"
+drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm" }
+
+# The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
+# constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.
+[[interfaces]]
+id = "hopper-casing"
+between = ["hopper", "casing"]
+description = "Hopper top to casing bottom: outer faces in line along and across the gas flow."
+constraints = [
+  "abs(hopper.top_length_outside_mm - (casing.casing_length_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
+  "abs(hopper.top_width_outside_mm - (casing.casing_width_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
+]
+source = "synthetic interface assumption (ADR-0020, G-4); the company's hopper-to-casing detail is open (E-02)"

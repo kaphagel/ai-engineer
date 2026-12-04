@@ -7,6 +7,7 @@ status = "draft"
 source = "IAIEP placeholder codes, ADR-0008; not checked against IEC 81346"
 
 [codes.product]
+EP = "electrostatic precipitator"
 HP = "hopper"
 CS = "casing"
 SH = "plate shell"
