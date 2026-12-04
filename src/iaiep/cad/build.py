@@ -17,6 +17,7 @@ from iaiep.cad import members, sheet
 from iaiep.cad.placement import face_frame, place
 from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, Hole, Plate, Profile, Region, Tube, Vec3
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, shell_from_sections
+from iaiep.cad.transform import Rigid, move_cut, move_part, move_region
 from iaiep.designation import Aspect
 from iaiep.ekm.library import LibraryItem
 from iaiep.ekm.model import EkmRecord, Element, assembly_uuid, part_uuid, resolve_args
@@ -95,7 +96,8 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
                 if p.assembly:
                     built.assembly_descriptions.setdefault(p.assembly, element.assembly_description)
         plates = {p.name: p for p in built.plates[before:]}
-        for c in (c for c in ekm.components if c.placement.element == element.id):
+        placed_here = [c for c in ekm.components if c.placement.element == element.id]
+        for c in (c for c in placed_here if c.when is None or evaluate(c.when, values)):
             item = (library or {}).get(c.item)
             if item is None or item.revision != c.revision:
                 raise ValueError(f"component {c.id}: library item {c.item} rev {c.revision} not found")
@@ -130,7 +132,21 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
     built.profiles += component_profiles
     built.fittings += component_fittings
     built.assemblies = _assemblies(ekm, built.parts, built.assembly_descriptions)
+    if ekm.build_frame is not None:
+        _to_record_frame(built, Rigid.from_axes(ekm.build_frame.x_axis, ekm.build_frame.y_axis, ekm.build_frame.origin))
     return built
+
+
+def _to_record_frame(built: Built, m: Rigid) -> None:
+    """Turn every built part, cut and keep-out region from the local build frame into the record's frame (ADR-0023).
+    The shells stay in the local frame."""
+    built.plates = [cast(Plate, move_part(p, m)) for p in built.plates]
+    built.bent = [cast(BentPlate, move_part(p, m)) for p in built.bent]
+    built.profiles = [cast(Profile | Tube, move_part(p, m)) for p in built.profiles]
+    built.fittings = [cast(Plate, move_part(p, m)) for p in built.fittings]
+    built.bought_in = [cast(BoughtIn, move_part(p, m)) for p in built.bought_in]
+    built.cuts = [move_cut(c, m) for c in built.cuts]
+    built.regions = [move_region(r, m) for r in built.regions]
 
 
 def _assembly_id(template: str, part: Plate | BentPlate | Profile | Tube | BoughtIn) -> str | None:
@@ -210,7 +226,8 @@ def _shell(element: Element, args: dict[str, Any], built: Built, ctx: members.Co
         outlines = rectangles(r["lengths"], r["widths"], r.get("centres_x"), r.get("centres_y"))
     else:
         outlines = [[(float(p[0]), float(p[1])) for p in polygon] for polygon in sections["polygons"]]
-    walls = [Wall(int(w["edge"]), str(w["name"]), str(w["kind"])) for w in args["walls"]]
+    # A wall with ``when`` false gets no plates (an open side, for example a casing end inside an ESP, ADR-0023).
+    walls = [Wall(int(w["edge"]), str(w["name"]), str(w["kind"])) for w in args["walls"] if w.get("when", True)]
     t = float(args["thickness_mm"])
     shell = shell_from_sections(
         levels=[float(z) for z in args["levels"]],
@@ -384,7 +401,9 @@ def _member(element: Element, args: dict[str, Any], built: Built, ctx: members.C
             )
         )
         return
-    default = {"channel": "web_up", "angle": "leg_on_plate", "h_section": "centred"}[section.kind]
+    default = {"channel": "web_up", "angle": "leg_on_plate", "h_section": "centred", "flat_bar": "leg_on_plate"}[
+        section.kind
+    ]
     outline = members.section_outline(section, str(args.get("orientation", default)))
     ctx.profiles.append(Profile(**common, outline=outline, x_axis=x_axis, y_axis=y_axis))
     for notch in args.get("notches", []):

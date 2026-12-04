@@ -21,6 +21,9 @@ plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "s
 # Gaps, material and density, the row beam extension, the door sill minimum and the stiffener layouts
 # (casing_stiffener_layouts) come from the design basis (ADR-0019), all assumed; give a value here to override it.
 door_sill_above_row_mm = { value = 400, unit = "mm", status = "selected", rationale = "synthetic: reachable from a walkway at the row joint" }
+# Inside an ESP the inlet and outlet ends are open: the gas flows through, the nozzles attach there (ADR-0023). The
+# standalone example closes them; the ESP drives this to false.
+casing_closed_ends = { value = true, status = "selected", rationale = "standalone example: closed ends" }
 
 # Rolled sections (synthetic catalogue values, not checked).
 [sections.UPN160]
@@ -67,8 +70,8 @@ description_mixed = "Casing {kind} wall panel"
 walls = [
   { edge = 2, name = "CasingSideLeft", kind = "side" },
   { edge = 0, name = "CasingSideRight", kind = "side" },
-  { edge = 1, name = "CasingOutlet", kind = "end" },
-  { edge = 3, name = "CasingInlet", kind = "end" },
+  { edge = 1, name = "CasingOutlet", kind = "end", when = "=casing_closed_ends" },
+  { edge = 3, name = "CasingInlet", kind = "end", when = "=casing_closed_ends" },
 ]
 
 # Row beams and stiffeners: the same capabilities as the hopper's tier beams and stiffeners, other data.
@@ -124,6 +127,7 @@ revision = "A"
 assembly = "Casing walls"
 status = "selected"
 rationale = "synthetic: access to the outlet end, middle row, between two stiffeners"
+when = "casing_closed_ends"
 placement = { element = "walls", part = "CasingOutlet-R2", u_mm = 1875, v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
 
 [drawing]

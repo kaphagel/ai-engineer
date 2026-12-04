@@ -27,6 +27,10 @@ BS = "baffle support"
 FL = "flap"
 RB = "round bar"
 GB = "guide bar"
+ON = "outlet nozzle"
+IN = "inlet nozzle"
+TR = "transition"
+FR = "flange frame"
 
 [codes.function]
 

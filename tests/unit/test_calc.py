@@ -56,3 +56,13 @@ def test_a_stub_is_outside_the_method_and_inputs_must_be_complete() -> None:
         SERVICE(**inputs)
     with pytest.raises(TypeError, match="missing inputs"):
         SERVICE(pressure_kpa=3)
+
+
+def test_a_build_frame_is_a_proper_rotation() -> None:
+    from iaiep.cad.transform import Rigid
+
+    m = Rigid.from_axes((0, 1, 0), (0, 0, 1), (10, 0, 0))  # local z becomes +x
+    assert m.vector((0, 0, 1)) == pytest.approx((1, 0, 0))
+    assert m.point((1, 2, 3)) == pytest.approx((13, 1, 2))
+    with pytest.raises(ValueError, match="perpendicular"):
+        Rigid.from_axes((1, 0, 0), (1, 1, 0))

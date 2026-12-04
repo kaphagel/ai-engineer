@@ -8,14 +8,13 @@ renamed with the subsystem ID as prefix; its sub-assemblies are nested in one su
 carries the subsystem's drawing number. Bought-in items stay delivered loose (ADR-0015).
 """
 
-import math
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Mapping
 
 from iaiep.cad.build import Built
 from iaiep.cad.cli import plan_for
 from iaiep.cad.drawing_def import drawing_definition
-from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, Part, Plan, Plate, Profile, Region, Tube, Vec3
+from iaiep.cad.plan import Assembly, BoughtIn, Cut, Part, Plan, Plate, Profile, Region, Tube
+from iaiep.cad.transform import Rigid, move_cut, move_part, move_region
 from iaiep.ekm.content import Content
 from iaiep.ekm.model import EkmRecord, Parameter, Status, resolve_args
 from iaiep.rules.expressions import ExpressionError, Value
@@ -23,59 +22,7 @@ from iaiep.rules.expressions import ExpressionError, Value
 GENERATOR = {"id": "iaiep.arrangement", "version": "0.1.0"}
 
 
-class Placement:
-    """A rigid move: rotation about the vertical axis, then a translation."""
-
-    def __init__(self, origin: Vec3 = (0.0, 0.0, 0.0), rotation_deg: float = 0.0) -> None:
-        self.origin = origin
-        a = math.radians(rotation_deg)
-        self.c, self.s = math.cos(a), math.sin(a)
-
-    def vector(self, v: Vec3) -> Vec3:
-        return (self.c * v[0] - self.s * v[1], self.s * v[0] + self.c * v[1], v[2])
-
-    def point(self, p: Vec3) -> Vec3:
-        x, y, z = self.vector(p)
-        return (x + self.origin[0], y + self.origin[1], z + self.origin[2])
-
-
-def move_part(part: Part, m: Placement, rename: Callable[[str], str]) -> Part:
-    """The part moved by ``m`` and renamed; its sub-assembly is renamed by the caller."""
-    update: dict[str, Any] = {"name": rename(part.name), "zone": rename(part.zone)}
-    if isinstance(part, Plate | BoughtIn):
-        update |= {"outline": [m.point(p) for p in part.outline], "extrude": m.vector(part.extrude)}
-    elif isinstance(part, Profile | BentPlate):
-        update |= {
-            "origin": m.point(part.origin),
-            "x_axis": m.vector(part.x_axis),
-            "y_axis": m.vector(part.y_axis),
-            "direction": m.vector(part.direction),
-        }
-    elif isinstance(part, Tube):
-        update |= {"origin": m.point(part.origin), "direction": m.vector(part.direction)}
-    moved: Part = part.model_copy(update=update)
-    return moved
-
-
-def move_cut(cut: Cut, m: Placement, rename: Callable[[str], str]) -> Cut:
-    return cut.model_copy(
-        update={
-            "target": rename(cut.target),
-            "point": None if cut.point is None else m.point(cut.point),
-            "normal": None if cut.normal is None else m.vector(cut.normal),
-            "outline": None if cut.outline is None else [m.point(p) for p in cut.outline],
-            "extrude": None if cut.extrude is None else m.vector(cut.extrude),
-        }
-    )
-
-
-def move_region(region: Region, m: Placement, rename: Callable[[str], str]) -> Region:
-    return region.model_copy(
-        update={"id": rename(region.id), "sections": [[m.point(p) for p in s] for s in region.sections]}
-    )
-
-
-def placements(system: EkmRecord, subsystem_values: Mapping[str, Mapping[str, Value]]) -> dict[str, Placement]:
+def placements(system: EkmRecord, subsystem_values: Mapping[str, Mapping[str, Value]]) -> dict[str, Rigid]:
     """Each subsystem's placement, its expressions evaluated on the system's values and the subsystems' values."""
     env: dict[str, Value] = dict(system.values())
     for sid, values in subsystem_values.items():
@@ -83,7 +30,7 @@ def placements(system: EkmRecord, subsystem_values: Mapping[str, Mapping[str, Va
     found = {}
     for sub in system.subsystems:
         if sub.placement is None:
-            found[sub.id] = Placement()
+            found[sub.id] = Rigid.about_z()
             continue
         try:
             origin = resolve_args(sub.placement.origin_mm, env)
@@ -92,7 +39,7 @@ def placements(system: EkmRecord, subsystem_values: Mapping[str, Mapping[str, Va
             raise ValueError(f"subsystem {sub.id}: placement: {exc}") from exc
         if not (isinstance(origin, list) and len(origin) == 3):
             raise ValueError(f"subsystem {sub.id}: placement origin_mm must give [x, y, z]")
-        found[sub.id] = Placement((float(origin[0]), float(origin[1]), float(origin[2])), float(rotation))
+        found[sub.id] = Rigid.about_z(float(rotation), (float(origin[0]), float(origin[1]), float(origin[2])))
     return found
 
 

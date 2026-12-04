@@ -1,0 +1,63 @@
+# EKM record (ADR-0023): ESP outlet nozzle. SYNTHETIC example (Appendix C.1): invented sizes, following the form of
+# the reference outlet nozzle: a truncated pyramid of stiffened plate panels from the casing's outlet opening to a
+# smaller, centred rectangular outlet flange with an angle frame. No nozzle code: pattern esp.outlet-nozzle on the
+# general capabilities, built in a local frame whose z axis is the gas flow (+x in this record's frame).
+#
+#   uv run iaiep-build domains/esp/examples/outlet_nozzle_synthetic.toml --out out/outlet-nozzle-synthetic
+schema_version = 2
+uuid = "a7e285a1-5d2d-4085-984a-c918b4d669fe"
+id = "outlet-nozzle-synthetic"
+designations = { product = "-ON1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+pattern = "esp.outlet-nozzle"
+
+# Local frame: x across the gas flow (this record's y), y up (z), z along the gas flow (x). Origin: the centre of
+# the casing's outlet opening, on the casing's end plane.
+build_frame = { x_axis = [0, 1, 0], y_axis = [0, 0, 1] }
+
+[parameters]
+# The opening is the casing's inside end; inside an ESP the ESP drives it (ADR-0020).
+opening_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
+opening_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing wall height" }
+outlet_width_mm = { value = 1000, unit = "mm", status = "specified", source = "synthetic: outlet flange, inside" }
+outlet_height_mm = { value = 1100, unit = "mm", status = "specified", source = "synthetic: outlet flange, inside" }
+nozzle_depth_mm = { value = 1300, unit = "mm", status = "specified", source = "synthetic: casing end to the outlet flange" }
+nozzle_panel_split_mm = { value = 650, unit = "mm", status = "specified", source = "synthetic: panel joint" }
+plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+
+# Rolled sections (synthetic catalogue values, not checked).
+[sections.L60x60x6]
+kind = "angle"
+designation = "L 60x60x6"
+standard = "EN 10056-1"
+material = "S235JR EN 10025-2"
+depth_mm = 60
+width_mm = 60
+web_thickness_mm = 6
+flange_thickness_mm = 6
+mass_per_m_kg = 5.42
+source = "synthetic"
+
+[sections.FB80x8]
+kind = "flat_bar"
+designation = "FL 80x8"
+standard = "EN 10058"
+material = "S235JR EN 10025-2"
+depth_mm = 80
+width_mm = 8
+web_thickness_mm = 8
+flange_thickness_mm = 8
+mass_per_m_kg = 5.02
+source = "synthetic"
+
+[drawing]
+title = "ESP OUTLET NOZZLE"
+supplementary_title_1 = "Synthetic example"
+drawing_number = "P0000-ONZ-0001"
+revision_index = "A"
+date_of_issue = "2026-12-04"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"

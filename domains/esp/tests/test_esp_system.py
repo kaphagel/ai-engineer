@@ -9,11 +9,13 @@ from typing import Any
 import pytest
 
 from iaiep.cad import cli as build_cli
-from iaiep.cad.arrangement import Placement, arrangement_plan, move_part
+from iaiep.cad.arrangement import arrangement_plan
 from iaiep.cad.cli import plan_for
+from iaiep.cad.plan import Profile
 from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
+from iaiep.cad.transform import Rigid, move_part
 from iaiep.ekm.model import read_record
 from iaiep_esp.content import esp_content
 
@@ -45,7 +47,8 @@ def test_the_esp_drives_its_subsystems_and_the_interface_holds() -> None:
     assert all(d.replaced is None for d in hopper.driven)  # the synthetic hopper already fits this ESP
     assert checks(result)["interface.hopper-casing.1"] == "pass_unapproved_criterion"
     assert [(r.source, r.target) for r in result.system.derived_relationships() if r.kind == "interfaces_with"] == [
-        ("hopper", "casing")
+        ("hopper", "casing"),
+        ("casing", "outlet"),
     ]
 
 
@@ -119,7 +122,7 @@ def test_the_esp_load_checks_the_wall_stiffeners_of_its_subsystems(tmp_path: Pat
 
 def test_a_placement_moves_a_part_rigidly() -> None:
     """ADR-0022: rotation about the vertical axis, then the origin; a part keeps its shape and volume."""
-    m = Placement((100.0, 0.0, 50.0), 90.0)
+    m = Rigid.about_z(90.0, (100.0, 0.0, 50.0))
     assert m.point((1.0, 0.0, 0.0)) == pytest.approx((100.0, 1.0, 50.0))
     assert m.vector((0.0, 1.0, 0.0)) == pytest.approx((-1.0, 0.0, 0.0))
     content = esp_content()
@@ -135,7 +138,7 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
     result = resolve_system(ESP)
     record, plan = arrangement_plan(result.system, {sid: (s.ekm, s.content) for sid, s in result.subsystems.items()})
     top = {a.id: a.drawing_number for a in plan.assemblies if a.parent is None}
-    assert top == {"hopper": "P0000-HOP-0001", "casing": "P0000-CAS-0001"}
+    assert top == {"hopper": "P0000-HOP-0001", "casing": "P0000-CAS-0001", "outlet": "P0000-ONZ-0001"}
     assert all(p.assembly for p in plan.parts if p.op != "bought_in")
     height = float(result.subsystems["hopper"].ekm.parameters["height_mm"].value)  # type: ignore[arg-type]
     casing = [box(p) for p in plan.parts if p.name.startswith("casing-") and p.role == "panel"]
@@ -147,5 +150,38 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
         box(alone.parts[0])
     )
     assert not plan.drawing.assembly_drawings
-    assert [d.expected_mm for d in plan.drawing.dimensions] == pytest.approx([8000, 3800, height, height + 6000])
+    assert [d.expected_mm for d in plan.drawing.dimensions] == pytest.approx([8000, 1300, 3800, height, height + 6000])
     assert "+4200 mm" in plan.drawing.notes[2] and record.parameters["hopper.height_mm"].value == height
+
+
+def test_the_outlet_nozzle_is_built_along_the_gas_flow_from_its_local_frame() -> None:
+    """ADR-0023: the pattern builds a truncated pyramid with z as its axis; build_frame turns it so the gas flows in
+    +x. Stiffeners on the tapering walls end at the hips (clip_to_plate), the flange frame stands clear of them."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "outlet_nozzle_synthetic.toml").read_text(encoding="utf-8"))
+    _, plan = plan_for(content.compose(data), content)
+    boxes = [box(p) for p in plan.parts]
+    assert min(b[0] for b in boxes) == pytest.approx(0, abs=1e-6)  # starts on the casing's end plane
+    assert max(b[3] for b in boxes) > 1300  # reaches the flange plane along +x
+    assert max(b[4] for b in boxes) == pytest.approx(-min(b[1] for b in boxes))  # centred across
+    panels = {p.name: box(p) for p in plan.parts if p.role == "panel"}
+    assert panels["Top-P1"][5] > panels["Bottom-P1"][5]  # the top wall is up (+z), not along the flow
+    stiffeners = [p for p in plan.parts if isinstance(p, Profile) and p.role == "stiffener"]
+    assert stiffeners and all(s.section.name == "FB80x8" for s in stiffeners)
+    assert {p.role for p in plan.parts} == {"panel", "stiffener", "flange frame"}
+
+
+def test_inside_the_esp_the_casing_ends_are_open_for_the_nozzles(tmp_path: Path) -> None:
+    result = resolve_system(ESP)
+    casing = result.subsystems["casing"]
+    content = esp_content()
+    _, plan = plan_for(content.compose(casing.data), content)
+    assert {p.zone.rsplit("-", 1)[0] for p in plan.parts if p.role == "panel"} == {"CasingSideLeft", "CasingSideRight"}
+    assert [p.name for p in plan.parts if p.op == "bought_in"] == ["door_side"]  # the end door goes with its wall
+    assert all(c.status.value != "fail" for c in result.checks if c.id.startswith("interface.casing-outlet"))
+
+    def closed(data: dict[str, Any]) -> None:
+        data["subsystems"][1]["drives"]["casing_closed_ends"] = True
+
+    failed = [c.id for c in resolve_system(variant(tmp_path, closed)).checks if c.failed]
+    assert failed == ["interface.casing-outlet.3"]

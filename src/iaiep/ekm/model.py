@@ -90,9 +90,10 @@ class Parameter(_Model):
 
 class Section(_Model):
     """A rolled section from a catalogue. The mass per metre is used for the BOM; the dimensions only shape the
-    3D model (nominal, no root radii). A round bar is solid: its thicknesses are its radius, and may be left out."""
+    3D model (nominal, no root radii). A round bar is solid: its thicknesses are its radius, and may be left out. A
+    flat bar stands on the plate: depth is its height, width its thickness (ADR-0023)."""
 
-    kind: Literal["channel", "angle", "h_section", "tube", "round_bar"]
+    kind: Literal["channel", "angle", "h_section", "tube", "round_bar", "flat_bar"]
     designation: str = Field(min_length=1)
     standard: str = Field(min_length=1)
     material: str = Field(min_length=1)
@@ -117,6 +118,8 @@ class Section(_Model):
             raise ValueError(f"{self.designation}: a {self.kind} has one outside diameter (depth_mm = width_mm)")
         if self.kind == "round_bar" and self.web_thickness_mm != self.depth_mm / 2:
             raise ValueError(f"{self.designation}: a round bar is solid (thickness = radius)")
+        if self.kind == "flat_bar" and not self.width_mm == self.web_thickness_mm == self.flange_thickness_mm:
+            raise ValueError(f"{self.designation}: a flat bar's width is its thickness (width = thicknesses)")
         return self
 
 
@@ -165,6 +168,7 @@ class Component(_Model):
     placement: Placement
     status: Literal["selected", "specified"]
     rationale: str = Field(min_length=1)  # why here (Appendix C.4: selected values carry their reason)
+    when: str | None = None  # expression: the component is placed only when it is true
 
 
 class AssemblySpec(_Model):
@@ -298,6 +302,20 @@ class DrawingLayout(_Model):
     details: list[DetailSpec] = []
 
 
+class BuildFrame(_Model):
+    x_axis: tuple[float, float, float]
+    y_axis: tuple[float, float, float]
+    origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+    @model_validator(mode="after")
+    def _perpendicular(self) -> Self:
+        if abs(sum(a * b for a, b in zip(self.x_axis, self.y_axis, strict=True))) > 1e-9:
+            raise ValueError("build_frame: x_axis and y_axis must be perpendicular")
+        if not any(self.x_axis) or not any(self.y_axis):
+            raise ValueError("build_frame: an axis must not be zero")
+        return self
+
+
 class EkmRecord(_Model):
     schema_version: int
     uuid: UUID  # persistent identity of the object (v4 §10.1)
@@ -321,6 +339,9 @@ class EkmRecord(_Model):
     interfaces: list[Interface] = []
     drawing: dict[str, str] = {}  # title block fields
     drawing_layout: DrawingLayout | None = None
+    # The elements are built in a local frame whose x and y axes (and origin) are given in the record's frame; the
+    # built parts are turned into the record's frame (ADR-0023). For a shell whose axis is not vertical.
+    build_frame: BuildFrame | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -347,6 +368,8 @@ class EkmRecord(_Model):
         for c in self.components:
             p = c.placement
             _check_args({"u": p.u_mm, "v": p.v_mm, "tilt": p.axis_tilt_deg}, errors, f"component {c.id}")
+            if c.when is not None:
+                _check_args(EXPRESSION_PREFIX + c.when, errors, f"component {c.id}")
         errors += syntax_errors(self.designations, f"record {self.id}")
         objects: list[Element | Component] = [*self.elements, *self.components]
         for obj in objects:

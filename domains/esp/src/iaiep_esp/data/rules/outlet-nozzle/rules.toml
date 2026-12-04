@@ -1,0 +1,53 @@
+# Rule package: outlet nozzle (ADR-0023): a truncated pyramid from the casing's outlet opening to the outlet flange,
+# built in a local frame whose z axis is the gas flow (build_frame). Prototype draft rules, not approved.
+schema_version = 1
+id = "esp.outlet-nozzle"
+version = "0.1.0"
+sub_assembly = "Outlet nozzle"
+description = "Sections of the outlet nozzle from the casing opening, the outlet flange size and the depth."
+source = "prototype draft rule (ADR-0023), following the reference outlet nozzle's form; company rules open (E-02)"
+approved = false
+
+[[rules]]
+id = "nozzle-levels"
+type = "equation"
+description = "From the casing opening (level 0) along the gas flow to the outlet flange."
+output = "nozzle_levels_mm"
+unit = "mm"
+expression = "[0, nozzle_depth_mm]"
+
+[[rules]]
+id = "nozzle-widths"
+type = "equation"
+description = "Inside width across the gas flow at each level (local x)."
+output = "nozzle_lengths_mm"
+unit = "mm"
+expression = "[opening_width_mm, outlet_width_mm]"
+
+[[rules]]
+id = "nozzle-heights"
+type = "equation"
+description = "Inside height at each level (local y)."
+output = "nozzle_widths_mm"
+unit = "mm"
+expression = "[opening_height_mm, outlet_height_mm]"
+
+[[rules]]
+id = "nozzle-panel-split"
+type = "equation"
+description = "The walls are split into two panels at this depth (as in the reference nozzle)."
+output = "nozzle_divisions_mm"
+unit = "mm"
+expression = "[nozzle_panel_split_mm]"
+
+[[rules]]
+id = "outlet-within-opening"
+type = "constraint"
+description = "The outlet flange is smaller than the casing opening in both directions."
+expression = "outlet_width_mm < opening_width_mm and outlet_height_mm < opening_height_mm"
+
+[[rules]]
+id = "split-within-depth"
+type = "constraint"
+description = "The panel split lies inside the nozzle depth."
+expression = "0 < nozzle_panel_split_mm < nozzle_depth_mm"

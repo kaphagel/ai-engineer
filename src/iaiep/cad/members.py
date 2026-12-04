@@ -93,7 +93,9 @@ def edge_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     the member under that plate; "top": on the top edge of the highest plate of each wall); profiles,
     extensions (joints: list per division, bottom first; top: one value) and optionally splits (positions along
     the member from its middle), each by plate kind; role, mark_prefix, description, name (format with {wall},
-    {tier}, {suffix}), zone_label (format with {kind}, {tier})."""
+    {tier}, {suffix}), zone_label (format with {kind}, {tier}); orientation of the section (default "web_up";
+    "leg_up" for an angle frame on a sloping edge: a leg in the edge plane outwards and a leg standing up at the
+    inner edge, clear of the plate below, ADR-0023)."""
     shell = ctx.shell(args["host"])
     t = shell.thickness
     hosts = ctx.member_hosts.setdefault(eid, set())
@@ -165,7 +167,7 @@ def _add_member(
             mark_prefix=str(args["mark_prefix"]),
             description=str(args["description"]),
             zone_label=_zone_label(args, panel),
-            outline=section_outline(section, "web_up"),
+            outline=section_outline(section, str(args.get("orientation", "web_up"))),
             origin=origin,
             x_axis=outward,
             y_axis=UP,
@@ -186,6 +188,7 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     lines, using the narrowest plate of the kind in the tier); bottom_clearance_mm (at the bottom of a tier),
     top_extension_mm (beyond the top edge where a member of ``extend_over`` is on it), optional stops_mm (per
     member) or stop_below (element and clearance_mm: members under one of its zones end that far below it);
+    clip_to_plate (a member beside a narrower top edge ends where it leaves the plate through a side edge);
     interrupt_margin_mm and min_length_mm: members are interrupted where they cross a component placed on the
     plate (with this margin), pieces shorter than min_length_mm are left out; role, mark_prefix, description,
     name (format with {plate}, {k}; interrupted members get -1, -2), zone_label."""
@@ -209,7 +212,10 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             (lay, tier) for lay in by_position if lay["position"] == position and (lay["kind"], tier) not in given
         ]
 
+    present = {p.kind for p in shell.panels}  # a kind with no walls at all is an open side: its layouts do not apply
     for layout, tier in resolved:
+        if layout["kind"] not in present:
+            continue
         pieces = [p for p in shell.panels if p.kind == layout["kind"] and p.tier == tier]
         if not pieces:
             raise ValueError(f"{eid}: no {layout['kind']} plate in tier {tier}")
@@ -227,12 +233,20 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             half_top = _distance(top[0], top[1]) / 2
             outline = [(_dot(_sub(p, mid_top), across), _dot(_sub(p, mid_top), along)) for p in panel.points]
             for k, (offset, profile) in enumerate(zip(offsets, profiles, strict=True), start=1):
-                if abs(offset) > half_top - TOL:
+                # With clip_to_plate, a member beside a narrower top edge ends where it leaves the plate through its
+                # side edge (a tapering wall, ADR-0023); otherwise it must reach the top edge.
+                clipped = abs(offset) > half_top - TOL
+                if clipped and not layout.get("clip_to_plate", False):
+                    raise ValueError(f"{panel.name}: member {k} at {offset:+.0f} mm is outside the plate")
+                if abs(offset) > max(abs(u) for u, _ in outline) - TOL:
                     raise ValueError(f"{panel.name}: member {k} at {offset:+.0f} mm is outside the plate")
                 bottom = _lowest(outline, offset)
                 if min(p[2] for p in panel.points) - joint < shell.joint_gap + TOL:
                     bottom = max(bottom, min(v for _, v in outline) + float(layout["bottom_clearance_mm"]))
-                top_end = (float(layout["top_extension_mm"]) if panel.name in over else 0.0) - stops[k - 1]
+                if clipped:
+                    top_end = _highest(outline, offset) - stops[k - 1]
+                else:
+                    top_end = (float(layout["top_extension_mm"]) if panel.name in over else 0.0) - stops[k - 1]
                 stop_below = layout.get("stop_below")
                 if stop_below:
                     foot = _add(mid_top, _scale(across, offset))
@@ -672,15 +686,24 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
 def section_outline(s: CatalogueSection, orientation: str) -> list[tuple[float, float]]:
     """Nominal outline of a rolled section in its local (x, y) plane.
 
-    - "web_up" (channel): origin at the inner top corner, x outwards, y up; web on top, flanges hanging down.
-    - "leg_on_plate" (angle): origin at the heel on the plate, x along the plate, y out of the plate.
+    - "web_up" (channel): origin at the inner top corner, x outwards, y up; web on top, flanges hanging down; an
+      angle the same with only its outer leg hanging down.
+    - "leg_up" (angle): origin at the inner top corner, x outwards, y up; one leg on the edge plane outwards, the
+      other standing up at the inner edge.
+    - "leg_on_plate" (angle, flat bar): origin at the heel on the plate, x along the plate, y out of the plate.
     - "centred" (H section): origin at the centre, flanges parallel to x, web along y.
     """
     d, b, tw, tf = s.depth_mm, s.width_mm, s.web_thickness_mm, s.flange_thickness_mm
     if orientation == "web_up" and s.kind == "channel":
         return [(0, 0), (d, 0), (d, -b), (d - tf, -b), (d - tf, -tw), (tf, -tw), (tf, -b), (0, -b)]
+    if orientation == "web_up" and s.kind == "angle":  # as the channel without its inner flange
+        return [(0, 0), (d, 0), (d, -b), (d - tf, -b), (d - tf, -tw), (0, -tw)]
+    if orientation == "leg_up" and s.kind == "angle":  # a flange frame: on the edge plane, standing at the inner edge
+        return [(0, 0), (d, 0), (d, tf), (tw, tf), (tw, b), (0, b)]
     if orientation == "leg_on_plate" and s.kind == "angle":
         return [(-tw / 2, 0), (b - tw / 2, 0), (b - tw / 2, tw), (tw / 2, tw), (tw / 2, d), (-tw / 2, d)]
+    if orientation == "leg_on_plate" and s.kind == "flat_bar":
+        return [(-b / 2, 0), (b / 2, 0), (b / 2, d), (-b / 2, d)]
     if orientation == "centred" and s.kind == "h_section":
         h, w, t2 = d / 2, b / 2, tw / 2
         return [
@@ -751,6 +774,15 @@ def _face_width(panel: ShellPanel) -> float:
     _, across = _face_axes(panel)
     us = [_dot(p, across) for p in panel.points]
     return max(us) - min(us)
+
+
+def _highest(outline: list[tuple[float, float]], u: float) -> float:
+    """Highest point of the outline on the line at u (outline in (across, along) coordinates)."""
+    found = []
+    for (u0, v0), (u1, v1) in zip(outline, [*outline[1:], outline[0]], strict=True):
+        if min(u0, u1) - TOL <= u <= max(u0, u1) + TOL:
+            found += [v0, v1] if abs(u1 - u0) < TOL else [v0 + (v1 - v0) * (u - u0) / (u1 - u0)]
+    return max(found)
 
 
 def _lowest(outline: list[tuple[float, float]], u: float) -> float:

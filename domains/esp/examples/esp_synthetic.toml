@@ -35,8 +35,15 @@ placement = { origin_mm = [0, 0, 0] }  # the ESP's frame is the hopper's: centre
 [[subsystems]]
 id = "casing"
 record = "casing_wall_synthetic.toml"
-drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
+drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa", casing_closed_ends = false }
 placement = { origin_mm = "=[0, 0, hopper.height_mm]" }  # the casing walls stand on the hopper top
+
+[[subsystems]]
+id = "outlet"
+record = "outlet_nozzle_synthetic.toml"
+drives = { opening_width_mm = "=field_width_mm", opening_height_mm = "=casing_height_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
+# On the casing's outlet end (its outer end plane), centred on the casing's walls (ADR-0023).
+placement = { origin_mm = "=[field_length_mm / 2 + casing_plate_thickness_mm, 0, hopper.height_mm + casing_height_mm / 2]" }
 
 # The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
 # constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.
@@ -49,6 +56,18 @@ constraints = [
   "abs(hopper.top_width_outside_mm - (casing.casing_width_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
 ]
 source = "synthetic interface assumption (ADR-0020, G-4); the company's hopper-to-casing detail is open (E-02)"
+
+# The outlet nozzle's opening is the casing's open outlet end (ADR-0023): inside width and height alike.
+[[interfaces]]
+id = "casing-outlet"
+between = ["casing", "outlet"]
+description = "Casing outlet end to outlet nozzle: the nozzle's opening is the casing's inside end."
+constraints = [
+  "abs(outlet.opening_width_mm - casing.casing_width_mm) <= interface_tolerance_mm",
+  "abs(outlet.opening_height_mm - casing.casing_height_mm) <= interface_tolerance_mm",
+  "not casing.casing_closed_ends",
+]
+source = "following the reference: the nozzle is attached to the open casing end (ADR-0023); synthetic sizes"
 
 [drawing]
 title = "ESP GENERAL ARRANGEMENT"
@@ -66,13 +85,23 @@ legal_owner_1 = "Synthetic data"
 document_type = "General arrangement drawing"
 
 [[drawing_layout.dimensions]]
-name = "overall_length"
+name = "casing_length"
 kind = "DistanceX"
 view = "top"
 a = "[-hopper.top_length_outside_mm / 2, hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
 b = "[hopper.top_length_outside_mm / 2, hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
 expected = "hopper.top_length_outside_mm"
 row = 0
+
+[[drawing_layout.dimensions]]
+name = "outlet_nozzle_depth"
+kind = "DistanceX"
+view = "top"
+a = "[field_length_mm / 2 + casing_plate_thickness_mm, -field_width_mm / 2, hopper.height_mm]"
+b = "[field_length_mm / 2 + casing_plate_thickness_mm + outlet.nozzle_depth_mm, -outlet.outlet_width_mm / 2, hopper.height_mm + casing_height_mm / 2 - outlet.outlet_height_mm / 2]"
+expected = "outlet.nozzle_depth_mm"
+row = 0
+side = -1
 
 [[drawing_layout.dimensions]]
 name = "overall_width"

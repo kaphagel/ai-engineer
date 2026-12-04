@@ -252,3 +252,20 @@ value = [
   { kind = "end", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
   { kind = "end", position = "top", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
 ]
+
+# --- Nozzles (ADR-0023): stiffening and flange frames, following the form of the reference nozzles
+
+[values.outlet_nozzle_stiffener_layouts]
+description = "Outlet nozzle stiffeners along the slope, per wall kind and panel (bottom: at the casing, top: at the flange)"
+value = [
+  { kind = "side", position = "bottom", spacing = { max_mm = 500, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+  { kind = "side", position = "top", spacing = { max_mm = 500, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+  { kind = "top", position = "bottom", spacing = { max_mm = 500, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+  { kind = "top", position = "top", spacing = { max_mm = 500, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+  { kind = "bottom", position = "bottom", spacing = { max_mm = 500, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+  { kind = "bottom", position = "top", spacing = { max_mm = 500, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+]
+
+[values.outlet_frame_profile]
+description = "Section of the angle frame around the outlet flange"
+value = "L60x60x6"

@@ -1,0 +1,105 @@
+# Design pattern (ADR-0023): outlet nozzle. A truncated pyramid of stiffened plate panels from the casing's outlet
+# opening to a smaller rectangular outlet flange, with an angle frame around the flange; following the form of the
+# reference outlet nozzle. Built in a local frame (z = gas flow): the record gives build_frame.
+id = "esp.outlet-nozzle"
+version = "0.1.0"
+description = "Outlet nozzle: truncated pyramid of stiffened panels with an angle frame at the outlet flange"
+rule_packages = ["esp.outlet-nozzle"]
+
+[[elements]]
+id = "shell"
+designations = { product = "-SH1" }
+capability = "shell_from_sections"
+assembly = "{zone}"
+
+[elements.args]
+levels = "=nozzle_levels_mm"
+sections = { rectangles = { lengths = "=nozzle_lengths_mm", widths = "=nozzle_widths_mm" } }
+divisions = "=nozzle_divisions_mm"
+thickness_mm = "=plate_thickness_mm"
+joint_gap_mm = "=panel_gap_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}-P{tier}"
+description = "Outlet nozzle {kind} panel {tier}"
+description_mixed = "Outlet nozzle panel {tier}"
+walls = [
+  { edge = 0, name = "Bottom", kind = "bottom" },
+  { edge = 1, name = "SideRight", kind = "side" },
+  { edge = 2, name = "Top", kind = "top" },
+  { edge = 3, name = "SideLeft", kind = "side" },
+]
+
+[[elements]]
+id = "outlet_frame"
+designations = { product = "-BM1" }
+capability = "edge_members"
+assembly = "{zone}"
+sequence = 1
+
+[elements.args]
+host = "shell"
+at = "top"
+profiles = { side = "=outlet_frame_profile", top = "=outlet_frame_profile", bottom = "=outlet_frame_profile" }
+extensions = { side = 0, top = 0, bottom = 0 }
+orientation = "leg_up"
+role = "flange frame"
+mark_prefix = "F"
+description = "Outlet flange frame"
+name = "Frame-{wall}"
+zone_label = "outlet flange"
+
+[[elements]]
+id = "stiffeners"
+designations = { product = "-ST1" }
+capability = "face_pattern"
+assembly = "{zone}"
+sequence = 2
+
+[elements.args]
+host = "shell"
+layouts = "=outlet_nozzle_stiffener_layouts"
+extend_over = ["outlet_frame"]
+min_length_mm = 300
+role = "stiffener"
+mark_prefix = "S"
+description = "Stiffener"
+name = "Stiff-{plate}-{k:02d}"
+zone_label = "{kind} panel {tier}"
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "depth"
+kind = "DistanceX"
+view = "top"
+a = "[0, -opening_width_mm / 2, -opening_height_mm / 2]"
+b = "[nozzle_depth_mm, -outlet_width_mm / 2, -outlet_height_mm / 2]"
+expected = "nozzle_depth_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "opening_height"
+kind = "DistanceY"
+view = "front"
+a = "[0, -opening_width_mm / 2, -opening_height_mm / 2]"
+b = "[0, -opening_width_mm / 2, opening_height_mm / 2]"
+expected = "opening_height_mm"
+row = 1
+
+[[drawing_layout.dimensions]]
+name = "outlet_height"
+kind = "DistanceY"
+view = "front"
+a = "[nozzle_depth_mm, -outlet_width_mm / 2, -outlet_height_mm / 2]"
+b = "[nozzle_depth_mm, -outlet_width_mm / 2, outlet_height_mm / 2]"
+expected = "outlet_height_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm, INSIDE DIMENSIONS. PLATES T={plate_thickness_mm:g} {material}."
+
+[[drawing_layout.notes]]
+text = "GAS FLOW IN +X. OUTLET FLANGE {outlet_width_mm:g} x {outlet_height_mm:g} mm (INSIDE)."

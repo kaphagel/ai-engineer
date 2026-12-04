@@ -85,6 +85,8 @@ uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-s
 uv run iaiep-build domains/esp/examples/casing_wall_synthetic.toml --out out/casing-synthetic
 # Screen plate of an inlet screen: a channel bent from thin plate with rows of holes, two hooks (ADR-0017)
 uv run iaiep-build domains/esp/examples/screen_plate_synthetic.toml --out out/screen-plate-synthetic
+# Outlet nozzle: a truncated pyramid of stiffened panels with a flange frame, built along the gas flow (ADR-0023)
+uv run iaiep-build domains/esp/examples/outlet_nozzle_synthetic.toml --out out/outlet-nozzle-synthetic
 # Inlet screen field: screen plates hung by hooks through a slotted suspension plate, with baffles, flaps and a
 # notched guide bar (flat plates from an outline, catalogue members with notches)
 uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
