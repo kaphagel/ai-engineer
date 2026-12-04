@@ -60,6 +60,9 @@ def test_a_variant_is_compared_with_the_record_and_a_refused_variant_gives_the_r
     assert not refused["ok"] and "does not fit" in refused["error"]
     summary = plan_summary(RECORDS, "inlet_screen_synthetic.toml", {"plate_count": 6})
     assert summary["ok"] and summary["parts_by_role"]["screen plate"] == 6
+    # A design-basis value (ADR-0019) can be changed too: the variant overrides it in the record.
+    wider = compare_variant(RECORDS, HOPPER, {"panel_gap_mm": 40})
+    assert wider["ok"] and wider["parts_changed"]["count"] > 0
 
 
 def test_paths_confidential_or_unknown_records_and_unknown_parameters_are_refused(tmp_path: Path) -> None:

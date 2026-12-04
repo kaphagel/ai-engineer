@@ -168,7 +168,11 @@ def apply(ekm: EkmRecord, bases: Mapping[str, DesignBasis], packages: Mapping[st
 
 
 def _names_used(ekm: EkmRecord, packages: Mapping[str, RulePackage]) -> set[str]:
-    """Every name that occurs in the record or its rule packages (a generous superset of the names they read)."""
+    """Every name that occurs in the record or in the rules of its rule packages that will run (a generous superset
+    of the names they read). A rule whose output the record gives does not run, so its inputs are not needed."""
     texts = [ekm.model_dump_json()]
-    texts += [json.dumps(packages[p].model_dump(mode="json")) for p in ekm.rule_packages if p in packages]
+    for p in ekm.rule_packages:
+        if p in packages:
+            rules = [r for r in packages[p].rules if r.output is None or r.output not in ekm.parameters]
+            texts += [json.dumps(r.model_dump(mode="json")) for r in rules]
     return {n for t in texts for n in re.findall(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", t)}

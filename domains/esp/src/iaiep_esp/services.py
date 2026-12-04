@@ -52,7 +52,7 @@ def requirement_analysis(ctx: ServiceContext) -> ServiceResult:
 
 
 def hopper_sizing(ctx: ServiceContext) -> ServiceResult:
-    """Parameter ``sizing``: the sizing file with the engineering owner's decisions and the sizing rules."""
+    """Parameter ``sizing``: the sizing file with the engineering owner's decisions (sizing rules: ADR-0019)."""
     extraction = ctx.inputs["intake/result.json"].parent
     code = sizing.main([str(extraction), "--sizing", str(ctx.path("sizing")), "--out", str(ctx.workdir)])
     outputs = files_in(ctx.workdir)

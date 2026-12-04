@@ -1,6 +1,6 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-04, afternoon (design basis, ADR-0019: open engineering values as layered data, the bend rule first; see "Where we left off"); 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-04, late afternoon (company standards of the current process moved to the design basis, 42 ESP values, geometry unchanged; see "Where we left off"); 2026-12-04, afternoon (design basis, ADR-0019: the bend rule first); 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (181 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
 
@@ -43,7 +43,7 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
 
 1. The MCP try-out in VS Code (instructions under "Where we left off"): should this interface become the base of the engineering manager?
 2. **Engineering manager:** see the recommendation of 1 Dec below. Fork VS Code, or extensions on stock VS Code plus a backend service? If a fork is still wanted, check the licence terms for the Marketplace and Copilot in forks first.
-3. **ESP-level record and interfaces (G-4):** build one now, or wait for the Phase 2 EKM store? Which interfaces first?
+3. ~~**ESP-level record and interfaces (G-4):** build now or wait?~~ Decided 4 Dec: build a minimal one now, as files; first interface hopper to casing.
 4. The relationship model may map onto SysML v2 and AP242 (see the 1 Dec notes below): yes or no.
 5. Still open from earlier: the valid reference revision of the hopper; the level instrument's datasheet values; the actions in section 3 ("Product owner actions").
 
@@ -67,8 +67,8 @@ reported. Done so far: the bend rule; the other rows of ADR-0019's table follow.
 2. ~~**Stable part identities under resizing**~~ done 3 Dec (grid-position names, ADR-0007 "Progress"). Still open: adding a column line or stiffener renumbers those after it; persistent identities belong to the Phase 2 EKM store.
 3. ~~Sub1008-1: baffles, flaps and the guide cross bar~~ done 4 Dec (builder 0.13.0). Still open: parts of other deliveries as referenced envelopes; the company's full screen field.
 4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
-5. **Design basis, next rows of ADR-0019** (one at a time, each a general mechanism with an assumed platform default): section properties from the section dimensions (G-1); thickness and spacing selection tables; library size families for doors and instruments (G-2); load cases with a first calculation service (plate or stiffener bending).
-6. After the product owner's decisions: the ESP-level record (3 to 6 sessions), strength-rule mechanism (1 to 2), library families (1 to 2), editor and engineering manager.
+5. ~~Company standards of the current process into the design basis~~ done 4 Dec. **Then the next rows of ADR-0019** (one at a time, each a general mechanism with an assumed platform default): section properties from the section dimensions (G-1); thickness and spacing selection tables; library size families for doors and instruments (G-2); load cases with a first calculation service (plate or stiffener bending).
+6. **Next: the ESP-level record with the hopper-to-casing interface** (G-4; product owner, 4 Dec: build it now, as files; 3 to 6 sessions). Then load cases with a first calculation service (1 to 2), library families (1 to 2), editor and engineering manager.
 
 ### Discussed on 1 Dec, not yet in an ADR
 
@@ -96,6 +96,27 @@ reported. Done so far: the bend rule; the other rows of ADR-0019's table follow.
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (session 2026-12-04, late afternoon): company standards in the design basis
+
+**Product owner (4 Dec):** proceed with the recommended order: (1) move the company standards of the current process
+into the design basis; (2) an ESP-level record with the first interface, hopper to casing (G-4); (3) load cases and a
+first calculation service.
+
+**Step 1 done** ([ADR-0019](adr/0019-design-basis.md) "Progress"): platform defaults (material, density, general
+tolerances, standard notes, bend rule) and the ESP domain defaults `esp.domain-defaults` 0.1.0 (42 values, all
+assumed: hopper sizing rules, allowances, structural selections, structure materials, stiffener layouts). The
+synthetic records keep only design values; the sizing file takes its rules from the design basis; the casing door-sill
+minimum is a design-basis value (rule `door-sill-height` 0.2.0); stiffener layouts renamed
+`hopper_stiffener_layouts` (pattern 0.5.0) and `casing_stiffener_layouts`; MCP what-ifs may change design-basis
+values. The local confidential reference hopper record was renamed to match (`hopper_stiffener_layouts`).
+
+**Verified:** FreeCAD geometry signatures unchanged (synthetic hopper `3e2bf42c…` 134 checks, casing `767c159d…` 57,
+reference hopper `355e7a2c…` 132; all 0 failed); screen and reference screen-plate plans identical; sized demo hopper
+identical; the hopper drawing's tolerance note now reads "EN ISO 13920 B/F (ASSUMED, E-03)". 181 unit/domain/worker
+tests and 3 integration tests pass; Ruff, formatting and mypy pass.
+
+**Next: step 2,** the ESP-level record with the hopper-to-casing interface (G-4).
 
 ## Where we left off (session 2026-12-04, afternoon): design basis, the bend rule first
 

@@ -28,6 +28,7 @@ from iaiep.cad.register import drawing_register
 from iaiep.cad.worker import merge_sheets
 from iaiep.checks import CheckStatus
 from iaiep.designation import find_policies
+from iaiep.ekm.content import Content
 from iaiep.ekm.library import find_items
 from iaiep.ekm.model import EkmRecord, Parameter, Status, derive, part_uuid
 from iaiep.rules.model import find_packages
@@ -37,12 +38,13 @@ CASING = ESP / "examples" / "casing_wall_synthetic.toml"
 RULES = ESP / "src" / "iaiep_esp" / "data" / "rules"
 LIBRARY = ESP / "src" / "iaiep_esp" / "data" / "library"
 POLICIES = ESP / "src" / "iaiep_esp" / "data" / "designation-policies"
+DESIGN_BASIS = ESP / "src" / "iaiep_esp" / "data" / "design-basis"
 
 
 @pytest.fixture(scope="module")
 def casing() -> tuple[EkmRecord, Any, Plan]:
-    packages = find_packages(RULES)
-    ekm, evaluation = derive(EkmRecord.load(CASING), packages)
+    content = Content.load(rules=[RULES], bases=[DESIGN_BASIS])
+    ekm, evaluation = derive(content.with_design_basis(EkmRecord.load(CASING)), content.packages)
     built = build(ekm, find_items(LIBRARY))
     return ekm, evaluation, build_plan(ekm, built)
 
@@ -156,7 +158,7 @@ def test_a_moved_stiffener_a_wrong_plate_or_a_missing_part_fails(casing: tuple[E
 def test_unapproved_rules_and_assumed_inputs_are_never_a_plain_pass(casing: tuple[EkmRecord, Any, Plan]) -> None:
     ekm, evaluation, _ = casing
     results = {r.id: r for r in rule_checks(ekm, evaluation, find_packages(RULES))}
-    assert results["rule.door-sill-height@0.1.0"].status is CheckStatus.PASS_UNAPPROVED
+    assert results["rule.door-sill-height@0.2.0"].status is CheckStatus.PASS_UNAPPROVED
     assert results["design.assumed_values"].status is CheckStatus.PASS_UNAPPROVED  # the stiffener layouts
     assert results["design.structural_sizing"].status is CheckStatus.PASS_UNAPPROVED
     assert "NOT SIZED" in results["design.structural_sizing"].detail
@@ -171,13 +173,13 @@ def test_unapproved_rules_and_assumed_inputs_are_never_a_plain_pass(casing: tupl
     )
     packages = find_packages(RULES)
     low, low_evaluation = derive(low, packages)
-    assert "rule.door-sill-height@0.1.0" in failed(rule_checks(low, low_evaluation, packages))
+    assert "rule.door-sill-height@0.2.0" in failed(rule_checks(low, low_evaluation, packages))
 
 
 def test_a_constraint_is_checked_again_on_the_measured_value(casing: tuple[EkmRecord, Any, Plan]) -> None:
     ekm, evaluation, _ = casing
     results = rule_checks(ekm, evaluation, find_packages(RULES), measured={"door_sill_above_row_mm": 250.0})
-    assert "rule.door-sill-height@0.1.0.measured" in failed(results)
+    assert "rule.door-sill-height@0.2.0.measured" in failed(results)
 
 
 def test_distribute_puts_members_on_the_fixed_lines_and_even_bays_between() -> None:

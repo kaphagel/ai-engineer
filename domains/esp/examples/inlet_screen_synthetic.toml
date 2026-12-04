@@ -35,8 +35,6 @@ hook_leg_mm = { value = 160, unit = "mm", status = "specified", source = "synthe
 hook_return_mm = { value = 12, unit = "mm", status = "specified", source = "synthetic" }
 hook_centres_mm = { value = [-90, 90], unit = "mm", status = "specified", source = "synthetic: from the web centre" }
 hook_overhang_mm = { value = 50, unit = "mm", status = "specified", source = "synthetic: beyond the plate top" }
-material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
-material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
 # The K-factor of every bend comes from the design basis (ADR-0019): lookup(bend_k_factors, material, thickness,
 # inner radius). Until the company gives its bend rule, the platform default K = 0.33 applies, ASSUMED (ADR-0017, E-02).
 plate_count = { value = 4, status = "specified", source = "synthetic" }

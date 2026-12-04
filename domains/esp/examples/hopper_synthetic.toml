@@ -23,15 +23,12 @@ height_mm = { value = 4200, unit = "mm", status = "specified", source = "synthet
 end_wall_vertical_height_mm = { value = 1200, unit = "mm", status = "specified", source = "synthetic" }
 tier_heights_mm = { value = [1200, 1500, 1500], unit = "mm", status = "specified", source = "synthetic" }
 plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
-panel_gap_mm = { value = 20, unit = "mm", status = "specified", source = "synthetic" }
-top_gap_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
-material = { value = "S235JR EN 10025-2", status = "specified", source = "synthetic" }
-material_density_kg_m3 = { value = 7850, unit = "kg/m3", status = "specified", source = "synthetic" }
 
-# Engineering decisions: from the approved design basis only (Appendix C.6, E-02/E-03); placeholders until then.
-min_valley_angle_deg = { value = 55, unit = "deg", status = "assumed", source = "design basis: placeholder, not an approved design criterion" }
-general_tolerances = { value = "TBC (E-03)", status = "specified", source = "design basis: placeholder" }
-standard_notes = { value = [], status = "specified", source = "design basis: placeholder" }
+# Company and domain values come from the design basis (ADR-0019; iaiep/data/design-basis and
+# iaiep_esp/data/design-basis), all assumed until the company gives its own: gaps and beam extensions, material and
+# density, the minimum valley angle, general tolerances and standard notes, beam and support sections, support
+# column plates, brackets, bracing and the stiffener layouts (hopper_stiffener_layouts). Give a value here to
+# override it for this hopper only.
 
 # Which parts of the pattern are present.
 has_tier_beams = { value = true, status = "specified", source = "synthetic" }
@@ -41,73 +38,8 @@ has_brackets = { value = true, status = "specified", source = "synthetic" }
 has_bracing = { value = true, status = "specified", source = "synthetic" }
 has_stiffeners = { value = true, status = "specified", source = "synthetic" }
 
-# Tier beams at every tier joint (one extension for every joint; per joint: tier_beam_<wall>_extensions_mm).
-tier_beam_side_profile = { value = "UPN200", status = "specified", source = "synthetic" }
-tier_beam_end_profile = { value = "UPN160", status = "specified", source = "synthetic" }
-tier_beam_side_extension_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic" }
-tier_beam_end_extension_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic" }
-
-# Top beams on the top edge; the side beams are split at the support columns (rule), the end beams not.
-top_beam_side_profile = { value = "UPN200", status = "specified", source = "synthetic" }
-top_beam_end_profile = { value = "UPN160", status = "specified", source = "synthetic" }
-top_beam_side_extension_mm = { value = -10, unit = "mm", status = "specified", source = "synthetic" }
-top_beam_end_extension_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+# The side top beams are split at the support columns (rule); the end beams not.
 top_beam_end_splits_mm = { value = [], unit = "mm", status = "specified", source = "synthetic" }
-
-# Support column stubs on the hopper perimeter: corner columns at the offsets outside the outer plate faces, equal
-# bays between them (rule esp.hopper-structure); give support_grid_x_mm and support_grid_y_mm to set them instead.
-support_column_bays = { value = 3, status = "specified", source = "synthetic" }
-support_corner_offset_x_mm = { value = 125, unit = "mm", status = "specified", source = "synthetic" }
-support_side_offset_y_mm = { value = 100, unit = "mm", status = "specified", source = "synthetic" }
-stub_profile = { value = "HEB160", status = "specified", source = "synthetic" }
-stub_length_mm = { value = 700, unit = "mm", status = "specified", source = "synthetic" }
-column_plate_top_above_top_mm = { value = 8.5, unit = "mm", status = "specified", source = "synthetic" }
-corner_column_plate_mm = { value = [220, 220, 15], unit = "mm", status = "specified", source = "synthetic" }
-side_column_plate_mm = { value = [220, 190, 15], unit = "mm", status = "specified", source = "synthetic" }
-side_column_plate_outward_offset_mm = { value = 15, unit = "mm", status = "specified", source = "synthetic" }
-base_plate_mm = { value = [280, 280, 20], unit = "mm", status = "specified", source = "synthetic" }
-support_plate_material = { value = "S355JR EN 10025-2", status = "specified", source = "synthetic" }
-
-# Support brackets: a gusset between stub and wall (shape from the geometry), the other plates in a simplified box
-# arrangement (roles: back, side, bottom, bar; ADR-0004). quantity defaults to 1, level_mm to 0.
-bracket_depth_mm = { value = 600, unit = "mm", status = "specified", source = "synthetic" }
-bracket_material = { value = "S355JR EN 10025-2", status = "specified", source = "synthetic" }
-bracket_plates_side = { status = "specified", source = "synthetic", value = [
-  { role = "gusset", thickness_mm = 12 },
-  { role = "back", thickness_mm = 12, size_mm = [500, 600], quantity = 2 },
-  { role = "side", thickness_mm = 12, size_mm = [250, 600], quantity = 2 },
-  { role = "bottom", thickness_mm = 10, size_mm = [400, 150], quantity = 2 },
-  { role = "bar", thickness_mm = 12, size_mm = [500, 100], quantity = 2 },
-] }
-bracket_plates_corner = { status = "specified", source = "synthetic", value = [
-  { role = "gusset", thickness_mm = 12 },
-  { role = "back", thickness_mm = 12, size_mm = [400, 600] },
-  { role = "side", thickness_mm = 10, size_mm = [250, 600] },
-  { role = "bottom", thickness_mm = 10, size_mm = [400, 150] },
-  { role = "bar", thickness_mm = 12, size_mm = [600, 100] },
-] }
-
-# Internal bracing across the hopper on the inner support column lines (rule); bracing_x_mm sets other positions.
-# Struts at every tier joint unless they name a division.
-bracing_material = { value = "S355JR EN 10025-2", status = "specified", source = "synthetic" }
-bracing_struts = { status = "specified", source = "synthetic", value = [
-  { profile = "CHS76", end_plate_mm = [200, 150, 12], overhang_mm = 35, plate_projection_mm = 120 },
-] }
-bracing_trusses = { status = "specified", source = "synthetic", value = [
-  { profile = "CHS114", upper_below_top_mm = 100, depth_mm = 450, end_clearance_mm = 100, web_thickness_mm = 6, web_end_inset_mm = 100 },
-] }
-
-# Stiffeners per wall kind and tier position: as few as possible, evenly spaced at most max_mm apart; heavy
-# stiffeners on the side walls at the support column lines. A layout with "tier" and "bays" instead of "position"
-# and "spacing" sets one tier explicitly. Design decisions: assumed, not approved (Appendix C.6, E-02).
-stiffener_layouts = { status = "assumed", source = "synthetic example rule", value = [
-  { kind = "side", position = "bottom", spacing = { max_mm = 900, profile = "L75x50x6", fixed = "=inner_column_lines_mm", fixed_profile = "L100x65x7" }, bottom_clearance_mm = 0, top_extension_mm = 10 },
-  { kind = "side", position = "middle", spacing = { max_mm = 1150, profile = "L75x50x6", fixed = "=inner_column_lines_mm", fixed_profile = "L100x65x7" }, bottom_clearance_mm = 0, top_extension_mm = 10 },
-  { kind = "side", position = "top", spacing = { max_mm = 1000, profile = "L75x50x6", fixed = "=inner_column_lines_mm", fixed_profile = "L100x65x7" }, bottom_clearance_mm = 0, top_extension_mm = -20, stop_below = { element = "brackets", clearance_mm = 20 } },
-  { kind = "end", position = "bottom", spacing = { max_mm = 700, profile = "L75x50x6" }, bottom_clearance_mm = 150, top_extension_mm = 10 },
-  { kind = "end", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 10 },
-  { kind = "end", position = "top", spacing = { max_mm = 1100, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = -20 },
-] }
 
 # Rolled sections. The mass per metre is used for the BOM; the dimensions only shape the 3D model.
 [sections.UPN200]

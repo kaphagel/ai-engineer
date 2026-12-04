@@ -19,17 +19,6 @@ slot_width_inside_mm = { value = 400, source = "synthetic: drag chain conveyor s
 [decisions]
 "mechanical.sticky_dust" = { value = true, by = "engineering owner (synthetic)", reason = "the specification says the ash may become sticky at start-up; design for sticky dust" }
 
-# Sizing rules: ASSUMED for the demo, not approved (Appendix C.6, E-02; doc/tsd-hopper-mapping.md Q1-Q5).
-[rules]
-approved = false
-source = "assumed for the demo"
-dust_share = 0.8                   # the inlet-field hopper collects this share of the chamber's dust
-storage_time_h = 8
-end_wall_offset_mm = 750           # slot length = top length - 2 x offset
-end_wall_vertical_height_mm = 1200
-min_valley_angle_deg = 55
-min_valley_angle_sticky_deg = 60
-max_tier_height_mm = 1500
-min_height_mm = 2500
-max_height_mm = 6000
-height_step_mm = 100
+# Sizing rules: from the design basis (ADR-0019; hopper_dust_share, hopper_storage_time_h, ... in
+# iaiep_esp/data/design-basis), ASSUMED and not approved (Appendix C.6, E-02; doc/tsd-hopper-mapping.md Q1-Q5).
+# A [rules] table here (all ten values, approved, source) replaces them for this sizing only.

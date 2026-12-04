@@ -1,7 +1,7 @@
 # Rule package: casing walls (ADR-0007 step 1, second sub-system). Prototype draft rules, SYNTHETIC, not approved.
 schema_version = 1
 id = "esp.casing-shell"
-version = "0.2.0"
+version = "0.3.0"
 sub_assembly = "Casing walls"
 description = "Vertical casing walls from the inside length, width and height, divided into panel rows; door sill height."
 source = "prototype draft rule (ADR-0007), synthetic"
@@ -58,6 +58,7 @@ source = "geometric consistency"
 
 [[rules]]
 id = "door-sill-height"
+version = "0.2.0"
 type = "constraint"
-description = "Door sills are at least 300 mm above the bottom of their panel row (synthetic draft rule)."
-expression = "door_sill_above_row_mm >= 300"
+description = "Door sills are at least the design basis' minimum above the bottom of their panel row (draft rule)."
+expression = "door_sill_above_row_mm >= min_door_sill_above_row_mm"

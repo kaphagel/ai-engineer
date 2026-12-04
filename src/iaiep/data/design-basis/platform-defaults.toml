@@ -22,3 +22,25 @@ source = "rule of thumb for steel bent with an inner radius about equal to the t
 description = "Drawing note on the bend rule the flat patterns are developed with"
 value = "FLAT PATTERNS WITH K = 0.33 (ASSUMED, COMPANY BEND RULE OPEN)"
 source = "goes with bend_k_factors (ADR-0019)"
+
+# Materials and drawing conventions (ADR-0016, Appendix C.7). A record that gives its own material uses it.
+[values.material]
+description = "Plate material (grade and standard)"
+value = "S235JR EN 10025-2"
+source = "common structural steel, assumed until the company or the project gives the material"
+
+[values.material_density_kg_m3]
+description = "Density of the plate and section material, for masses"
+unit = "kg/m3"
+value = 7850
+source = "density of carbon steel, assumed"
+
+[values.general_tolerances]
+description = "General tolerances for welded constructions, written on the drawings"
+value = "EN ISO 13920 B/F (ASSUMED, E-03)"
+source = "IAIEP drawing profile (ADR-0016): classes B and F assumed until E-03"
+
+[values.standard_notes]
+description = "Company standard notes added to every drawing that lists them"
+value = []
+source = "no company standard notes yet"

@@ -18,6 +18,7 @@ from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.sheet import developed_width
 from iaiep.cad.verification import verifier_for
 from iaiep.checks import CheckStatus
+from iaiep.ekm import design_basis
 from iaiep.ekm.content import Content
 from iaiep.ekm.model import EkmRecord, Status, derive
 from iaiep.rules.engine import Evaluation, RuleError, run_tests
@@ -43,12 +44,19 @@ def raw() -> dict[str, Any]:
         return tomllib.load(fh)
 
 
+def basis_value(name: str) -> Any:
+    """A value of the design basis in effect (ADR-0019), as a copy."""
+    return copy.deepcopy(design_basis.resolve(design_basis.in_effect(CONTENT.bases))[name][0].value)
+
+
 def variant(changes: dict[str, Any]) -> dict[str, Any]:
-    """The synthetic hopper record with changed values, without its accessories (they are tested separately)."""
+    """The synthetic hopper record with changed values, without its accessories (they are tested separately). A
+    value the record takes from the design basis is overridden in the record."""
     data = raw()
     data["components"] = []
     for name, value in changes.items():
-        data["parameters"][name]["value"] = value
+        given = data["parameters"].get(name, {"status": "selected", "rationale": "test variant"})
+        data["parameters"][name] = given | {"value": value}
     return data
 
 
@@ -127,9 +135,9 @@ def test_a_section_missing_from_the_record_or_a_duplicate_layout_is_refused_by_n
     data = variant({"stub_profile": "HEB999"})
     with pytest.raises(ValueError, match=r"element supports: section 'HEB999' is not in the record's \[sections\]"):
         build(derived(data)[0])
-    data = variant({})
-    layouts = data["parameters"]["stiffener_layouts"]["value"]
+    layouts = basis_value("hopper_stiffener_layouts")
     layouts.append(copy.deepcopy(layouts[0]))
+    data = variant({"hopper_stiffener_layouts": layouts})
     with pytest.raises(ValueError, match="two layouts for the same plate kind and position"):
         build(derived(data)[0])
 
@@ -144,7 +152,9 @@ def test_every_esp_rule_package_and_library_item_is_valid_and_its_rule_tests_pas
 
 def test_the_casing_example_builds_with_the_same_machinery() -> None:
     """Second sub-system (ADR-0007 step 1): vertical casing walls with two standard doors, no casing code."""
-    ekm, evaluation = derive(EkmRecord.load(EXAMPLES / "casing_wall_synthetic.toml"), CONTENT.packages)
+    ekm, evaluation = derive(
+        CONTENT.with_design_basis(EkmRecord.load(EXAMPLES / "casing_wall_synthetic.toml")), CONTENT.packages
+    )
     built = build(ekm, CONTENT.library)
     assert len(built.plates) == 12 and not evaluation.failed_constraints
     roles = [p.role for p in built.profiles]
@@ -342,7 +352,6 @@ def test_the_rules_adapt_the_design_to_a_change_of_size(changes: dict[str, Any])
 
 
 def test_an_explicit_layout_overrides_the_rule_for_its_wall_and_tier() -> None:
-    data = variant({})
     explicit = {
         "kind": "side",
         "tier": 2,
@@ -351,7 +360,7 @@ def test_an_explicit_layout_overrides_the_rule_for_its_wall_and_tier() -> None:
         "bottom_clearance_mm": 0,
         "top_extension_mm": 10,
     }
-    data["parameters"]["stiffener_layouts"]["value"].insert(0, explicit)
+    data = variant({"hopper_stiffener_layouts": [explicit, *basis_value("hopper_stiffener_layouts")]})
     built = plan(data)
     side_2 = [p for p in built.parts if p.role == "stiffener" and p.zone == "SideLeft-T2"]
     assert len(side_2) == 3

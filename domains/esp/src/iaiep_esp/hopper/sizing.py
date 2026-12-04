@@ -8,7 +8,8 @@ Joins three things into one hopper EKM record (``ekm_record.json``, naming the p
 - the requirement-analysis output (``result.json``, ``record.json`` from ``iaiep-tsd-extract``): only values
   whose status is ``found`` are used;
 - a sizing file: the ESP sizing results that customer documents do not give (top size, conveyor slot), a person's
-  decisions for critical fields the extraction could not settle, and the sizing rules;
+  decisions for critical fields the extraction could not settle, and optionally the sizing rules; without them the
+  rules come from the design basis (ADR-0019: ``hopper_dust_share`` and the other values of ``RULE_VALUES``);
 - the base record named in the sizing file: material, sections, stiffening, supports and title block.
 
 The sizing rules are the engineering owner's to state (E-02, questions Q1-Q5 in the mapping document). Until then
@@ -31,6 +32,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from iaiep.designation import Designations
+from iaiep.ekm import design_basis
 from iaiep.ekm.content import Content
 from iaiep.ekm.model import EkmRecord, derive
 from iaiep_esp.content import esp_content
@@ -115,7 +117,7 @@ class HopperSizing(_Model):
     base_record: str = Field(min_length=1)  # EKM record, path relative to the sizing file
     esp: EspSizing
     decisions: dict[str, Decision] = {}
-    rules: SizingRules
+    rules: SizingRules | None = None  # None: from the design basis
 
     @model_validator(mode="after")
     def _version(self) -> Self:
@@ -127,6 +129,38 @@ class HopperSizing(_Model):
     def load(cls, path: Path) -> "HopperSizing":
         with path.open("rb") as fh:
             return cls.model_validate(tomllib.load(fh))
+
+
+# Sizing rule field -> design-basis value (ADR-0019).
+RULE_VALUES = {
+    "dust_share": "hopper_dust_share",
+    "storage_time_h": "hopper_storage_time_h",
+    "end_wall_offset_mm": "hopper_end_wall_offset_mm",
+    "end_wall_vertical_height_mm": "end_wall_vertical_height_mm",
+    "min_valley_angle_deg": "min_valley_angle_deg",
+    "min_valley_angle_sticky_deg": "min_valley_angle_sticky_deg",
+    "max_tier_height_mm": "hopper_max_tier_height_mm",
+    "min_height_mm": "hopper_min_height_mm",
+    "max_height_mm": "hopper_max_height_mm",
+    "height_step_mm": "hopper_height_step_mm",
+}
+
+
+def sizing_rules(sizing: HopperSizing, content: Content) -> SizingRules:
+    """The sizing file's rules, or else the design basis' values; approved only if every value is specified."""
+    if sizing.rules is not None:
+        return sizing.rules
+    resolved = design_basis.resolve(design_basis.in_effect(content.bases))
+    missing = [v for v in RULE_VALUES.values() if v not in resolved]
+    if missing:
+        raise SizingError(f"the design basis has no {', '.join(missing)}")
+    chosen = {field: resolved[name] for field, name in RULE_VALUES.items()}
+    files = sorted({basis.ref for _, basis in chosen.values()})
+    return SizingRules(
+        approved=all(value.status == "specified" for value, _ in chosen.values()),
+        source=f"design basis {', '.join(files)}",
+        **{field: value.value for field, (value, _) in chosen.items()},
+    )
 
 
 @dataclass
@@ -199,7 +233,7 @@ def size_hopper(
     result: dict[str, Any], record: dict[str, Any], sizing: HopperSizing, base: dict[str, Any], content: Content
 ) -> SizingOutcome:
     values, sources = _inputs(result, sizing)
-    esp, rules = sizing.esp, sizing.rules
+    esp, rules = sizing.esp, sizing_rules(sizing, content)
     rule = f"rule ({'approved' if rules.approved else 'NOT APPROVED'}, {rules.source})"
     sticky = bool(values[STICKY])
 
@@ -307,8 +341,8 @@ def size_hopper(
         given("end_wall_vertical_height_mm"),
         Provenance(
             "material, sections, stiffening, supports",
-            str(p["material"]["value"]),
-            f"base record {sizing.base_record}",
+            str(ekm.parameters["material"].value),
+            f"base record {sizing.base_record} and the design basis: {ekm.parameters['material'].source}",
         ),
     ]
     approval = "approved" if rules.approved else "not approved"

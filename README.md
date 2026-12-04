@@ -91,8 +91,9 @@ uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/in
 ```
 
 **Design basis** ([ADR-0019](doc/adr/0019-design-basis.md)): engineering values that are not part of one design
-(today the bend rule; later thickness and spacing tables, load cases) are layered data files: platform defaults
-(`src/iaiep/data/design-basis/`, all assumed), domain, company and project. A higher level replaces a lower one,
+(the bend rule, material, tolerances, hopper sizing rules, gaps and extensions, structural selections, stiffener
+layouts; later load cases) are layered data files: platform defaults (`src/iaiep/data/design-basis/`), ESP defaults
+(`domains/esp/src/iaiep_esp/data/design-basis/`), both assumed, then company and project files. A higher level replaces a lower one,
 and a record receives only the values it refers to, with their source. Company standards replace the defaults without
 code changes; keep the real company files in a git-ignored folder and add them with `--design-basis DIR`:
 

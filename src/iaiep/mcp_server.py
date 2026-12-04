@@ -31,6 +31,7 @@ from iaiep.cad import plan_geometry as pg
 from iaiep.cad.build import build
 from iaiep.cad.cli import build_plan
 from iaiep.cad.plan import Plan
+from iaiep.ekm import design_basis
 from iaiep.ekm.content import Content
 from iaiep.ekm.model import EkmRecord, Status, derive, read_record
 from iaiep.rules.engine import Evaluation, RuleError
@@ -72,7 +73,8 @@ class Records:
 
 
 def _load(records: Records, name: str, changes: Mapping[str, Any] | None = None) -> tuple[dict[str, Any], Content]:
-    """The record's data with ``changes`` applied to its given parameters, and its domain's public content."""
+    """The record's data with ``changes`` applied to its given parameters or design-basis values, and its domain's
+    public content."""
     data = read_record(records.path(name))
     if not _is_record(data):
         raise Refused(f"{name} is not an EKM record (it has neither elements nor a pattern)")
@@ -82,12 +84,18 @@ def _load(records: Records, name: str, changes: Mapping[str, Any] | None = None)
     content = Content.for_domain(str(data.get("domain", "")))
     content = replace(content, library={k: v for k, v in content.library.items() if v.data_classification == "public"})
     parameters = data.get("parameters", {})
+    basis = design_basis.resolve(design_basis.in_effect(content.bases, data.get("project_basis", [])))
     for parameter, value in (changes or {}).items():
-        if parameter not in parameters:
-            close = difflib.get_close_matches(parameter, list(parameters), n=3)
-            hint = f"; did you mean {', '.join(close)}?" if close else "; only given parameters can be changed"
-            raise Refused(f"{name} gives no parameter {parameter!r}{hint}")
-        parameters[parameter]["value"] = value
+        if parameter in parameters:
+            parameters[parameter]["value"] = value
+        elif parameter in basis:  # a design-basis value (ADR-0019), overridden for this what-if only
+            unit = basis[parameter][0].unit
+            parameters[parameter] = {"value": value, "unit": unit, "status": "selected", "rationale": "what-if"}
+        else:
+            known = [*parameters, *basis]
+            close = difflib.get_close_matches(parameter, known, n=3)
+            hint = f"; did you mean {', '.join(close)}?" if close else ""
+            raise Refused(f"{name} has no parameter or design-basis value {parameter!r}{hint}")
     return data, content
 
 
@@ -221,7 +229,7 @@ def explain_value(records: Records, name: str, parameter: str) -> dict[str, Any]
 
 def plan_summary(records: Records, name: str, changes: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The plan in figures: parts and masses by role, sub-assemblies and overall size; with ``changes`` applied to
-    given parameters, a what-if."""
+    given parameters or design-basis values, a what-if."""
     data, content = _load(records, name, changes)
     try:
         ekm, evaluation = _derive(data, content)
@@ -350,8 +358,8 @@ def create_server(records: Records) -> Any:
     @server.tool(annotations=read_only)
     def iaiep_validate_record(record: str, changes: dict[str, Any] | None = None) -> dict[str, Any]:
         """Build a record's plan (without CAD) and report whether it is valid: the builder's error, failed rule
-        constraints, values that are only assumed and rules not approved. ``changes`` sets given parameters
-        (what-if; nothing is saved)."""
+        constraints, values that are only assumed and rules not approved. ``changes`` sets given parameters or
+        design-basis values (what-if; nothing is saved)."""
         return answer(validate_record, records, record, changes)
 
     @server.tool(annotations=read_only)
@@ -363,13 +371,14 @@ def create_server(records: Records) -> Any:
     @server.tool(annotations=read_only)
     def iaiep_plan_summary(record: str, changes: dict[str, Any] | None = None) -> dict[str, Any]:
         """A record's plan in figures: parts and masses by role, sub-assemblies, overall size and failed rules.
-        ``changes`` sets given parameters (what-if; nothing is saved)."""
+        ``changes`` sets given parameters or design-basis values (what-if; nothing is saved)."""
         return answer(plan_summary, records, record, changes)
 
     @server.tool(annotations=read_only)
     def iaiep_compare_variant(record: str, changes: dict[str, Any]) -> dict[str, Any]:
-        """Compare a record with a variant of it (``changes`` sets given parameters): parts added, removed and
-        changed, mass difference, failed rules, or why the builder refuses the variant. Nothing is saved."""
+        """Compare a record with a variant of it (``changes`` sets given parameters or design-basis values): parts
+        added, removed and changed, mass difference, failed rules, or why the builder refuses the variant. Nothing is
+        saved."""
         return answer(compare_variant, records, record, changes)
 
     return server

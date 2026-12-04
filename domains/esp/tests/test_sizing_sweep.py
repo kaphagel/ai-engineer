@@ -28,8 +28,8 @@ Params = dict[str, Any]
 
 def _set(**values: Any) -> Callable[[Params], None]:
     def change(p: Params) -> None:
-        for name, value in values.items():
-            p[name]["value"] = value
+        for name, value in values.items():  # a design-basis value is overridden in the record (ADR-0019)
+            p[name] = p.get(name, {"status": "selected", "rationale": "sweep"}) | {"value": value}
 
     return change
 

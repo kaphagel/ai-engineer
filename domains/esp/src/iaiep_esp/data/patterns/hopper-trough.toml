@@ -6,7 +6,7 @@
 # a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
 # sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.4.0"
+version = "0.5.0"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
@@ -158,7 +158,7 @@ when = "has_stiffeners"
 
 [elements.args]
 host = "shell"
-layouts = "=stiffener_layouts"
+layouts = "=hopper_stiffener_layouts"
 extend_over = ["tier_beams", "top_beams"]
 # Stiffeners stop this far from a door frame or a nozzle flange (trimmers around openings are not modelled).
 interrupt_margin_mm = 25

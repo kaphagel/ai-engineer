@@ -1,0 +1,254 @@
+# Design basis, ESP domain level (ADR-0019): defaults of the ESP domain package. Every value is ASSUMED: prototype
+# draft values taken from the synthetic examples, not company standards (E-02, E-03). A company design-basis file
+# (level "company") with the same value name replaces a value without code changes; it must keep the unit and, for
+# a table, the columns. A record that gives a value itself (for example a reference design) uses its own.
+schema_version = 1
+id = "esp.domain-defaults"
+version = "0.1.0"
+level = "domain"
+description = "ESP domain defaults: sizing rules, allowances, structural selections, stiffening (assumed)."
+status = "assumed"
+source = "prototype draft value (synthetic), company value open (ADR-0019, E-02)"
+
+# --- Hopper sizing rules (iaiep-hopper-size; doc/tsd-hopper-mapping.md Q1-Q5)
+
+[values.hopper_dust_share]
+description = "Share of the chamber's collected dust that the inlet-field hopper collects"
+value = 0.8
+
+[values.hopper_storage_time_h]
+description = "Dust storage time the hopper volume must hold"
+unit = "h"
+value = 8
+
+[values.hopper_end_wall_offset_mm]
+description = "End wall offset: slot length = top length - 2 x offset"
+unit = "mm"
+value = 750
+
+[values.end_wall_vertical_height_mm]
+description = "Height of the vertical part of the end walls (a record that gives it uses its own)"
+unit = "mm"
+value = 1200
+
+[values.min_valley_angle_deg]
+description = "Minimum valley angle for non-sticky dust (constraint min-valley-angle)"
+unit = "deg"
+value = 55
+
+[values.min_valley_angle_sticky_deg]
+description = "Minimum valley angle for sticky dust"
+unit = "deg"
+value = 60
+
+[values.hopper_max_tier_height_mm]
+description = "Largest tier (panel) height"
+unit = "mm"
+value = 1500
+
+[values.hopper_min_height_mm]
+description = "Lowest hopper height the sizing tries"
+unit = "mm"
+value = 2500
+
+[values.hopper_max_height_mm]
+description = "Highest hopper height the sizing tries"
+unit = "mm"
+value = 6000
+
+[values.hopper_height_step_mm]
+description = "Height step of the sizing search"
+unit = "mm"
+value = 100
+
+# --- Fabrication allowances
+
+[values.panel_gap_mm]
+description = "Gap between adjacent panel plates (hopper and casing)"
+unit = "mm"
+value = 20
+
+[values.top_gap_mm]
+description = "Gap between the hopper top plates and the top beams"
+unit = "mm"
+value = 5
+
+[values.tier_beam_side_extension_mm]
+description = "Tier beam extension beyond the side panel edge"
+unit = "mm"
+value = 10
+
+[values.tier_beam_end_extension_mm]
+description = "Tier beam extension beyond the end panel edge"
+unit = "mm"
+value = 10
+
+[values.top_beam_side_extension_mm]
+description = "Top beam extension beyond the side panel edge"
+unit = "mm"
+value = -10
+
+[values.top_beam_end_extension_mm]
+description = "Top beam extension beyond the end panel edge"
+unit = "mm"
+value = 5
+
+[values.column_plate_top_above_top_mm]
+description = "Top of the column plates above the hopper top"
+unit = "mm"
+value = 8.5
+
+[values.row_beam_extension_mm]
+description = "Casing row beam extension at every row joint"
+unit = "mm"
+value = 0
+
+[values.min_door_sill_above_row_mm]
+description = "Smallest height of a casing door sill above a row joint (constraint door-sill-height)"
+unit = "mm"
+value = 300
+
+# --- Structural selections (inputs until a strength-sizing rule exists; design.structural_sizing reports NOT SIZED)
+
+[values.tier_beam_side_profile]
+description = "Tier beam section on the side walls"
+value = "UPN200"
+
+[values.tier_beam_end_profile]
+description = "Tier beam section on the end walls"
+value = "UPN160"
+
+[values.top_beam_side_profile]
+description = "Top beam section on the side walls"
+value = "UPN200"
+
+[values.top_beam_end_profile]
+description = "Top beam section on the end walls"
+value = "UPN160"
+
+# Support column stubs on the hopper perimeter: corner columns at the offsets outside the outer plate faces, equal
+# bays between them (rule esp.hopper-structure); a record gives support_grid_x_mm and support_grid_y_mm to set them.
+[values.support_column_bays]
+description = "Number of support column bays along the hopper"
+value = 3
+
+[values.support_corner_offset_x_mm]
+description = "Support grid offset beyond the top corners, along the hopper"
+unit = "mm"
+value = 125
+
+[values.support_side_offset_y_mm]
+description = "Support grid offset beyond the top sides, across the hopper"
+unit = "mm"
+value = 100
+
+[values.stub_profile]
+description = "Support column stub section"
+value = "HEB160"
+
+[values.stub_length_mm]
+description = "Support column stub length"
+unit = "mm"
+value = 700
+
+[values.corner_column_plate_mm]
+description = "Corner column plate: length, width, thickness"
+unit = "mm"
+value = [220, 220, 15]
+
+[values.side_column_plate_mm]
+description = "Side column plate: length, width, thickness"
+unit = "mm"
+value = [220, 190, 15]
+
+[values.side_column_plate_outward_offset_mm]
+description = "Side column plate offset outwards"
+unit = "mm"
+value = 15
+
+[values.base_plate_mm]
+description = "Column base plate: length, width, thickness"
+unit = "mm"
+value = [280, 280, 20]
+
+# Support brackets: a gusset between stub and wall (shape from the geometry), the other plates in a simplified box
+# arrangement (roles: back, side, bottom, bar; ADR-0004). quantity defaults to 1, level_mm to 0.
+[values.bracket_depth_mm]
+description = "Support bracket depth below the hopper top"
+unit = "mm"
+value = 600
+
+[values.bracket_plates_side]
+description = "Plates of a side support bracket (thicknesses in mm)"
+value = [
+  { role = "gusset", thickness_mm = 12 },
+  { role = "back", thickness_mm = 12, size_mm = [500, 600], quantity = 2 },
+  { role = "side", thickness_mm = 12, size_mm = [250, 600], quantity = 2 },
+  { role = "bottom", thickness_mm = 10, size_mm = [400, 150], quantity = 2 },
+  { role = "bar", thickness_mm = 12, size_mm = [500, 100], quantity = 2 },
+]
+
+[values.bracket_plates_corner]
+description = "Plates of a corner support bracket (thicknesses in mm)"
+value = [
+  { role = "gusset", thickness_mm = 12 },
+  { role = "back", thickness_mm = 12, size_mm = [400, 600] },
+  { role = "side", thickness_mm = 10, size_mm = [250, 600] },
+  { role = "bottom", thickness_mm = 10, size_mm = [400, 150] },
+  { role = "bar", thickness_mm = 12, size_mm = [600, 100] },
+]
+
+# Internal bracing across the hopper on the inner support column lines (rule); a record gives bracing_x_mm to set
+# other positions. Struts at every tier joint unless they name a division.
+[values.bracing_struts]
+description = "Internal bracing struts (sections, plates in mm)"
+value = [
+  { profile = "CHS76", end_plate_mm = [200, 150, 12], overhang_mm = 35, plate_projection_mm = 120 },
+]
+
+[values.bracing_trusses]
+description = "Internal bracing trusses (sections, positions in mm)"
+value = [
+  { profile = "CHS114", upper_below_top_mm = 100, depth_mm = 450, end_clearance_mm = 100, web_thickness_mm = 6, web_end_inset_mm = 100 },
+]
+
+# --- Materials of the hopper structure
+
+[values.support_plate_material]
+description = "Material of the column and base plates"
+value = "S355JR EN 10025-2"
+
+[values.bracket_material]
+description = "Material of the support brackets"
+value = "S355JR EN 10025-2"
+
+[values.bracing_material]
+description = "Material of the internal bracing"
+value = "S355JR EN 10025-2"
+
+# --- Stiffening (spacing in mm; profiles by section)
+
+# Stiffeners per wall kind and tier position: as few as possible, evenly spaced at most max_mm apart; heavy
+# stiffeners on the side walls at the support column lines. A layout with "tier" and "bays" instead of "position"
+# and "spacing" sets one tier explicitly.
+[values.hopper_stiffener_layouts]
+description = "Hopper wall stiffeners per wall kind and tier position"
+value = [
+  { kind = "side", position = "bottom", spacing = { max_mm = 900, profile = "L75x50x6", fixed = "=inner_column_lines_mm", fixed_profile = "L100x65x7" }, bottom_clearance_mm = 0, top_extension_mm = 10 },
+  { kind = "side", position = "middle", spacing = { max_mm = 1150, profile = "L75x50x6", fixed = "=inner_column_lines_mm", fixed_profile = "L100x65x7" }, bottom_clearance_mm = 0, top_extension_mm = 10 },
+  { kind = "side", position = "top", spacing = { max_mm = 1000, profile = "L75x50x6", fixed = "=inner_column_lines_mm", fixed_profile = "L100x65x7" }, bottom_clearance_mm = 0, top_extension_mm = -20, stop_below = { element = "brackets", clearance_mm = 20 } },
+  { kind = "end", position = "bottom", spacing = { max_mm = 700, profile = "L75x50x6" }, bottom_clearance_mm = 150, top_extension_mm = 10 },
+  { kind = "end", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 10 },
+  { kind = "end", position = "top", spacing = { max_mm = 1100, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = -20 },
+]
+
+[values.casing_stiffener_layouts]
+description = "Casing wall stiffeners per wall kind and row position"
+value = [
+  { kind = "side", position = "bottom", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "side", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "side", position = "top", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "end", position = "bottom", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "end", position = "middle", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+  { kind = "end", position = "top", spacing = { max_mm = 1500, profile = "L75x50x6" }, bottom_clearance_mm = 0, top_extension_mm = 0 },
+]
