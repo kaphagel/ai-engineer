@@ -1,74 +1,82 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-05 (nozzles, ADR-0023: slice A, the outlet nozzle and open casing ends inside the ESP; inlet next; see "Where we left off"); 2026-12-04, late night (ESP general arrangement: subsystem placement, one model and GA of the ESP, ADR-0022; see "Where we left off"); 2026-12-04, night (step 3: calculation services and the first structural check, wall stiffeners, ADR-0021; see "Where we left off"); 2026-12-04, evening (step 2: system records, ADR-0020: the ESP record drives the hopper and the casing, interface hopper-to-casing checked; see "Where we left off"); 2026-12-04, late afternoon (company standards of the current process moved to the design basis, 42 ESP values, geometry unchanged; see "Where we left off"); 2026-12-04, afternoon (design basis, ADR-0019: the bend rule first); 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
-**Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (181 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
+**Last updated:** 2026-12-05, paused after nozzle slice A (outlet nozzle, open casing ends, ADR-0023); the inlet nozzle is next. Older updates: see the "Where we left off" sections below, newest first.
+**Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 196 unit/domain/worker tests and 3 integration tests (last commit `ee0ac46`).
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md`, `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0008-adopt-system-description-v4.md`, then continue from "Project paused: read this first".
+> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md`, `doc/adr/0023-nozzles-and-local-frames.md` and the local note `data/reference/notes/nozzle-analysis.md`, then continue with nozzle slice B (the inlet chamber).
 
-## Project paused: read this first (2026-12-01)
+## Resume here (2026-12-05)
 
-The product owner paused the project on 1 Dec 2026. This section is the one-page summary for resuming; the session sections below have the details.
+One-page summary; the session sections below have the details.
 
 ### Where things stand
 
-- **Phases:** Phase 0 is complete (ADR-0009 to ADR-0013) and Phase 1, the virtual organisation, is built (ADR-0014). CAD work was brought forward from Phase 4.
-- **Hopper (Sub1003-1):** built as data with general capabilities: shell, beams, stiffeners, supports, bracing, doors and level indicators. Its drawing set has several sheets, sections and details, one drawing per sub-assembly, and a register.
-- **Inlet screen (Sub1008-1):** three slices built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md)): bent plates with holes and slots, repeated elements, a screen field; baffles, flaps and a notched guide bar (flat plates from an outline, catalogue members with notches).
-- **Sizing flexibility:** a plan-level sweep of 30 resized variants passes. Structural sizing (thickness, profiles, stiffeners) is **not** covered; they are inputs.
-- **Experimental MCP server:** read-only and what-if, public data only ([ADR-0018](adr/0018-experimental-mcp-server.md)). It works in VS Code Copilot chat; verified on 1 Dec with `iaiep_compare_variant`.
+- **Phases:** Phase 0 complete (ADR-0009 to ADR-0013); Phase 1, the virtual organisation, built (ADR-0014); CAD work brought forward from Phase 4.
+- **Subsystems as data on general capabilities** (no equipment code, ADR-0007):
+  - hopper (Sub1003-1): shell, beams, stiffeners, supports, bracing, doors, level indicators, full drawing set;
+  - casing walls: rows, beams, stiffeners, doors; ends open inside an ESP (`casing_closed_ends`);
+  - inlet screen (Sub1008-1, ADR-0017): bent plates, holes and slots, baffles, flaps, guide bar;
+  - **outlet nozzle** (Sub1014-2, ADR-0023): truncated pyramid of stiffened panels with a flange frame, built in a local frame along the gas flow.
+- **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
+- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing and outlet nozzle, checks the interfaces `hopper-casing` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
+  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 6 minutes; 88 system checks, 0 failed).
+- **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
+- **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
 
 ### Before you start again
 
-1. **Push or back up.** At the pause, `main` was **32 commits ahead of `origin/main`**: none of the work since 29 Nov is on GitHub. Before pushing, scan the commits for confidential content (customer names, drawing numbers, real values); the commits were scanned when made.
-2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (the hopper, screen plate C and suspension plate B records, company library items) and `data/evaluation/`. Back them up separately; they are not in git.
-3. **Check the environment** (versions may have moved):
+1. **Push or back up.** `main` is **5 commits ahead of `origin/main`** (`d25cc21` to `ee0ac46`: ESP general arrangement, outlet nozzle). They were scanned for confidential content when committed; scan again before pushing.
+2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B and **outlet nozzle**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
+3. **Check the environment:**
 
    ```bash
    export UV_LINK_MODE=copy
    uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
-   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad
-   uv run pytest -m integration          # about 8 minutes
+   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.12.0
+   uv run pytest -m integration          # about 12 minutes
+   uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
    uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   At the pause: 168 unit/domain/worker tests and 3 integration tests passed. Reference hopper: 131 checks, 0 failed, geometry signature `47cad94a…` (since 3 Dec: 132 checks, `355e7a2c…`, after the part renaming). Casing: 56 checks; screen plates: 54 each; synthetic screen field: 62; all 0 failed.
+   Expected: 196 tests and 3 integration tests pass; ESP 88 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+
+### Next work (in order)
+
+1. **Nozzle slice B, the inlet chamber** (Sub1014-1, ADR-0023 decision 5), following the reference:
+   - the chamber body as horizontal sections along the reference's outer-wall profile (several sloped plates down to the bottom of the casing opening), vertical side walls, open towards the casing (shell walls with `when`, or only the walls listed);
+   - the box seat under the transition and the sloped roof;
+   - horizontal stiffeners all round (probably `face_pattern` across the slope: check whether the capability needs a "horizontal" direction), the inspection door (library item) and the rapping shaft bracket as an envelope;
+   - pattern and rules `esp.inlet-nozzle`, design-basis defaults, synthetic record, confidential reference record;
+   - in the ESP: subsystem `inlet` on the casing's inlet end (placement mirrored: rotation 180° about z, or a `build_frame` pointing in -x), interface `inlet-casing`; GA dimensions.
+2. **Nozzle slice C, the round-to-rectangle transition:** a general sheet-metal capability (a ruled transition from a circle to a rectangle, developed by triangulation into its flat pattern, as the reference's two plates), the angle-ring flange with holes, gussets and the splitter vanes; worker support for a developed plate may be needed.
+3. **Outlet nozzle follow-ups** (reference comparison: generated about 17 % lighter): hip angles along the corners, the plates connecting the nozzle to the ESP columns, the extra flat bars.
+4. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations.
+5. **Structure:** dust load on hopper walls, a plate method, sizing (ADR-0021 "Not yet").
+6. Earlier open items: faster drawing export for large perforated assemblies (ADR-0001 finding 20); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
 
 ### Decisions and inputs waiting for people
 
 **Product owner:**
 
-1. The MCP try-out in VS Code (instructions under "Where we left off"): should this interface become the base of the engineering manager?
-2. **Engineering manager:** see the recommendation of 1 Dec below. Fork VS Code, or extensions on stock VS Code plus a backend service? If a fork is still wanted, check the licence terms for the Marketplace and Copilot in forks first.
-3. ~~**ESP-level record and interfaces (G-4):** build now or wait?~~ Decided 4 Dec: build a minimal one now, as files; first interface hopper to casing.
-4. The relationship model may map onto SysML v2 and AP242 (see the 1 Dec notes below): yes or no.
-5. Still open from earlier: the valid reference revision of the hopper; the level instrument's datasheet values; the actions in section 3 ("Product owner actions").
+1. The MCP try-out in VS Code: should this interface become the base of the engineering manager?
+2. **Engineering manager:** fork VS Code, or extensions on stock VS Code plus a backend service (recommendation of 1 Dec below)?
+3. The relationship model may map onto SysML v2 and AP242 (notes of 1 Dec below): yes or no.
+4. Still open from earlier: the valid reference revision of the hopper; the level instrument's datasheet values; the actions in section 3 ("Product owner actions").
+5. For the inlet nozzle: whether the company's typical projects take the gas in from above (as the reference) or also from the side; whether the inlet gas distribution screens are placed in the inlet chamber now or later.
 
-**Engineering owner (E-02, E-03):** the department is not involved at this stage (product owner, 4 Dec). Each answer
-below now has a place in the **design basis** ([ADR-0019](adr/0019-design-basis.md)): it is given later as a
-company design-basis file, with no code or record change. Until then the platform defaults apply, all assumed and
-reported. Done so far: the bend rule; the other rows of ADR-0019's table follow.
+**Engineering owner (E-02, E-03):** not involved at this stage (product owner, 4 Dec). Every answer has a place in the **design basis** (ADR-0019) and is given later as a company design-basis file, without code or record changes; until then the defaults apply, all assumed and reported:
 
-
-1. Design load cases, the design code and safety factors.
+1. Design load cases, the design code and safety factors (ADR-0021 uses partial factor 1.0 and effective width 30 t, assumed).
 2. Company rules for plate thickness, stiffener spacing and profiles.
-3. **The bend rule (K-factor or bend table).** Now the design-basis table `bend_k_factors` (material, thickness, inner radius → K). The platform default K = 0.33 is an assumption, marked on every bent flat pattern; no flat pattern may be cut before a company table replaces it.
+3. **The bend rule** (`bend_k_factors`; K = 0.33 assumed, marked on every bent flat pattern; no flat pattern may be cut before a company table replaces it).
 4. Whether the screen plate's web dimension is inside or outside, and the hook blank length (ADR-0017).
-5. A source of section properties (G-1), and the earlier questions in section 4.
+5. The hopper-to-casing and nozzle-to-casing connection details and the interface tolerance (1 mm assumed).
 
 **Company data:** standard inspection door sizes, level instrument datasheets, which items are company standards (G-2).
-
-### Recommended next work (in order)
-
-1. ~~Report structural sizes as "not sized"~~ done 3 Dec (`design.structural_sizing`).
-2. ~~**Stable part identities under resizing**~~ done 3 Dec (grid-position names, ADR-0007 "Progress"). Still open: adding a column line or stiffener renumbers those after it; persistent identities belong to the Phase 2 EKM store.
-3. ~~Sub1008-1: baffles, flaps and the guide cross bar~~ done 4 Dec (builder 0.13.0). Still open: parts of other deliveries as referenced envelopes; the company's full screen field.
-4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
-5. ~~Company standards of the current process into the design basis~~ done 4 Dec. **Then the next rows of ADR-0019** (one at a time, each a general mechanism with an assumed platform default): section properties from the section dimensions (G-1); thickness and spacing selection tables; library size families for doors and instruments (G-2); load cases with a first calculation service (plate or stiffener bending).
-6. ~~The ESP-level record with the hopper-to-casing interface~~ first version done 4 Dec (ADR-0020); placement and the ESP general arrangement done 4 Dec (ADR-0022); next on it: repeated subsystems. ~~Then load cases with a first calculation service~~ done 4 Dec (ADR-0021). Library families (1 to 2), editor and engineering manager.
 
 ### Discussed on 1 Dec, not yet in an ADR
 
