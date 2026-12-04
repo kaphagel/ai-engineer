@@ -15,7 +15,7 @@ from uuid import UUID
 
 from iaiep.cad import members, sheet
 from iaiep.cad.placement import face_frame, place
-from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, Hole, Plate, Profile, Region, Tube
+from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, Hole, Plate, Profile, Region, Tube, Vec3
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, shell_from_sections
 from iaiep.designation import Aspect
 from iaiep.ekm.library import LibraryItem
@@ -315,6 +315,129 @@ def _bent_plate(element: Element, args: dict[str, Any], built: Built, ctx: membe
     )
 
 
+def _flat_plate(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
+    """One flat plate cut from an outline (a flat-pattern part with its own DXF). Arguments: name, description,
+    material, density_kg_m3, thickness_mm, outline_mm ([[x, y], …] in the plane through ``origin`` spanned by
+    ``x_axis`` and ``y_axis``; the thickness goes towards x_axis x y_axis); optional role (default "plate") and zone
+    (default: name)."""
+    x_axis, y_axis = _unit(_vec(args["x_axis"])), _unit(_vec(args["y_axis"]))
+    if abs(sum(a * b for a, b in zip(x_axis, y_axis, strict=True))) > 1e-6:
+        raise ValueError("x_axis and y_axis must be perpendicular")
+    origin, t = _vec(args["origin"]), float(args["thickness_mm"])
+    flat = [_vec2(q) for q in args["outline_mm"]]
+    if len(flat) < 3 or abs(_area2(flat)) < 1e-6:
+        raise ValueError("the outline needs at least 3 points enclosing an area")
+    n = _cross(x_axis, y_axis)
+    name = str(args["name"])
+    built.plates.append(
+        Plate(
+            name=name,
+            role=str(args.get("role", "plate")),
+            zone=str(args.get("zone", name)),
+            outline=[_local(origin, x_axis, y_axis, u, v) for u, v in flat],
+            extrude=(n[0] * t, n[1] * t, n[2] * t),
+            thickness_mm=t,
+            material=str(args["material"]),
+            density_kg_m3=float(args["density_kg_m3"]),
+            flat_pattern=True,
+            description=str(args["description"]),
+            sort_key=(len(built.plates), name),
+        )
+    )
+
+
+def _member(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
+    """One straight member of a catalogue section. Arguments: section (name in the record's [sections]), name,
+    description, mark_prefix, length_mm, and the section plane: origin, x_axis and y_axis (the member runs along
+    x_axis x y_axis); optional role (default "member"), zone (default: name), orientation of the section outline
+    (``members.section_outline``; default by kind: channel "web_up", angle "leg_on_plate", H section "centred"; a
+    tube or round bar is centred on the origin), and notches: [{u_mm (centre along the length: a number, a list, runs
+    or fills as for holes), width_mm (along the length), outline_mm (a convex polygon [[x, y], …] in the section
+    plane: the material inside it is cut away)}]."""
+    section_name = str(args["section"])
+    section = ctx.section(section_name)
+    x_axis, y_axis = _unit(_vec(args["x_axis"])), _unit(_vec(args["y_axis"]))
+    if abs(sum(a * b for a, b in zip(x_axis, y_axis, strict=True))) > 1e-6:
+        raise ValueError("x_axis and y_axis must be perpendicular")
+    direction = _cross(x_axis, y_axis)
+    origin, length, name = _vec(args["origin"]), float(args["length_mm"]), str(args["name"])
+    common: dict[str, Any] = {
+        "name": name,
+        "role": str(args.get("role", "member")),
+        "zone": str(args.get("zone", name)),
+        "section": members.bom_section(section_name, section),
+        "mark_prefix": str(args["mark_prefix"]),
+        "description": str(args["description"]),
+        "origin": origin,
+        "direction": direction,
+        "length_mm": length,
+    }
+    if section.kind in ("tube", "round_bar"):
+        if args.get("notches"):
+            raise ValueError(f"{name}: notches are supported on open sections only")
+        ctx.profiles.append(
+            Tube(
+                **common,
+                outer_diameter_mm=section.depth_mm,
+                wall_thickness_mm=section.web_thickness_mm,
+                solid=section.kind == "round_bar",
+            )
+        )
+        return
+    default = {"channel": "web_up", "angle": "leg_on_plate", "h_section": "centred"}[section.kind]
+    outline = members.section_outline(section, str(args.get("orientation", default)))
+    ctx.profiles.append(Profile(**common, outline=outline, x_axis=x_axis, y_axis=y_axis))
+    for notch in args.get("notches", []):
+        width, shape = float(notch["width_mm"]), [_vec2(q) for q in notch["outline_mm"]]
+        if not _convex(shape):
+            raise ValueError(f"{name}: a notch outline must be a convex polygon")
+        for u in _positions(notch["u_mm"]):
+            if not (u - width / 2 >= 0 and u + width / 2 <= length):
+                raise ValueError(f"{name}: notch at {u:g} mm is not within the length {length:g} mm")
+            start = u - width / 2
+            built.cuts.append(
+                Cut(
+                    target=name,
+                    outline=[
+                        tuple(
+                            c + d * start for c, d in zip(_local(origin, x_axis, y_axis, a, b), direction, strict=True)
+                        )
+                        for a, b in shape
+                    ],
+                    extrude=(direction[0] * width, direction[1] * width, direction[2] * width),
+                )
+            )
+
+
+def _local(origin: Vec3, x_axis: Vec3, y_axis: Vec3, u: float, v: float) -> Vec3:
+    return (
+        origin[0] + x_axis[0] * u + y_axis[0] * v,
+        origin[1] + x_axis[1] * u + y_axis[1] * v,
+        origin[2] + x_axis[2] * u + y_axis[2] * v,
+    )
+
+
+def _area2(points: list[tuple[float, float]]) -> float:
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1], strict=True)) / 2
+
+
+def _convex(points: list[tuple[float, float]]) -> bool:
+    if len(points) < 3 or abs(_area2(points)) < 1e-9:
+        return False
+    turns = [
+        (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        for a, b, c in zip(points, points[1:] + points[:1], points[2:] + points[:2], strict=True)
+    ]
+    return all(t >= -1e-9 for t in turns) or all(t <= 1e-9 for t in turns)
+
+
+def _unit(v: Vec3) -> Vec3:
+    n = math.sqrt(sum(c * c for c in v))
+    if n == 0:
+        raise ValueError("an axis must not be zero")
+    return v[0] / n, v[1] / n, v[2] / n
+
+
 def _host_values(host: Plate) -> dict[str, Value]:
     """The host plate's size on its flat pattern, for placement expressions: positions relative to the plate
     (``host.width_mm / 2``: centred; ``host.width_mm - 500``: 500 from the right edge) follow it when it is resized."""
@@ -397,7 +520,7 @@ def _cross(a: tuple[float, float, float], b: tuple[float, float, float]) -> tupl
     return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
 
 
-def _member(fn: Callable[[str, Mapping[str, Any], members.Context], None]) -> Capability:
+def _members(fn: Callable[[str, Mapping[str, Any], members.Context], None]) -> Capability:
     def run(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
         fn(element.id, args, ctx)
 
@@ -406,10 +529,12 @@ def _member(fn: Callable[[str, Mapping[str, Any], members.Context], None]) -> Ca
 
 CAPABILITIES: dict[str, Capability] = {
     "shell_from_sections": _shell,
-    "edge_members": _member(members.edge_members),
-    "face_pattern": _member(members.face_pattern),
-    "column_stubs": _member(members.column_stubs),
-    "wall_brackets": _member(members.wall_brackets),
-    "spans": _member(members.spans),
+    "edge_members": _members(members.edge_members),
+    "face_pattern": _members(members.face_pattern),
+    "column_stubs": _members(members.column_stubs),
+    "wall_brackets": _members(members.wall_brackets),
+    "spans": _members(members.spans),
     "bent_plate": _bent_plate,
+    "flat_plate": _flat_plate,
+    "member": _member,
 }

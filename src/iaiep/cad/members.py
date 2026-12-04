@@ -161,7 +161,7 @@ def _add_member(
             name=str(args["name"]).format(wall=panel.wall, tier=panel.tier, suffix=suffix),
             role=str(args["role"]),
             zone=panel.name,
-            section=_bom_section(section_name, section),
+            section=bom_section(section_name, section),
             mark_prefix=str(args["mark_prefix"]),
             description=str(args["description"]),
             zone_label=_zone_label(args, panel),
@@ -265,7 +265,7 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                             name=name if len(segments) == 1 else f"{name}-{j}",
                             role=str(args["role"]),
                             zone=panel.name,
-                            section=_bom_section(profile, section),
+                            section=bom_section(profile, section),
                             mark_prefix=str(args["mark_prefix"]),
                             description=str(args["description"]),
                             zone_label=_zone_label(args, panel),
@@ -378,7 +378,7 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                     name=str(args["name"]).format(tag=tag),
                     role=str(args["role"]),
                     zone=host.name,
-                    section=_bom_section(section_name, section),
+                    section=bom_section(section_name, section),
                     mark_prefix=str(args["mark_prefix"]),
                     description=str(args["description"]),
                     zone_label=_zone_label(args, host),
@@ -593,7 +593,7 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                 role=str(args["role"]),
                 zone=zone,
                 inside_allowed=True,
-                section=_bom_section(profile, section),
+                section=bom_section(profile, section),
                 mark_prefix=str(args["mark_prefix"]),
                 description=str(args["description"]),
                 origin=origin,
@@ -690,7 +690,7 @@ def section_outline(s: CatalogueSection, orientation: str) -> list[tuple[float, 
     raise ValueError(f"no {orientation} outline for a {s.kind} section")
 
 
-def _bom_section(name: str, s: CatalogueSection) -> Section:
+def bom_section(name: str, s: CatalogueSection) -> Section:
     return Section(name=name, designation=s.designation, material=s.material, mass_per_m_kg=s.mass_per_m_kg)
 
 

@@ -253,3 +253,73 @@ def test_a_slot_is_a_rounded_rectangle_that_must_lie_in_one_leg() -> None:
         _bent([80.0], [], [{"size_mm": (55, 28), "u_mm": 100, "v_mm": 70}])  # reaches past the bar's edge
     with pytest.raises(ValueError, match="either diameter_mm or size_mm"):
         Hole.model_validate({"u_mm": 0, "v_mm": 0})
+
+
+def _built(elements: list[dict[str, Any]], sections: dict[str, Any] | None = None) -> Any:
+    from iaiep.cad.build import build
+    from iaiep.ekm.model import EkmRecord
+
+    record = {
+        "schema_version": 2,
+        "uuid": "00000000-0000-4000-8000-0000000000aa",
+        "id": "parts",
+        "domain": "test",
+        "data_classification": "public",
+        "parameters": {},
+        "sections": sections or {},
+        "elements": [{"assembly": "A", **e} for e in elements],
+    }
+    return build(EkmRecord.model_validate(record))
+
+
+ANGLE = {
+    "kind": "angle",
+    "designation": "L60x60x6",
+    "standard": "test",
+    "material": "S235",
+    "depth_mm": 60,
+    "width_mm": 60,
+    "web_thickness_mm": 6,
+    "flange_thickness_mm": 6,
+    "mass_per_m_kg": 5.42,
+    "source": "test",
+}
+BAR = {"kind": "round_bar", "designation": "RD10", "standard": "test", "material": "S235", "depth_mm": 10,
+       "width_mm": 10, "mass_per_m_kg": 0.617, "source": "test"}  # fmt: skip
+
+
+def test_a_flat_plate_is_cut_from_its_outline_with_the_thickness_towards_x_cross_y() -> None:
+    trapezoid = [[-60, 0], [60, 0], [150, 400], [-150, 400]]
+    args = {"name": "Flap", "description": "Flap", "material": "S235", "density_kg_m3": 7850, "thickness_mm": 1.5,
+            "origin": [0, 0, -60], "x_axis": [1, 0, 0], "y_axis": [0, 0, -1], "outline_mm": trapezoid}  # fmt: skip
+    (flap,) = _built([{"id": "flap", "capability": "flat_plate", "args": args}]).plates
+    assert flap.flat_pattern and flap.extrude == pytest.approx((0, 1.5, 0))
+    assert box(flap) == pytest.approx((-150, 0, -460, 150, 1.5, -60))
+    assert volume(flap) == pytest.approx((120 + 300) / 2 * 400 * 1.5)
+    with pytest.raises(ValueError, match="enclosing an area"):
+        _built([{"id": "flap", "capability": "flat_plate", "args": {**args, "outline_mm": [[0, 0], [1, 0], [2, 0]]}}])
+
+
+def test_a_member_is_a_catalogue_section_and_its_notches_are_cut_and_counted_in_its_volume() -> None:
+    notch = {"width_mm": 15, "outline_mm": [[-10, 6], [10, 6], [10, 70], [-10, 70]],
+             "u_mm": {"start": 50, "pitch": 400, "count": 3}}  # fmt: skip
+    guide = {"name": "Guide", "section": "L60", "mark_prefix": "G", "description": "Guide", "length_mm": 1000,
+             "origin": [0, 40, 0], "x_axis": [0, 1, 0], "y_axis": [0, 0, 1], "notches": [notch]}  # fmt: skip
+    bar = {"name": "Bar", "section": "RD10", "mark_prefix": "B", "description": "Bar", "length_mm": 250,
+           "origin": [0, 0, 0], "x_axis": [0, 1, 0], "y_axis": [0, 0, 1]}  # fmt: skip
+    built = _built(
+        [{"id": "guide", "capability": "member", "args": guide}, {"id": "bar", "capability": "member", "args": bar}],
+        {"L60": ANGLE, "RD10": BAR},
+    )
+    angle, rod = built.profiles
+    assert angle.direction == pytest.approx((1, 0, 0)) and box(angle) == pytest.approx((0, 37, 0, 1000, 97, 60))
+    assert [c.target for c in built.cuts] == ["Guide"] * 3
+    # Each notch takes the upright leg above the lying one: 54 x 6 mm over 15 mm.
+    assert volume(angle, built.cuts) == pytest.approx((60 * 6 + 54 * 6) * 1000 - 3 * 54 * 6 * 15)
+    assert rod.solid and rod.outer_diameter_mm == 10 and volume(rod) == pytest.approx(math.pi * 25 * 250)
+    beyond = {**notch, "u_mm": 995}
+    with pytest.raises(ValueError, match="notch at 995 mm is not within the length"):
+        _built([{"id": "guide", "capability": "member", "args": {**guide, "notches": [beyond]}}], {"L60": ANGLE})
+    concave = {**notch, "outline_mm": [[0, 0], [10, 0], [5, 2], [10, 10], [0, 10]]}
+    with pytest.raises(ValueError, match="convex polygon"):
+        _built([{"id": "guide", "capability": "member", "args": {**guide, "notches": [concave]}}], {"L60": ANGLE})

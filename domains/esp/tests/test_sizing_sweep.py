@@ -34,6 +34,14 @@ def _set(**values: Any) -> Callable[[Params], None]:
     return change
 
 
+def _baffle_levels(levels: list[float]) -> Callable[[Params], None]:
+    def change(p: Params) -> None:
+        p["plate_length_mm"]["value"] = 1500
+        p["baffle_levels_mm"] = {"value": levels, "unit": "mm", "status": "specified", "source": "test"}
+
+    return change
+
+
 def _hopper_length(s: float) -> Callable[[Params], None]:
     def change(p: Params) -> None:
         top = p["top_length_outside_mm"]["value"] * s
@@ -103,6 +111,12 @@ VARIANTS = [
     pytest.param(SCREEN, True, _set(plate_count=2), None, id="screen-2-plates"),
     pytest.param(SCREEN, True, _set(plate_count=8), None, id="screen-8-plates"),
     pytest.param(SCREEN, True, _set(plate_length_mm=1500), None, id="screen-plates-1500"),
+    pytest.param(SCREEN, True, _set(baffle_rows=4), None, id="screen-4-baffle-rows"),
+    # Baffles a plate this short cannot carry: refused by a named rule, not built past the plate's top.
+    pytest.param(SCREEN, True, _set(plate_length_mm=1500, baffle_rows=1), None, id="screen-1500-1-row"),
+    pytest.param(
+        SCREEN, True, _baffle_levels([1000, 1400]), "rule:baffles-on-plates@0.1.0", id="screen-baffle-off-plate"
+    ),
 ]
 
 

@@ -49,6 +49,36 @@ suspension_thickness_mm = { value = 6, unit = "mm", status = "specified", source
 suspension_gap_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic: plate top to the underside of the suspension plate" }
 slot_size_mm = { value = [50, 28], unit = "mm", status = "specified", source = "synthetic: along the plate, across it" }
 slot_corner_radius_mm = { value = 1, unit = "mm", status = "specified", source = "synthetic" }
+# Baffles on the upstream face (-y) in rows; each a flat plate on two supports bent to a triangle (rules
+# baffle-support-diagonal, baffle-centre-*); the rows are evenly spaced over the plate (rule baffle-levels; give
+# baffle_levels_mm, the top of the supports' foot on the plate, to set them instead).
+baffle_rows = { value = 2, status = "specified", source = "synthetic" }
+baffle_width_mm = { value = 340, unit = "mm", status = "specified", source = "synthetic: across the plate" }
+baffle_height_mm = { value = 200, unit = "mm", status = "specified", source = "synthetic: along the 45° slope" }
+baffle_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
+baffle_support_offsets_mm = { value = [-110, 110], unit = "mm", status = "specified", source = "synthetic: from the plate centre" }
+baffle_support_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+baffle_support_width_mm = { value = 25, unit = "mm", status = "specified", source = "synthetic" }
+baffle_support_radius_mm = { value = 6, unit = "mm", status = "specified", source = "synthetic: inner bend radius" }
+baffle_support_foot_mm = { value = 30, unit = "mm", status = "specified", source = "synthetic: straight foot on the plate" }
+baffle_support_depth_mm = { value = 150, unit = "mm", status = "specified", source = "synthetic: straight bottom leg" }
+baffle_support_return_mm = { value = 35, unit = "mm", status = "specified", source = "synthetic: straight return on the plate" }
+# Flaps hang below the plates: a trapezoid plate with a round bar on its top edge, two hooks around the bar.
+flap_gap_mm = { value = 60, unit = "mm", status = "specified", source = "synthetic: plate bottom to the flap top" }
+flap_height_mm = { value = 400, unit = "mm", status = "specified", source = "synthetic" }
+flap_top_mm = { value = 120, unit = "mm", status = "specified", source = "synthetic: width at the top" }
+flap_bottom_mm = { value = 300, unit = "mm", status = "specified", source = "synthetic: width at the bottom" }
+flap_thickness_mm = { value = 1.5, unit = "mm", status = "specified", source = "synthetic" }
+flap_bar_length_mm = { value = 250, unit = "mm", status = "specified", source = "synthetic" }
+flap_hook_offsets_mm = { value = [-110, 110], unit = "mm", status = "specified", source = "synthetic: from the flap centre" }
+flap_hook_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
+flap_hook_width_mm = { value = 20, unit = "mm", status = "specified", source = "synthetic" }
+flap_hook_radius_mm = { value = 6.5, unit = "mm", status = "specified", source = "synthetic: inner radius, clear of the bar" }
+flap_hook_legs_mm = { value = [40, 20], unit = "mm", status = "specified", source = "synthetic: straight legs" }
+# Guide cross bar below the plates, downstream of the webs; the plates' flanges pass through notches in its upright leg.
+guide_offset_mm = { value = 40, unit = "mm", status = "specified", source = "synthetic: web face to the upright leg's centre" }
+guide_gap_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic: plate bottom to the top of the lying leg" }
+guide_notch_width_mm = { value = 24, unit = "mm", status = "specified", source = "synthetic: clear of the flanges" }
 
 # Screen plates side by side (one instance per web centre, "item"): channels as in screen_plate_synthetic.toml,
 # the web's outer face in the plane y = 0, flanges downstream (+y), running up along +z.
@@ -163,6 +193,217 @@ holes = [
     { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm + hook_centres_mm[1]", pitch = "=plate_pitch_mm", count = "=plate_count" },
   ] },
 ]
+
+# Baffles: one per plate and level (grid: x along the field, z up). Each with its two supports is a sub-assembly,
+# tack welded to the screen plate on site.
+[[elements]]
+id = "baffles"
+designations = { product = "-BF1" }
+capability = "flat_plate"
+each = "grid(linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count), baffle_levels_mm)"
+assembly = "Baffle-{i}"
+assembly_description = "Baffle with supports"
+
+[elements.args]
+name = "Baffle-{i}"
+role = "baffle"
+description = "Baffle"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=baffle_thickness_mm"
+# On the supports' diagonal, its thickness outwards (up and upstream).
+origin = "=[item[0], -baffle_centre_out_mm, item[1] + baffle_centre_rise_mm]"
+x_axis = [1, 0, 0]
+y_axis = "=[0, sqrt(0.5), sqrt(0.5)]"
+outline_mm = "=[[-baffle_width_mm / 2, -baffle_height_mm / 2], [baffle_width_mm / 2, -baffle_height_mm / 2], [baffle_width_mm / 2, baffle_height_mm / 2], [-baffle_width_mm / 2, baffle_height_mm / 2]]"
+
+[[elements]]
+id = "baffle_supports_left"
+designations = { product = "-BS1" }
+capability = "bent_plate"
+each = "grid(linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count), baffle_levels_mm)"
+assembly = "Baffle-{i}"
+
+[elements.args]
+name = "BaffleSupport-L{i}"
+role = "baffle support"
+description = "Baffle support"
+zone = "Baffle-{i}"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=baffle_support_thickness_mm"
+inner_radius_mm = "=baffle_support_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=baffle_support_width_mm"
+legs_mm = "=[baffle_support_foot_mm, baffle_support_depth_mm, baffle_support_diagonal_mm, baffle_support_return_mm]"
+bends_deg = [90, 135, -45]
+# The walk starts at the top of the foot on the plate face and runs down; thickness upstream; swept along -x.
+x_axis = [0, 0, -1]
+y_axis = [0, -1, 0]
+origin = "=[item[0] + baffle_support_offsets_mm[0] + baffle_support_width_mm / 2, 0, item[1]]"
+
+[[elements]]
+id = "baffle_supports_right"
+designations = { product = "-BS9" }
+capability = "bent_plate"
+each = "grid(linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count), baffle_levels_mm)"
+assembly = "Baffle-{i}"
+
+[elements.args]
+name = "BaffleSupport-R{i}"
+role = "baffle support"
+description = "Baffle support"
+zone = "Baffle-{i}"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=baffle_support_thickness_mm"
+inner_radius_mm = "=baffle_support_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=baffle_support_width_mm"
+legs_mm = "=[baffle_support_foot_mm, baffle_support_depth_mm, baffle_support_diagonal_mm, baffle_support_return_mm]"
+bends_deg = [90, 135, -45]
+x_axis = [0, 0, -1]
+y_axis = [0, -1, 0]
+origin = "=[item[0] + baffle_support_offsets_mm[1] + baffle_support_width_mm / 2, 0, item[1]]"
+
+# Flaps: one below each plate, in the plane of the webs, narrow at the top.
+[[elements]]
+id = "flaps"
+designations = { product = "-FL1" }
+capability = "flat_plate"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "Flap-{i}"
+assembly_description = "Flap"
+
+[elements.args]
+name = "Flap-{i}"
+role = "flap"
+description = "Flap"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=flap_thickness_mm"
+origin = "=[item, 0, -flap_gap_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 0, -1]
+outline_mm = "=[[-flap_top_mm / 2, 0], [flap_top_mm / 2, 0], [flap_bottom_mm / 2, flap_height_mm], [-flap_bottom_mm / 2, flap_height_mm]]"
+
+[[elements]]
+id = "flap_bars"
+designations = { product = "-RB1" }
+capability = "member"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "Flap-{i}"
+
+[elements.args]
+name = "FlapBar-{i}"
+role = "flap bar"
+section = "RD10"
+mark_prefix = "B"
+description = "Round bar"
+zone = "Flap-{i}"
+length_mm = "=flap_bar_length_mm"
+# On the flap's top edge, along +x.
+origin = "=[item - flap_bar_length_mm / 2, flap_thickness_mm / 2, -flap_gap_mm + 5]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+
+[[elements]]
+id = "flap_hooks_left"
+designations = { product = "-HK9" }
+capability = "bent_plate"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "Flap-{i}"
+
+[elements.args]
+name = "FlapHook-L{i}"
+role = "flap hook"
+description = "Flap hook"
+zone = "Flap-{i}"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=flap_hook_thickness_mm"
+inner_radius_mm = "=flap_hook_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=flap_hook_width_mm"
+legs_mm = "=flap_hook_legs_mm"
+bends_deg = [-180]
+# Down the downstream side, round under the bar (centred on its axis), up the upstream side; swept along +x.
+x_axis = [0, 0, -1]
+y_axis = [0, 1, 0]
+origin = "=[item + flap_hook_offsets_mm[0] - flap_hook_width_mm / 2, flap_thickness_mm / 2 + flap_hook_radius_mm, -flap_gap_mm + 5 + flap_hook_legs_mm[0]]"
+
+[[elements]]
+id = "flap_hooks_right"
+designations = { product = "-HK13" }
+capability = "bent_plate"
+each = "linspace(-(plate_count - 1) / 2 * plate_pitch_mm, (plate_count - 1) / 2 * plate_pitch_mm, plate_count)"
+assembly = "Flap-{i}"
+
+[elements.args]
+name = "FlapHook-R{i}"
+role = "flap hook"
+description = "Flap hook"
+zone = "Flap-{i}"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=flap_hook_thickness_mm"
+inner_radius_mm = "=flap_hook_radius_mm"
+k_factor = "=k_factor"
+length_mm = "=flap_hook_width_mm"
+legs_mm = "=flap_hook_legs_mm"
+bends_deg = [-180]
+x_axis = [0, 0, -1]
+y_axis = [0, 1, 0]
+origin = "=[item + flap_hook_offsets_mm[1] - flap_hook_width_mm / 2, flap_thickness_mm / 2 + flap_hook_radius_mm, -flap_gap_mm + 5 + flap_hook_legs_mm[0]]"
+
+# Guide cross bar: an angle below the plates (lying leg downstream, upright leg behind the webs), as long as the
+# suspension plate; its upright leg is notched where the plates' flanges pass through.
+[[elements]]
+id = "guide"
+designations = { product = "-GB1" }
+capability = "member"
+assembly = "GuideBar"
+assembly_description = "Guide cross bar"
+
+[elements.args]
+name = "GuideBar"
+role = "guide bar"
+section = "L60x60x6"
+mark_prefix = "G"
+description = "Guide cross bar"
+length_mm = "=suspension_length_mm"
+origin = "=[-suspension_length_mm / 2, guide_offset_mm, -guide_gap_mm - 6]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+notches = [
+  { width_mm = "=guide_notch_width_mm", outline_mm = [[-10, 6], [10, 6], [10, 70], [-10, 70]], u_mm = [
+    { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm - web_mm / 2", pitch = "=plate_pitch_mm", count = "=plate_count" },
+    { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm + web_mm / 2", pitch = "=plate_pitch_mm", count = "=plate_count" },
+  ] },
+]
+
+# Rolled sections (synthetic catalogue values, not checked).
+[sections.L60x60x6]
+kind = "angle"
+designation = "L60x60x6"
+standard = "EN 10056-1"
+material = "S235JR EN 10025-2"
+depth_mm = 60
+width_mm = 60
+web_thickness_mm = 6
+flange_thickness_mm = 6
+mass_per_m_kg = 5.42
+source = "synthetic catalogue value"
+
+[sections.RD10]
+kind = "round_bar"
+designation = "RD10"
+standard = "EN 10060"
+material = "S235JR EN 10025-2"
+depth_mm = 10
+width_mm = 10
+mass_per_m_kg = 0.617
+source = "synthetic catalogue value"
 
 [drawing]
 title = "INLET SCREEN"

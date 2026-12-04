@@ -49,6 +49,11 @@ def _sign(x: float) -> float:
     return math.copysign(1.0, x)
 
 
+def _grid(a: Sequence[Any], b: Sequence[Any]) -> list[list[Any]]:
+    """Every pair [x, y] of x in ``a`` and y in ``b``, row by row (for ``each`` over a grid of positions)."""
+    return [[x, y] for y in b for x in a]
+
+
 FUNCTIONS: dict[str, Callable[..., Any]] = {
     "abs": abs,
     "min": min,
@@ -72,6 +77,7 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "floor": _floor,
     "linspace": _linspace,
     "sign": _sign,
+    "grid": _grid,
 }
 CONSTANTS: dict[str, float] = {"pi": math.pi}
 

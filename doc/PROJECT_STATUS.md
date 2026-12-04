@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0; see "Where we left off"); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (170 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (176 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -16,7 +16,7 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
 
 - **Phases:** Phase 0 is complete (ADR-0009 to ADR-0013) and Phase 1, the virtual organisation, is built (ADR-0014). CAD work was brought forward from Phase 4.
 - **Hopper (Sub1003-1):** built as data with general capabilities: shell, beams, stiffeners, supports, bracing, doors and level indicators. Its drawing set has several sheets, sections and details, one drawing per sub-assembly, and a register.
-- **Inlet screen (Sub1008-1):** two slices built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md)): bent plates with holes and slots, repeated elements, a screen field.
+- **Inlet screen (Sub1008-1):** three slices built ([ADR-0017](adr/0017-bent-plates-and-hole-patterns.md)): bent plates with holes and slots, repeated elements, a screen field; baffles, flaps and a notched guide bar (flat plates from an outline, catalogue members with notches).
 - **Sizing flexibility:** a plan-level sweep of 30 resized variants passes. Structural sizing (thickness, profiles, stiffeners) is **not** covered; they are inputs.
 - **Experimental MCP server:** read-only and what-if, public data only ([ADR-0018](adr/0018-experimental-mcp-server.md)). It works in VS Code Copilot chat; verified on 1 Dec with `iaiep_compare_variant`.
 
@@ -61,7 +61,7 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
 
 1. ~~Report structural sizes as "not sized"~~ done 3 Dec (`design.structural_sizing`).
 2. ~~**Stable part identities under resizing**~~ done 3 Dec (grid-position names, ADR-0007 "Progress"). Still open: adding a column line or stiffener renumbers those after it; persistent identities belong to the Phase 2 EKM store.
-3. Sub1008-1: baffles, flaps and the guide cross bar; parts of other deliveries as referenced envelopes; the company's full screen field.
+3. ~~Sub1008-1: baffles, flaps and the guide cross bar~~ done 4 Dec (builder 0.13.0). Still open: parts of other deliveries as referenced envelopes; the company's full screen field.
 4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
 5. After the product owner's decisions: the ESP-level record (3 to 6 sessions), strength-rule mechanism (1 to 2), library families (1 to 2), editor and engineering manager.
 
@@ -91,6 +91,52 @@ The product owner paused the project on 1 Dec 2026. This section is the one-page
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (sessions 2026-12-03, afternoon, and 2026-12-04): Sub1008-1 third slice, done
+
+**Done:** Sub1008-1 baffles, flaps and guide cross bar (item 3 of "Recommended next work"), builder 0.13.0
+(worker template unchanged), recorded in [ADR-0017](adr/0017-bent-plates-and-hole-patterns.md) "Progress".
+
+**Built (general, no screen code):**
+
+- **Capability `flat_plate`** (`iaiep.cad.build._flat_plate`): a flat-pattern plate from a 2D outline in a frame
+  (origin, x_axis, y_axis; thickness towards x_axis × y_axis), so trapezoids and rectangles get their own DXF.
+- **Capability `member`** (`_member`): a straight member of a catalogue section (channel, angle, H, tube, round bar)
+  with optional `notches` (convex outline in the section plane, width along the member, positions as for holes),
+  written as prism cuts. The platform's volume of a notched member is computed independently
+  (`plan_geometry._notch_volume`, `clip_convex`).
+- **Round bars** in the section catalogue (`kind = "round_bar"`, thicknesses default to the radius; tube and bar need
+  depth = width).
+- **Expression function `grid(a, b)`** for `each` over rows and columns.
+- **Rule package `esp.screen-field` 0.2.0:** baffle support geometry (a strip bent to a closed triangle: diagonal,
+  baffle centre offset and rise, support top), evenly spaced `baffle_levels_mm` from `baffle_rows`, constraints
+  `baffle-on-diagonal` and `baffles-on-plates`. Rule tests pass.
+- **Designation policy draft:** placeholder codes BF, BS, FL, RB, GB added.
+- **Synthetic screen field** (`domains/esp/examples/inlet_screen_synthetic.toml`): 4 plates with 8 baffles (2 rows) on
+  16 supports, 4 flaps with a round bar and 2 hooks each, and a notched L60x60x6 guide bar. 54 parts, sub-assemblies
+  `Baffle-n`, `Flap-n`, `GuideBar`. Placement was checked independently: the baffle lies exactly on the supports'
+  diagonal, and the supports' foot and return lie on the web.
+- **Tests:** new capability tests (`tests/unit/test_capabilities.py`), screen test
+  (`test_baffles_flaps_and_the_guide_bar_are_data_on_general_capabilities`), and sweep variants for baffle rows and
+  baffles off a plate. **176 passed**; mypy passes.
+
+**FreeCAD run (worker, about 5 min):** the synthetic screen field gives **80 checks, 0 failed** (54 parts; sub-assemblies
+8 baffles, 4 flaps, 4 screen plates, 1 suspension plate, 1 guide cross bar). `model.no_interference` passes on all
+54 parts: the guide bar's notches clear the plates, and the flap hooks clear the bar and flaps. The integration test
+`test_synthetic_screen_field_end_to_end` now asserts the new roles, the renumbered plate marks (screen plate P3,
+suspension plate P5) and the delivery list.
+
+**Verified (4 Dec):** Ruff, formatting and mypy pass; 176 unit/domain/worker tests and 3 integration tests pass.
+
+**Reference readings (confidential, local session note only, never commit):** the company's flap, baffle and guide
+part drawings were read in this session (render with pymupdf to `/tmp`). The synthetic values are invented. A
+confidential reference record of these parts is not written yet. Not modelled yet:
+
+- the guide's 4 bent flat bars;
+- the slot in the reference flap hook.
+
+**Then:** referenced envelopes for parts of other deliveries; faster drawing export (ADR-0001 finding 20). The
+screen build already takes about 5 minutes.
 
 ## Where we left off (session 2026-12-03): not-sized report, stable part identities
 

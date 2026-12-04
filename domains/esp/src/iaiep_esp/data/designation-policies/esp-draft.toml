@@ -21,6 +21,11 @@ LI = "level indicator"
 GS = "gas distribution screen"
 SP = "screen plate"
 HK = "hook"
+BF = "baffle"
+BS = "baffle support"
+FL = "flap"
+RB = "round bar"
+GB = "guide bar"
 
 [codes.function]
 

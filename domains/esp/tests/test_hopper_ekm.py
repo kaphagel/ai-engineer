@@ -14,6 +14,7 @@ import pytest
 from iaiep.cad.build import build
 from iaiep.cad.cli import plan_for
 from iaiep.cad.plan import BentPlate, Plan, Plate, Profile, Tube
+from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.verification import verifier_for
 from iaiep.checks import CheckStatus
 from iaiep.ekm.model import EkmRecord, Status, derive
@@ -180,6 +181,35 @@ def test_an_element_repeated_with_each_numbers_its_parts_assemblies_and_designat
     assert len({p.uuid for p in built.parts}) == len(built.parts)
     bar = parts["SuspensionPlate"]
     assert isinstance(bar, BentPlate) and [h.size_mm for h in bar.holes] == [(50, 28)] * 8
+
+
+def test_baffles_flaps_and_the_guide_bar_are_data_on_general_capabilities() -> None:
+    """Inlet screen, third slice: baffles in a grid on triangle supports, flaps with a round bar and hooks below the
+    plates, a notched angle as guide bar. No screen code: flat_plate, bent_plate, member and the rules of the
+    package esp.screen-field."""
+    data = EkmRecord.compose(tomllib.loads((EXAMPLES / "inlet_screen_synthetic.toml").read_text()), CONTENT.patterns)
+    ekm, built = plan_for(data, CONTENT)
+    parts = {p.name: p for p in built.parts}
+    assert [n for n in parts if n.startswith("Baffle-")] == [f"Baffle-{i}" for i in range(1, 9)]  # 4 plates x 2 rows
+    assert parts["Baffle-6"].reference_designation == "-GS1-BF6"
+    assert {parts[f"BaffleSupport-{s}5"].assembly for s in "LR"} == {"Baffle-5"}
+    # The support's triangle closes: foot and return lie on the web's upstream face (y = 0), nothing passes it.
+    support = parts["BaffleSupport-L1"]
+    assert box(support)[4] == pytest.approx(0, abs=1e-9)
+    # The baffle lies on the supports' diagonal, its thickness outwards (up and upstream).
+    baffle = parts["Baffle-1"]
+    assert isinstance(baffle, Plate) and baffle.extrude == pytest.approx((0, -math.sqrt(0.5) * 2, math.sqrt(0.5) * 2))
+    assert box(baffle)[4] < 0  # upstream of the web
+    y0, z0 = -ekm.values()["baffle_centre_out_mm"], 1000 + ekm.values()["baffle_centre_rise_mm"]  # type: ignore[operator]
+    assert [(z - z0) - (y - y0) for _, y, z in baffle.outline] == pytest.approx([0] * 4, abs=1e-9)  # on the 45° line
+    assert ekm.parameters["baffle_support_diagonal_mm"].rule == "baffle-support-diagonal@0.1.0"
+    flap, rod = parts["Flap-2"], parts["FlapBar-2"]
+    assert isinstance(rod, Tube) and rod.solid and rod.assembly == flap.assembly == "Flap-2"
+    assert box(flap)[5] == pytest.approx(-60) and box(rod)[2] == pytest.approx(-60)  # the bar rests on the flap
+    guide = parts["GuideBar"]
+    assert isinstance(guide, Profile) and guide.length_mm == ekm.values()["suspension_length_mm"]
+    notches = [c for c in built.cuts if c.target == "GuideBar"]
+    assert len(notches) == 8 and volume(guide, built.cuts) < volume(guide)
 
 
 GOLDEN = Path(__file__).parent / "golden" / "hopper_plans.json"

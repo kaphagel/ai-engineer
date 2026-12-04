@@ -90,18 +90,34 @@ class Parameter(_Model):
 
 class Section(_Model):
     """A rolled section from a catalogue. The mass per metre is used for the BOM; the dimensions only shape the
-    3D model (nominal, no root radii)."""
+    3D model (nominal, no root radii). A round bar is solid: its thicknesses are its radius, and may be left out."""
 
-    kind: Literal["channel", "angle", "h_section", "tube"]
+    kind: Literal["channel", "angle", "h_section", "tube", "round_bar"]
     designation: str = Field(min_length=1)
     standard: str = Field(min_length=1)
     material: str = Field(min_length=1)
-    depth_mm: float = Field(gt=0)  # channel, H: web depth; angle: outstanding leg; tube: outside diameter
-    width_mm: float = Field(gt=0)  # channel, H: flange width; angle: leg on the plate; tube: outside diameter
+    depth_mm: float = Field(gt=0)  # channel, H: web depth; angle: outstanding leg; tube, bar: outside diameter
+    width_mm: float = Field(gt=0)  # channel, H: flange width; angle: leg on the plate; tube, bar: outside diameter
     web_thickness_mm: float = Field(gt=0)
     flange_thickness_mm: float = Field(gt=0)
     mass_per_m_kg: float = Field(gt=0)
     source: str = Field(min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _solid_bar(cls, data: Any) -> Any:
+        if isinstance(data, Mapping) and data.get("kind") == "round_bar" and "depth_mm" in data:
+            radius = float(data["depth_mm"]) / 2
+            return {"web_thickness_mm": radius, "flange_thickness_mm": radius, **data}
+        return data
+
+    @model_validator(mode="after")
+    def _round(self) -> Self:
+        if self.kind in ("tube", "round_bar") and self.depth_mm != self.width_mm:
+            raise ValueError(f"{self.designation}: a {self.kind} has one outside diameter (depth_mm = width_mm)")
+        if self.kind == "round_bar" and self.web_thickness_mm != self.depth_mm / 2:
+            raise ValueError(f"{self.designation}: a round bar is solid (thickness = radius)")
+        return self
 
 
 class Element(_Model):

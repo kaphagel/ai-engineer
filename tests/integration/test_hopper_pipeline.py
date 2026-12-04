@@ -68,16 +68,24 @@ SCREEN = EXAMPLE.parent / "inlet_screen_synthetic.toml"
 @pytest.mark.integration
 @pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
 def test_synthetic_screen_field_end_to_end(tmp_path: Path) -> None:
-    """Bent plates with holes and slots, repeated with "each" (ADR-0017): the solids' volumes (holes included) match
-    the plan, the hooks pass through the suspension plate's slots, each flat pattern has its holes, slots and bend
-    lines, and the identical plates share one sub-assembly drawing."""
+    """Bent plates with holes and slots, flat plates from an outline and notched members, repeated with "each"
+    (ADR-0017): the solids' volumes (holes and notches included) match the plan, the hooks pass through the
+    suspension plate's slots, the guide bar's notches clear the plates and the flap hooks clear the bar, each flat
+    pattern has its holes, slots and bend lines, and identical sub-assemblies share one drawing."""
     out = tmp_path / "screen"
     assert main([str(SCREEN), "--out", str(out)]) == 0
     checks = {c["id"]: c for c in json.loads((out / "report.json").read_text())["checks"]}
-    assert all(checks[f"model.{r}"]["status"] == "pass" for r in ("screen_plate", "hook", "suspension_plate"))
+    roles = ("screen_plate", "hook", "suspension_plate", "baffle_support", "flap_hook", "flap_bar", "guide_bar")
+    assert all(checks[f"model.{r}"]["status"] == "pass" for r in roles)
     assert checks["model.no_interference"]["status"] == "pass"
-    assert "70 holes, 2 bend lines" in checks["dxf.P1"]["detail"]
-    assert "8 openings or slots" in checks["dxf.P3"]["detail"]
+    assert "70 holes, 2 bend lines" in checks["dxf.P3"]["detail"]
+    assert "8 openings or slots" in checks["dxf.P5"]["detail"]
     assert checks["design.assumed_values"]["status"] == "pass_unapproved_criterion"  # the K-factor
     register = json.loads((out / "register.json").read_text())
-    assert [d["quantity"] for d in register["delivery_list"]] == [4, 1]
+    assert [(d["description"], d["quantity"]) for d in register["delivery_list"]] == [
+        ("Baffle", 8),
+        ("Flap", 4),
+        ("Screen plate", 4),
+        ("Suspension plate", 1),
+        ("Guide cross bar", 1),
+    ]

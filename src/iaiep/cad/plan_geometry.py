@@ -95,11 +95,66 @@ def volume(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[C
         )
         return (area_3d(part.outline) - holes) * extrude if isinstance(part, Plate) else area_3d(part.outline) * extrude
     if isinstance(part, Profile):
-        return polygon_area(part.outline) * part.length_mm
+        return polygon_area(part.outline) * part.length_mm - sum(
+            _notch_volume(part, c) for c in cuts if c.target == part.name and c.outline is not None
+        )
     r, t = part.outer_diameter_mm / 2, part.wall_thickness_mm
     if part.solid:
         return math.pi * r * r * part.length_mm
     return math.pi * (r * r - (r - t) ** 2) * part.length_mm
+
+
+def _notch_volume(part: Profile, cut: Cut) -> float:
+    """Material a prism cut along the member removes: the part of the section inside the cut's (convex) outline,
+    over the cut's length within the member. Prism cuts on members must run along the member."""
+    assert cut.outline is not None and cut.extrude is not None
+    d = _unit(part.direction)
+    width = math.sqrt(_dot(cut.extrude, cut.extrude))
+    if abs(abs(_dot(d, _unit(cut.extrude))) - 1) > 1e-9:
+        raise ValueError(f"cut of {part.name}: a prism cut on a member must run along the member")
+    x, y = _unit(part.x_axis), _unit(part.y_axis)
+    local = [_sub(q, part.origin) for q in cut.outline]
+    start = _dot(local[0], d) + min(0.0, _dot(cut.extrude, d))
+    along = max(0.0, min(start + width, part.length_mm) - max(start, 0.0))
+    shape = [(_dot(q, x), _dot(q, y)) for q in local]
+    return polygon_area(clip_convex(part.outline, shape)) * along
+
+
+def clip_convex(subject: Sequence[Point2], clip: Sequence[Point2]) -> list[Point2]:
+    """The part of polygon ``subject`` inside the convex polygon ``clip`` (Sutherland-Hodgman)."""
+    sign = 1.0 if _signed_area(clip) > 0 else -1.0
+    out = list(subject)
+    for a, b in zip(clip, [*clip[1:], clip[0]], strict=True):
+        if not out:
+            break
+
+        def inside(p: Point2, a: Point2 = a, b: Point2 = b) -> bool:
+            return sign * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) >= 0
+
+        def crossing(p: Point2, q: Point2, a: Point2 = a, b: Point2 = b) -> Point2:
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            fp = ex * (p[1] - a[1]) - ey * (p[0] - a[0])
+            fq = ex * (q[1] - a[1]) - ey * (q[0] - a[0])
+            k = fp / (fp - fq)
+            return p[0] + k * (q[0] - p[0]), p[1] + k * (q[1] - p[1])
+
+        source, out = out, []
+        for p, q in zip(source, [*source[1:], source[0]], strict=True):
+            if inside(q):
+                if not inside(p):
+                    out.append(crossing(p, q))
+                out.append(q)
+            elif inside(p):
+                out.append(crossing(p, q))
+    return out
+
+
+def _signed_area(points: Sequence[Point2]) -> float:
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, [*points[1:], points[0]], strict=True)) / 2
+
+
+def _sub(a: Vec3, b: Vec3) -> Vec3:
+    return a[0] - b[0], a[1] - b[1], a[2] - b[2]
 
 
 def mass_kg(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[Cut] = ()) -> float:

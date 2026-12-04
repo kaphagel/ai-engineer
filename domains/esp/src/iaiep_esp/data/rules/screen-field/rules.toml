@@ -1,9 +1,9 @@
 # Rule package: inlet gas distribution screen field (ADR-0017). Prototype draft rules, SYNTHETIC, not approved.
 schema_version = 1
 id = "esp.screen-field"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Screen field"
-description = "Sizes of a screen field that follow the number and spacing of its plates."
+description = "Sizes of a screen field that follow the number and spacing of its plates; baffle supports."
 source = "prototype draft rule (ADR-0017), synthetic"
 approved = false
 
@@ -21,3 +21,63 @@ id = "plates-under-suspension"
 type = "constraint"
 description = "The outer plates' flanges stay under the suspension plate."
 expression = "suspension_overhang_mm >= 0"
+
+# Baffle support: a strip bent to a closed triangle against the screen plate (walk: a foot down the plate, +90° out,
+# +135° back along a 45° diagonal, -45° into a return up the plate). The diagonal closes the triangle: the return's
+# far face lies on the plate. r is the inner bend radius, t the thickness, R = r + t the outer radius.
+[[rules]]
+id = "baffle-support-diagonal"
+type = "equation"
+description = "Straight length of the 45° diagonal that brings the return back onto the screen plate."
+output = "baffle_support_diagonal_mm"
+unit = "mm"
+expression = "sqrt(2) * ((baffle_support_radius_mm + baffle_support_thickness_mm) * (1 + 1 / sqrt(2)) + baffle_support_depth_mm - baffle_support_radius_mm * (1 - 1 / sqrt(2)) - baffle_support_thickness_mm)"
+tests = [{ given = { baffle_support_radius_mm = 6, baffle_support_thickness_mm = 5, baffle_support_depth_mm = 150 }, expect = 229.132034 }]
+
+[[rules]]
+id = "baffle-centre-out"
+type = "equation"
+description = "Distance of the middle of the diagonal's outer face from the screen plate (upstream)."
+output = "baffle_centre_out_mm"
+unit = "mm"
+expression = "(baffle_support_radius_mm + baffle_support_thickness_mm) * (1 + 1 / sqrt(2)) + baffle_support_depth_mm - baffle_support_diagonal_mm / (2 * sqrt(2))"
+tests = [{ given = { baffle_support_radius_mm = 6, baffle_support_thickness_mm = 5, baffle_support_depth_mm = 150, baffle_support_diagonal_mm = 229.132034 }, expect = 87.767767 }]
+
+[[rules]]
+id = "baffle-centre-rise"
+type = "equation"
+description = "Height of the middle of the diagonal's outer face above the top of the support's foot."
+output = "baffle_centre_rise_mm"
+unit = "mm"
+expression = "baffle_support_diagonal_mm / (2 * sqrt(2)) - baffle_support_foot_mm + (baffle_support_radius_mm + baffle_support_thickness_mm) / sqrt(2)"
+tests = [{ given = { baffle_support_radius_mm = 6, baffle_support_thickness_mm = 5, baffle_support_foot_mm = 30, baffle_support_diagonal_mm = 229.132034 }, expect = 58.788582 }]
+
+[[rules]]
+id = "baffle-on-diagonal"
+type = "constraint"
+description = "The baffle plate lies on the straight part of the supports' diagonal."
+expression = "baffle_height_mm <= baffle_support_diagonal_mm"
+
+[[rules]]
+id = "baffle-levels"
+type = "equation"
+description = "Baffle rows evenly spaced over the plate length (levels of the top of the supports' foot)."
+output = "baffle_levels_mm"
+unit = "mm"
+expression = "linspace(0, plate_length_mm, baffle_rows + 2)[1:-1]"
+tests = [{ given = { plate_length_mm = 3000, baffle_rows = 2 }, expect = [1000, 2000] }]
+
+[[rules]]
+id = "baffle-support-top"
+type = "equation"
+description = "Height of the top of a baffle support's return above the top of its foot."
+output = "baffle_support_top_mm"
+unit = "mm"
+expression = "baffle_support_diagonal_mm / sqrt(2) - baffle_support_foot_mm + (2 * baffle_support_radius_mm + baffle_support_thickness_mm) / sqrt(2) + baffle_support_return_mm"
+tests = [{ given = { baffle_support_radius_mm = 6, baffle_support_thickness_mm = 5, baffle_support_foot_mm = 30, baffle_support_return_mm = 35, baffle_support_diagonal_mm = 229.132034 }, expect = 179.041631 }]
+
+[[rules]]
+id = "baffles-on-plates"
+type = "constraint"
+description = "Every baffle support lies on its screen plate, from its bottom leg to the top of its return."
+expression = "min(baffle_levels_mm) - baffle_support_foot_mm - baffle_support_radius_mm - baffle_support_thickness_mm >= 0 and max(baffle_levels_mm) + baffle_support_top_mm <= plate_length_mm"
