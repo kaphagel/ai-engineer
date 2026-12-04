@@ -51,3 +51,32 @@ description = "Largest difference between matching dimensions of two subsystems 
 unit = "mm"
 value = 1
 source = "assumed fit-up tolerance for welded or bolted steel interfaces, company value open (E-03)"
+
+# Structural checks (ADR-0021). The loads are per project (design_pressure_kpa, design_vacuum_kpa in the record or
+# its system); these are the method's values. Company design code and factors open (E-02, E-03).
+[values.steel_yield_strength_mpa]
+description = "Nominal yield strength by material and largest element thickness (rows: material, thickness_mm, MPa)"
+columns = ["material", "thickness_mm", "yield_strength_mpa"]
+value = [
+  ["S235*", [0, 16], 235],
+  ["S275*", [0, 16], 275],
+  ["S355*", [0, 16], 355],
+]
+source = "the grade's nominal yield strength for thin elements; thicker elements and other grades need a company table"
+
+[values.steel_elastic_modulus_mpa]
+description = "Elastic modulus of structural steel"
+unit = "MPa"
+value = 210000
+status = "specified"
+source = "material property of structural steel"
+
+[values.steel_partial_factor]
+description = "Partial factor on the yield strength for stress checks"
+value = 1.0
+source = "assumed until the company's design code is given (E-03)"
+
+[values.stiffener_effective_width_factor]
+description = "Width of wall plate acting with a stiffener, as a multiple of the plate thickness"
+value = 30
+source = "assumed rule of thumb for plate acting with a stiffener; company method open (E-02)"

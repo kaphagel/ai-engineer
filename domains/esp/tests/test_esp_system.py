@@ -10,6 +10,7 @@ import pytest
 
 from iaiep.cad import cli as build_cli
 from iaiep.cad.cli import plan_for
+from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
 from iaiep.ekm.model import read_record
 from iaiep_esp.content import esp_content
@@ -87,3 +88,28 @@ def test_the_written_subsystem_records_build_as_resolved(tmp_path: Path) -> None
     ekm, plan = plan_for(content.compose(read_record(tmp_path / "records" / "casing.json")), content)
     assert ekm.parameters["casing_width_mm"].value == 3790
     assert plan.parts and (tmp_path / "system.md").is_file()
+
+
+def test_the_esp_load_checks_the_wall_stiffeners_of_its_subsystems(tmp_path: Path) -> None:
+    """ADR-0021: the project load comes from the ESP; without one a wall is NOT CHECKED, never passed."""
+    content = esp_content()
+
+    def structure(path: Path, sid: str) -> Any:
+        sub = resolve_system(path).subsystems[sid]
+        ekm, plan = plan_for(content.compose(sub.data), content)
+        return stiffener_checks(ekm, plan, content.bases)[0]
+
+    ok = structure(ESP, "casing")
+    assert ok.status.value == "pass_unapproved_criterion" and "governing" in ok.detail
+    assert "NOT CHECKED (outside the method's validity)" in ok.detail  # the short stub beside a door
+
+    def higher(data: dict[str, Any]) -> None:
+        data["parameters"]["design_pressure_kpa"]["value"] = 8
+
+    high = structure(variant(tmp_path, higher), "casing")
+    assert high.failed and "utilisation above 1" in high.detail
+
+    standalone = tomllib.loads((EXAMPLES / "casing_wall_synthetic.toml").read_text(encoding="utf-8"))
+    ekm, plan = plan_for(content.compose(standalone), content)
+    alone = stiffener_checks(ekm, plan, content.bases)[0]
+    assert alone.status.value == "pass_unapproved_criterion" and alone.detail.startswith("NOT CHECKED")

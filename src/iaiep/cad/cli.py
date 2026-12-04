@@ -32,6 +32,7 @@ from iaiep.cad.drawing_def import drawing_definition
 from iaiep.cad.plan import Plan
 from iaiep.cad.register import drawing_register, register_markdown
 from iaiep.cad.report import assembly_markdown, section_text
+from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.verification import DomainVerification, verifier_for
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
@@ -118,6 +119,8 @@ def main(argv: list[str] | None = None) -> int:
     checks += rule_checks(ekm, evaluation, content.packages, domain.measured or None)
     checks += domain.checks
     checks.append(designation_check(ekm, content.policies))
+    structure_check, structure = stiffener_checks(ekm, plan, content.bases)
+    checks.append(structure_check)
     (args.out / "ekm.json").write_text(ekm.model_dump_json(indent=2), encoding="utf-8")
     (args.out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
     report = {
@@ -139,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         "geometry_signature": run.result.get("geometry_signature", {}).get("sha256"),
         "connection_overlaps": run.result.get("measurements", {}).get("connection_overlaps", []),
         "domain": domain.report,
+        "structure": structure,
     }
     register = drawing_register(ekm, plan, run.result, run.files_sha256)
     (args.out / "register.json").write_text(json.dumps(register, indent=2), encoding="utf-8")
@@ -199,6 +203,7 @@ def _markdown(
         f"{len(report['connection_overlaps'])} connections (listed in report.json, not counted as errors).",
         "",
         *domain.markdown,
+        *_structure_markdown(report["structure"]),
         *assembly_markdown(result),
         "## Parts list (all parts)",
         "",
@@ -216,6 +221,39 @@ def _markdown(
         "",
     ]
     return "\n".join(lines)
+
+
+def _structure_markdown(structure: dict[str, Any]) -> list[str]:
+    rows = [r for r in structure.get("stiffeners", []) if "utilisation" in r or r.get("status") == "not checked"]
+    if not rows:
+        return []
+    load = structure["load"]
+    governing: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        if r["panel"] not in governing or r.get("utilisation", -1) > governing[r["panel"]].get("utilisation", -1):
+            governing[r["panel"]] = r
+    return [
+        "## Structure: wall stiffeners",
+        "",
+        f"- Method: {structure['service']} (NOT APPROVED): {structure['method']}",
+        f"- Validity: {structure['validity']}",
+        f"- Load: {load['name']} = {load['pressure_kpa']:g} kPa ({load['status']}, {load['source']})",
+        "- Design basis: "
+        + "; ".join(f"{n} = {v['value']} ({v['status']}, {v['file']})" for n, v in structure["design_basis"].items()),
+        "",
+        "| Panel | Governing stiffener | Section | Span mm | Tributary mm | Stress MPa | Utilisation | L/deflection |",
+        "|:---|:---|:---|:---|:---|:---|:---|:---|",
+        *[
+            f"| {p} | {r['stiffener']} | {r['section']} | {r['span_mm']:.0f} | {r['tributary_width_mm']:.0f} | "
+            + (
+                f"{r['stress_mpa']:.0f} | {r['utilisation']:.2f} | {r['span_to_deflection']:.0f} |"
+                if "utilisation" in r
+                else f"not checked: {r['note']} | | |"
+            )
+            for p, r in sorted(governing.items())
+        ],
+        "",
+    ]
 
 
 def _short(value: Any) -> str:

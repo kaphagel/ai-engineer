@@ -112,6 +112,12 @@ report; `--build` builds every subsystem:
 uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
 ```
 
+**Structural check** ([ADR-0021](doc/adr/0021-calculation-services.md)): every build checks the wall stiffeners on
+the built plan with the calculation service `iaiep.stiffener-bending` (versioned, tested, with a stated validity),
+against the project load `design_pressure_kpa` / `design_vacuum_kpa` of the record or its system; section properties
+come from the stiffener's outline, the method's values from the design basis. A record without a load is reported
+NOT CHECKED. The synthetic ESP gives a synthetic 3 kPa.
+
 **Experimental MCP server** ([ADR-0018](doc/adr/0018-experimental-mcp-server.md)): read-only and what-if tools on
 the public example records (list content, validate a record, explain a value, plan summary, compare a variant), answered
 by the rules and the plan builder without FreeCAD. VS Code starts it from `.vscode/mcp.json`; ask the assistant, for

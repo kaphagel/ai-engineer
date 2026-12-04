@@ -19,16 +19,19 @@ field_length_mm = { value = 7990, unit = "mm", status = "specified", source = "s
 field_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
 casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing wall height above the hopper" }
 casing_plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+# Project loads (ADR-0021): from the customer's specification (TSD); the walls' stiffeners are checked against them.
+design_pressure_kpa = { value = 3, unit = "kPa", status = "specified", source = "synthetic: internal overpressure" }
+design_vacuum_kpa = { value = 3, unit = "kPa", status = "specified", source = "synthetic: internal underpressure" }
 
 [[subsystems]]
 id = "hopper"
 record = "hopper_synthetic.toml"
-drives = { top_length_outside_mm = "=hopper_top_length_outside_mm", top_width_outside_mm = "=hopper_top_width_outside_mm" }
+drives = { top_length_outside_mm = "=hopper_top_length_outside_mm", top_width_outside_mm = "=hopper_top_width_outside_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
 
 [[subsystems]]
 id = "casing"
 record = "casing_wall_synthetic.toml"
-drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm" }
+drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
 
 # The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
 # constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.

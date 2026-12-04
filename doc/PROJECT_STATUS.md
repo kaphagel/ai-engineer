@@ -1,6 +1,6 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-04, evening (step 2: system records, ADR-0020: the ESP record drives the hopper and the casing, interface hopper-to-casing checked; see "Where we left off"); 2026-12-04, late afternoon (company standards of the current process moved to the design basis, 42 ESP values, geometry unchanged; see "Where we left off"); 2026-12-04, afternoon (design basis, ADR-0019: the bend rule first); 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
+**Last updated:** 2026-12-04, night (step 3: calculation services and the first structural check, wall stiffeners, ADR-0021; see "Where we left off"); 2026-12-04, evening (step 2: system records, ADR-0020: the ESP record drives the hopper and the casing, interface hopper-to-casing checked; see "Where we left off"); 2026-12-04, late afternoon (company standards of the current process moved to the design basis, 42 ESP values, geometry unchanged; see "Where we left off"); 2026-12-04, afternoon (design basis, ADR-0019: the bend rule first); 2026-12-04 (Sub1008-1 third slice done: baffles, flaps, guide bar, builder 0.13.0); 2026-12-03, afternoon (Sub1008-1 third slice started); 2026-12-03 (resumed: structural sizing reported as "not sized"; part identities survive a resize, builder 0.12.0, new reference geometry signature `355e7a2c…`; see "Where we left off"); 2026-12-01, paused by the product owner (see "Project paused: read this first"); 2026-12-01, later (experimental MCP server, read-only and what-if, ADR-0018; waiting for the product owner's try-out; see "Where we left off"); 2026-12-01 (sizing flexibility: analysis and the first four changes; a sizing sweep test; questions for the ESP-level record, strength rules and library families; see "Where we left off"); 2026-11-30, night (Sub1008-1 second slice: slots, repeated elements, a screen field; drawing export of large perforated assemblies is slow, ADR-0001 finding 20; see "Where we left off"); 2026-11-30, evening (next subsystem started: Sub1008-1 inlet screen, first slice built: bent plates and hole patterns, ADR-0017; the bend rule is an open assumption); 2026-11-30, afternoon (plan step 2.1 completed: sections, details and several sheets; level indicator modelled incompletely, fix next; see "Where we left off"); 2026-11-30 (plan steps 1 and 2.0 done: the hopper is an EKM record built by `iaiep-build`; one PDF per drawing scope, nested sub-assemblies and the drawing register, ADR-0016 progress); 2026-11-29, evening (product-owner decision: CAD drawing set brought forward from Phase 4; hopper restructure started; ADR-0015 sub-assemblies and ADR-0016 drawing profile; before that the same day: Phase 1 built, ADR-0014; Phase 0 complete, ADR-0009 to ADR-0013; KKS confirmed as company practice; gaps G-1 to G-10 recorded; 2026-11-28: v4.0 adopted as the only governing document, ADR-0008)
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov; plan below); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The earlier feasibility work (requirement-analysis runner, TSD importer) stays frozen until Phase 3; the CAD pipeline (hopper, worker, rules, library) is active again. All tests pass (181 unit/domain/worker tests including the sizing sweep and the MCP server, 3 integration); the reference hopper runs with 132 checks and the synthetic hopper with 134, all 0 failed. Since 3 Dec every build has one more check (`design.structural_sizing`), so the casing and screen counts below are one higher than recorded at the pause.
 
@@ -68,7 +68,7 @@ reported. Done so far: the bend rule; the other rows of ADR-0019's table follow.
 3. ~~Sub1008-1: baffles, flaps and the guide cross bar~~ done 4 Dec (builder 0.13.0). Still open: parts of other deliveries as referenced envelopes; the company's full screen field.
 4. Faster drawing export for large perforated assemblies ([ADR-0001](adr/0001-freecad-headless-execution.md), finding 20).
 5. ~~Company standards of the current process into the design basis~~ done 4 Dec. **Then the next rows of ADR-0019** (one at a time, each a general mechanism with an assumed platform default): section properties from the section dimensions (G-1); thickness and spacing selection tables; library size families for doors and instruments (G-2); load cases with a first calculation service (plate or stiffener bending).
-6. ~~The ESP-level record with the hopper-to-casing interface~~ first version done 4 Dec (ADR-0020); next on it: placement and an ESP general arrangement, repeated subsystems. Then load cases with a first calculation service (1 to 2), library families (1 to 2), editor and engineering manager.
+6. ~~The ESP-level record with the hopper-to-casing interface~~ first version done 4 Dec (ADR-0020); next on it: placement and an ESP general arrangement, repeated subsystems. ~~Then load cases with a first calculation service~~ done 4 Dec (ADR-0021). Library families (1 to 2), editor and engineering manager.
 
 ### Discussed on 1 Dec, not yet in an ADR
 
@@ -96,6 +96,30 @@ reported. Done so far: the bend rule; the other rows of ADR-0019's table follow.
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (session 2026-12-04, night): step 3, calculation services and the stiffener check
+
+**Built ([ADR-0021](adr/0021-calculation-services.md)):**
+
+- `iaiep.calc`: calculation services (ID, version, method, validity, inputs and outputs with units, approval; inputs
+  outside the validity raise `OutsideValidity`), section properties from any outline (G-1, partly), and the first
+  service `iaiep.stiffener-bending@0.1.0` (stiffener with attached plate, simply supported, uniform pressure).
+- Check `structure.stiffeners` in every build (`iaiep.cad.structure`): stiffeners found on their panels in the plan,
+  tributary width and span measured; NOT CHECKED without a project load; fail above utilisation 1; otherwise
+  `pass_unapproved_criterion` with the governing stiffener; a "Structure" section in `report.md`.
+- Loads `design_pressure_kpa` / `design_vacuum_kpa` are project values (record or system), not company defaults: with
+  an assumed 5 kPa the conservative method put a real reference design slightly over yield. Method values in the
+  platform design basis: yield by grade (up to 16 mm), elastic modulus, partial factor 1.0 and effective width 30 t
+  (assumed).
+- The synthetic ESP gives 3 kPa (synthetic) and drives it into the hopper and the casing: hopper governing
+  utilisation 0.41, casing 0.53, one casing stub beside a door NOT CHECKED (too short for beam theory).
+- Plates between stiffeners are not checked (they need a large-deflection method); dust load, buckling and sizing
+  are open (ADR-0021 "Not yet").
+- Tests: `tests/unit/test_calc.py` (hand calculation, outline properties, validity) and an ESP test (load from the
+  ESP, fail at 8 kPa, NOT CHECKED without a load). 190 passed.
+
+**Next (recommended):** placement of the subsystems and an ESP general arrangement (ADR-0020 "Not yet"), or the
+next structural pieces (dust load on hopper walls, a plate method, sizing). Every build now has one more check.
 
 ## Where we left off (session 2026-12-04, evening): step 2, the ESP-level record
 
@@ -648,6 +672,7 @@ Both runs currently give **77 checks, 0 failed**. The 12-variant flexibility swe
 | [adr/0016-drawing-profile.md](adr/0016-drawing-profile.md) | IAIEP drawing profile: ISO sheet, view, dimension and weld-symbol (ISO 2553) conventions; what the drawing set still needs. |
 | [adr/0017-bent-plates-and-hole-patterns.md](adr/0017-bent-plates-and-hole-patterns.md) | Bent plates, holes and slots, repeated elements; the open bend rule (K-factor). |
 | [adr/0018-experimental-mcp-server.md](adr/0018-experimental-mcp-server.md) | Experimental read-only MCP server: tools, public data only, conditions for a full server. |
+| [adr/0021-calculation-services.md](adr/0021-calculation-services.md) | Calculation services and the first structural check: wall stiffeners against the project load. |
 | [adr/0020-system-records.md](adr/0020-system-records.md) | System records: an ESP record drives its subsystems and checks their interfaces (G-4). |
 | [adr/0019-design-basis.md](adr/0019-design-basis.md) | Design basis: open engineering values (bend rule, later tables, load cases) as layered data that company files replace. |
 | [adr/0007-edm-rules-library-generative-hopper.md](adr/0007-edm-rules-library-generative-hopper.md) | Design model (now EKM record), rules as data, component library, general capabilities. |
@@ -793,7 +818,7 @@ Answers to the product owner's questions of 29 Nov: what exists, what is missing
 
 | # | Gap | Today | v4 basis | Phase |
 |:---|:---|:---|:---|:---|
-| G-1 | **Shared catalogue of rolled sections and materials** | Sections (UPN160, L75x50x6, …) and materials are written into every input set or record again (`[profiles.*]`, `[sections.*]`) | §10.4 (controlled property definitions), AD-10 | 2 (with the EKM store) |
+| G-1 | **Shared catalogue of rolled sections and materials** | Sections (UPN160, L75x50x6, …) and materials are written into every input set or record again (`[profiles.*]`, `[sections.*]`); since 4 Dec section properties are computed from the section outline (ADR-0021), so no property table is needed | §10.4 (controlled property definitions), AD-10 | 2 (with the EKM store) |
 | G-2 | **Platform-wide component library and parametric families** | Library items (doors, level nozzles) are per domain package and of fixed size; a different size is another item | AD-10, §13 (domain packs) | 2 (decide where libraries live, ADR); families in 4 |
 | G-3 | **Links to standards clauses and structured provenance** | Rules carry a free-text `source`; materials such as EN 10025 are text, not linked entries; only 1 of 67 hopper parameters links to its requirement in a followable form (ADR-0012) | §5.2, §10.3, §11.3 | 2 (EKM relationships), with the standards register (P0-5) |
 | G-4 | **Subsystem interfaces and explicit dependencies** | **Partly closed 4 Dec (ADR-0020):** a system record drives shared sizes into its subsystems and checks their interfaces (`interfaces_with`); first interface hopper to casing. Still open: placement and an ESP GA, repeated subsystems, `constrained_by`/`validated_by`, element-to-element dependencies only by name (ADR-0012) | §5.2, §7.2, SysML v2 interfaces (§6.1) | 2 (EKM, P0-1/P0-4 results); used in 3 |
