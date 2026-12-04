@@ -248,6 +248,9 @@ class Assembly(_Model):
     uuid: UUID
     description: str = Field(min_length=1)
     parent: str | None = None
+    # A sub-assembly with its own drawing elsewhere (a subsystem in a system's arrangement, ADR-0022): the parts
+    # list refers to that drawing number instead of numbering a new one.
+    drawing_number: str | None = None
 
 
 class View(_Model):
@@ -319,6 +322,8 @@ class DrawingDefinition(_Model):
     assembly_document_type: str = "Assembly drawing"  # the drawings of the sub-assemblies (ADR-0016 D-15)
     sections: list[SectionView] = []
     details: list[DetailView] = []
+    # False: only the general arrangement, no drawing per sub-assembly (a system's arrangement, ADR-0022).
+    assembly_drawings: bool = True
 
     @model_validator(mode="after")
     def _views(self) -> Self:

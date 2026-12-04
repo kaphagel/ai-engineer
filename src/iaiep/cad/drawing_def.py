@@ -164,8 +164,15 @@ def _point(expression: str, env: Mapping[str, Value]) -> tuple[float, float, flo
 
 
 def _format(text: str, env: Mapping[str, Any]) -> str:
-    """str.format with plain names only (no attribute or index access)."""
+    """str.format with parameter names only (no attribute or index access); a dotted name such as
+    ``hopper.height_mm`` is a parameter name (a subsystem's value, ADR-0022)."""
+    names = {}
     for _, field, _, _ in string.Formatter().parse(text):
-        if field is not None and not field.isidentifier():
-            raise ValueError(f"note {text!r}: only plain names are allowed in {{}}")
-    return text.format_map(env)
+        if field is None:
+            continue
+        if not all(part.isidentifier() for part in field.split(".")):
+            raise ValueError(f"note {text!r}: only parameter names are allowed in {{}}")
+        names[field] = field.replace(".", "__")
+    for dotted, plain in names.items():
+        text = text.replace("{" + dotted, "{" + plain)
+    return text.format_map({names.get(k, k): v for k, v in env.items()} | {p: env[d] for d, p in names.items()})

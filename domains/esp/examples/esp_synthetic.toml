@@ -3,6 +3,9 @@
 # its subsystems share and drives them into the subsystem records; the interface checks that the hopper top meets
 # the casing bottom on the subsystems' final values.
 #
+# Each subsystem is placed in the ESP's frame (ADR-0022); with --build the ESP is also built as one model with its
+# general arrangement drawing, whose parts list refers to the subsystems' own drawings.
+#
 #   uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic [--build]
 schema_version = 2
 uuid = "17b4236d-eaea-4904-b789-29081d293308"
@@ -27,11 +30,13 @@ design_vacuum_kpa = { value = 3, unit = "kPa", status = "specified", source = "s
 id = "hopper"
 record = "hopper_synthetic.toml"
 drives = { top_length_outside_mm = "=hopper_top_length_outside_mm", top_width_outside_mm = "=hopper_top_width_outside_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
+placement = { origin_mm = [0, 0, 0] }  # the ESP's frame is the hopper's: centred in plan, z = 0 at the outlet
 
 [[subsystems]]
 id = "casing"
 record = "casing_wall_synthetic.toml"
 drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
+placement = { origin_mm = "=[0, 0, hopper.height_mm]" }  # the casing walls stand on the hopper top
 
 # The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
 # constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.
@@ -44,3 +49,63 @@ constraints = [
   "abs(hopper.top_width_outside_mm - (casing.casing_width_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
 ]
 source = "synthetic interface assumption (ADR-0020, G-4); the company's hopper-to-casing detail is open (E-02)"
+
+[drawing]
+title = "ESP GENERAL ARRANGEMENT"
+supplementary_title_1 = "Synthetic example"
+drawing_number = "P0000-ESP-0001"
+revision_index = "A"
+date_of_issue = "2026-12-04"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"
+
+# The ESP general arrangement (ADR-0022): overall sizes and the hopper-to-casing interface level. Values of a
+# subsystem are written with its ID as prefix.
+[drawing_layout]
+document_type = "General arrangement drawing"
+
+[[drawing_layout.dimensions]]
+name = "overall_length"
+kind = "DistanceX"
+view = "top"
+a = "[-hopper.top_length_outside_mm / 2, hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
+b = "[hopper.top_length_outside_mm / 2, hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
+expected = "hopper.top_length_outside_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "overall_width"
+kind = "DistanceY"
+view = "top"
+a = "[hopper.top_length_outside_mm / 2, -hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
+b = "[hopper.top_length_outside_mm / 2, hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
+expected = "hopper.top_width_outside_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "interface_level"
+kind = "DistanceY"
+view = "front"
+a = "[hopper.slot_length_inside_mm / 2, -hopper.slot_width_inside_mm / 2, 0]"
+b = "[hopper.top_length_outside_mm / 2, -hopper.top_width_outside_mm / 2, hopper.height_mm]"
+expected = "hopper.height_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "overall_height"
+kind = "DistanceY"
+view = "front"
+a = "[hopper.slot_length_inside_mm / 2, -hopper.slot_width_inside_mm / 2, 0]"
+b = "[hopper.top_length_outside_mm / 2, -hopper.top_width_outside_mm / 2, hopper.height_mm + casing_height_mm]"
+expected = "hopper.height_mm + casing_height_mm"
+row = 1
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. THE SUBSYSTEMS ARE SHOWN ON THEIR OWN DRAWINGS (PARTS LIST)."
+
+[[drawing_layout.notes]]
+text = "HOPPER TOP TO CASING BOTTOM AT +{hopper.height_mm:g} mm (INTERFACE HOPPER-CASING, SYNTHETIC)."
+
+[[drawing_layout.notes]]
+text = "DESIGN PRESSURE {design_pressure_kpa:g} kPa, VACUUM {design_vacuum_kpa:g} kPa."

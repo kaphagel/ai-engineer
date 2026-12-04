@@ -185,14 +185,25 @@ class Relationship(_Model):
     detail: str | None = None
 
 
+class SubsystemPlacement(_Model):
+    """Where a subsystem's own frame lies in the system's frame (ADR-0022): its origin, and a rotation about the
+    vertical axis. Values or ``=expressions`` on the system's values and the subsystems' final values
+    (``hopper.height_mm``)."""
+
+    origin_mm: Any = [0, 0, 0]
+    rotation_deg: Any = 0
+
+
 class Subsystem(_Model):
     """A subsystem of a system record (ADR-0020): another EKM record, named by its file relative to the system
     record. ``drives`` gives the values the system sets in it (a value, or ``=expression`` on the system's values);
-    they replace the subsystem record's own values of the same name."""
+    they replace the subsystem record's own values of the same name. ``placement`` puts it into the system's frame
+    for the system's general arrangement (ADR-0022)."""
 
     id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     record: str = Field(min_length=1)
     drives: dict[str, Any] = {}
+    placement: SubsystemPlacement | None = None
 
 
 class Interface(_Model):
@@ -348,6 +359,8 @@ class EkmRecord(_Model):
             errors.append("subsystem IDs must be unique")
         for s in self.subsystems:
             _check_args(s.drives, errors, f"subsystem {s.id}")
+            if s.placement is not None:
+                _check_args(s.placement.model_dump(), errors, f"subsystem {s.id} placement")
         for i in self.interfaces:
             unknown = [s for s in i.between if s not in subsystems]
             if unknown:

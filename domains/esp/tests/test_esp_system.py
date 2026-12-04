@@ -9,7 +9,9 @@ from typing import Any
 import pytest
 
 from iaiep.cad import cli as build_cli
+from iaiep.cad.arrangement import Placement, arrangement_plan, move_part
 from iaiep.cad.cli import plan_for
+from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
 from iaiep.ekm.model import read_record
@@ -113,3 +115,37 @@ def test_the_esp_load_checks_the_wall_stiffeners_of_its_subsystems(tmp_path: Pat
     ekm, plan = plan_for(content.compose(standalone), content)
     alone = stiffener_checks(ekm, plan, content.bases)[0]
     assert alone.status.value == "pass_unapproved_criterion" and alone.detail.startswith("NOT CHECKED")
+
+
+def test_a_placement_moves_a_part_rigidly() -> None:
+    """ADR-0022: rotation about the vertical axis, then the origin; a part keeps its shape and volume."""
+    m = Placement((100.0, 0.0, 50.0), 90.0)
+    assert m.point((1.0, 0.0, 0.0)) == pytest.approx((100.0, 1.0, 50.0))
+    assert m.vector((0.0, 1.0, 0.0)) == pytest.approx((-1.0, 0.0, 0.0))
+    content = esp_content()
+    _, plan = plan_for(content.compose(tomllib.loads((EXAMPLES / "casing_wall_synthetic.toml").read_text())), content)
+    panel = next(p for p in plan.parts if p.role == "panel")
+    moved = move_part(panel, m, lambda n: f"casing-{n}")
+    assert moved.name == f"casing-{panel.name}" and volume(moved) == pytest.approx(volume(panel))
+    x0, y0, z0, x1, y1, z1 = box(panel)
+    assert box(moved) == pytest.approx((100 - y1, x0, z0 + 50, 100 - y0, x1, z1 + 50))
+
+
+def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsystems() -> None:
+    result = resolve_system(ESP)
+    record, plan = arrangement_plan(result.system, {sid: (s.ekm, s.content) for sid, s in result.subsystems.items()})
+    top = {a.id: a.drawing_number for a in plan.assemblies if a.parent is None}
+    assert top == {"hopper": "P0000-HOP-0001", "casing": "P0000-CAS-0001"}
+    assert all(p.assembly for p in plan.parts if p.op != "bought_in")
+    height = float(result.subsystems["hopper"].ekm.parameters["height_mm"].value)  # type: ignore[arg-type]
+    casing = [box(p) for p in plan.parts if p.name.startswith("casing-") and p.role == "panel"]
+    assert min(b[2] for b in casing) == pytest.approx(height)
+    # The hopper sits at the ESP's origin: its parts are where its own plan has them.
+    content = esp_content()
+    _, alone = plan_for(content.compose(result.subsystems["hopper"].data), content)
+    assert box(next(p for p in plan.parts if p.name == f"hopper-{alone.parts[0].name}")) == pytest.approx(
+        box(alone.parts[0])
+    )
+    assert not plan.drawing.assembly_drawings
+    assert [d.expected_mm for d in plan.drawing.dimensions] == pytest.approx([8000, 3800, height, height + 6000])
+    assert "+4200 mm" in plan.drawing.notes[2] and record.parameters["hopper.height_mm"].value == height

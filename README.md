@@ -106,7 +106,9 @@ uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml \
 **System records** ([ADR-0020](doc/adr/0020-system-records.md)): an ESP-level record holds the sizes its subsystems
 share, drives them into the subsystem records and checks the interfaces between them on the subsystems' final values
 (first interface: hopper top to casing bottom). `iaiep-system` writes the driven subsystem records and a system
-report; `--build` builds every subsystem:
+report; `--build` builds every subsystem. With placements (ADR-0022) the subsystems are also merged into one model of
+the ESP with its general arrangement drawing, whose parts list refers to the subsystems' own drawings
+(`arrangement/`):
 
 ```bash
 uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build

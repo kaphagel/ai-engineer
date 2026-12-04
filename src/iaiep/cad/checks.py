@@ -343,7 +343,9 @@ def register_checks(
 ) -> list[CheckResult]:
     """One general arrangement for the record and one drawing per sub-assembly item, every sub-assembly in exactly
     one drawing, unique numbers, every PDF present (ADR-0016 D-15, D-16); each drawing's parts list shows the drawing
-    numbers of its scope's direct sub-assemblies, recomputed from the plan."""
+    numbers of its scope's direct sub-assemblies, recomputed from the plan. A sub-assembly with its own drawing
+    number (a subsystem in a system's arrangement, ADR-0022) is drawn elsewhere, with everything nested in it: it is
+    in none of these drawings."""
     src = "drawings vs plan"
     problems = []
     ga = [d for d in drawings if d["scope"] == "record"]
@@ -354,7 +356,12 @@ def register_checks(
     if len(numbers) != len(set(numbers)):
         problems.append("drawing numbers are not unique")
     covered = Counter(a for d in drawings if d["scope"] != "record" for a in d["assemblies"])
-    problems += [f"{a.id} is in {covered[a.id]} drawings" for a in plan.assemblies if covered[a.id] != 1]
+    elsewhere = drawn_elsewhere(plan)
+    problems += [
+        f"{a.id} is in {covered[a.id]} drawings"
+        for a in plan.assemblies
+        if covered[a.id] != (0 if a.id in elsewhere else 1)
+    ]
     item_number = {a: item["drawing_number"] for item in listed["items"] for a in item["assemblies"]}
     for d in drawings:
         if d["scope"] != "record" and (
@@ -363,9 +370,10 @@ def register_checks(
             problems.append(f"{d['number']}: scope {d['scope']} does not match its sub-assembly item")
     problems += [f"{d['pdf']} missing" for d in drawings if not (out_dir / d["pdf"]).is_file()]
     children = expected_children(plan, listed)
+    known = set(numbers) | {a.drawing_number for a in plan.assemblies if a.drawing_number}
     wrong = []
     for d in drawings:
-        shown = {n for n in d["parts_list"] if n in set(numbers) or n.startswith("? (")}
+        shown = {n for n in d["parts_list"] if n in known or n.startswith("? (")}
         want = children.get(_scope(d), set())
         if shown != want:
             wrong.append(f"{d['number']}: shows {sorted(shown)}, direct sub-assemblies {sorted(want)}")
@@ -376,7 +384,8 @@ def register_checks(
             bool(drawings) and not problems,
             "; ".join(problems)
             or f"{len(drawings)} drawings: 1 general arrangement, {len(drawings) - 1} sub-assembly drawings covering "
-            f"{len(plan.assemblies)} sub-assemblies once each",
+            f"{len(plan.assemblies) - len(elsewhere)} sub-assemblies once each"
+            + (f"; {len(elsewhere)} drawn elsewhere" if elsewhere else ""),
             src,
         ),
         _check(
@@ -386,6 +395,20 @@ def register_checks(
             src,
         ),
     ]
+
+
+def drawn_elsewhere(plan: Plan) -> set[str]:
+    """Sub-assemblies with their own drawing number, and everything nested in them."""
+    parent = {a.id: a.parent for a in plan.assemblies}
+    own = {a.id for a in plan.assemblies if a.drawing_number}
+    found = set()
+    for a in parent:
+        p: str | None = a
+        while p is not None and p not in own:
+            p = parent.get(p)
+        if p is not None:
+            found.add(a)
+    return found
 
 
 def _scope(drawing: Mapping[str, Any]) -> str | None:

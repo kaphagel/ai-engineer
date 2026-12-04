@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 
 V = App.Vector
 
@@ -494,7 +494,7 @@ def _assemblies(plan, bom, drawing_number):
                 "item": n,
                 "mark": f"A{n}",
                 "description": members[0]["description"],
-                "drawing_number": f"{drawing_number}-A{n}",
+                "drawing_number": members[0].get("drawing_number") or f"{drawing_number}-A{n}",
                 "assemblies": [a["id"] for a in members],
                 "assembly_uuids": [a["uuid"] for a in members],
                 "parents": [parent[a["id"]] for a in members],
@@ -631,6 +631,8 @@ def _make_drawings(doc, parts, plan, bom, assemblies, m):
         }
     ]
 
+    if not definition.get("assembly_drawings", True):
+        return drawings  # their drawings are made elsewhere (a system's arrangement, ADR-0022)
     parent_number = {}
     for a in assemblies["items"]:
         for c in a["children"]:

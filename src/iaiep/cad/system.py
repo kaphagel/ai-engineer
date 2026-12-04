@@ -11,7 +11,10 @@ Each interface constraint is then evaluated on the system's values and the subsy
 rules), so an interface also catches a subsystem that does not follow the system.
 
 Writes ``records/<subsystem>.json`` (the subsystem record with the driven values, buildable by ``iaiep-build``),
-``system.json`` and ``system.md``; with ``--build`` it builds every subsystem into ``<subsystem>/``.
+``system.json`` and ``system.md``; with ``--build`` it builds every subsystem into ``<subsystem>/``. When the
+subsystems have placements, it also writes the system's general arrangement plan (``arrangement/plan.json``,
+ADR-0022), and with ``--build`` builds it: one model of the whole system and its general arrangement drawing, checked
+with the generic model checks (``arrangement.*``).
 Exit code: 0 all checks passed, 1 a check or a subsystem build failed, 2 the system could not be resolved.
 """
 
@@ -27,7 +30,11 @@ from typing import Any
 from pydantic import ValidationError
 
 from iaiep.cad import cli as build_cli
-from iaiep.cad.checks import designation_check
+from iaiep.cad.arrangement import arrangement_plan
+from iaiep.cad.checks import designation_check, run_checks
+from iaiep.cad.plan import Plan
+from iaiep.cad.register import drawing_register, register_markdown
+from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep.ekm.content import Content
 from iaiep.ekm.model import (
@@ -63,6 +70,7 @@ class SubsystemResult:
     ekm: EkmRecord  # composed and derived
     evaluation: Evaluation
     driven: list[Driven]
+    content: Content
 
 
 @dataclass
@@ -105,7 +113,7 @@ def resolve_system(path: Path, extra: Mapping[str, Iterable[Path]] | None = None
             ekm, sub_evaluation = derive(c.compose(sub_data), c.packages)
         except (ValueError, ValidationError) as exc:
             raise ValueError(f"subsystem {sub.id} ({sub.record}): {exc}") from exc
-        subsystems[sub.id] = SubsystemResult(sub, sub_path, sub_data, ekm, sub_evaluation, driven)
+        subsystems[sub.id] = SubsystemResult(sub, sub_path, sub_data, ekm, sub_evaluation, driven, c)
 
     result = SystemResult(system, evaluation, subsystems)
     result.checks = [
@@ -219,10 +227,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Invalid system: {exc}", file=sys.stderr)
         return 2
 
+    arrangement: tuple[EkmRecord, Plan] | None = None
+    if any(s.placement is not None for s in result.system.subsystems):
+        try:
+            arrangement = arrangement_plan(
+                result.system, {sid: (s.ekm, s.content) for sid, s in result.subsystems.items()}
+            )
+        except (ValueError, ValidationError) as exc:
+            print(f"Invalid arrangement: {exc}", file=sys.stderr)
+            return 2
+
     records = args.out / "records"
     records.mkdir(parents=True, exist_ok=True)
     for sid, sub in result.subsystems.items():
         (records / f"{sid}.json").write_text(json.dumps(sub.data, indent=2), encoding="utf-8")
+    arrangement_dir = args.out / "arrangement"
+    if arrangement is not None:
+        arrangement_dir.mkdir(parents=True, exist_ok=True)
+        (arrangement_dir / "plan.json").write_text(arrangement[1].model_dump_json(indent=2), encoding="utf-8")
 
     builds: dict[str, int] = {}
     if args.build:
@@ -231,6 +253,13 @@ def main(argv: list[str] | None = None) -> int:
         for sid in result.subsystems:
             print(f"Building {sid} ...")
             builds[sid] = build_cli.main([str(records / f"{sid}.json"), "--out", str(args.out / sid), *passthrough])
+        if arrangement is not None:
+            print("Building the arrangement ...")
+            try:
+                result.checks += build_arrangement(*arrangement, arrangement_dir)
+            except WorkerError as exc:
+                print(f"CAD worker error (arrangement): {exc}", file=sys.stderr)
+                builds["arrangement"] = 2
 
     report = _report(result, args.system, builds)
     (args.out / "system.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
@@ -243,6 +272,30 @@ def main(argv: list[str] | None = None) -> int:
         if code != 0:
             print(f"  BUILD {sid}: exit code {code}")
     return 1 if failed or any(code != 0 for code in builds.values()) else 0
+
+
+def build_arrangement(record: EkmRecord, plan: Plan, out: Path) -> list[CheckResult]:
+    """Build the arrangement plan with the worker; the generic model checks, prefixed ``arrangement.``."""
+    job = {
+        "schema_version": build_cli.JOB_SCHEMA_VERSION,
+        "template": build_cli.WORKER_TEMPLATE,
+        "plan": plan.model_dump(mode="json"),
+    }
+    run = run_job(job, out, WorkerSettings.from_env())
+    checks = run_checks(plan, run.result, out)
+    (out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
+    register = drawing_register(record, plan, run.result, run.files_sha256)
+    (out / "register.json").write_text(json.dumps(register, indent=2), encoding="utf-8")
+    (out / "register.md").write_text(register_markdown(register), encoding="utf-8")
+    report = {
+        "generator": plan.generator,
+        "worker_template": build_cli.WORKER_TEMPLATE,
+        "geometry_signature": run.result.get("geometry_signature", {}).get("sha256"),
+        "files_sha256": run.files_sha256,
+        "checks": [c.model_dump(mode="json") for c in checks],
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return [c.model_copy(update={"id": f"arrangement.{c.id}"}) for c in checks]
 
 
 def _report(result: SystemResult, path: Path, builds: Mapping[str, int]) -> dict[str, Any]:

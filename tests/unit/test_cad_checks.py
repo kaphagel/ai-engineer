@@ -366,6 +366,33 @@ def test_every_sub_assembly_has_one_drawing_whose_parts_list_shows_its_direct_ch
     assert failed(register_checks(plan, listed, wrong, tmp_path)) == ["drawing.register", "drawing.parts_lists"]
 
 
+def test_a_sub_assembly_with_its_own_drawing_number_is_drawn_elsewhere(
+    casing: tuple[EkmRecord, Any, Plan], tmp_path: Path
+) -> None:
+    """ADR-0022: a subsystem in a system's arrangement keeps its own drawing; with everything nested in it, it is in
+    none of the arrangement's drawings, and the general arrangement's parts list shows its number."""
+    plan = nested(casing[2])
+    outer = next(a for a in plan.assemblies if a.parent is None)
+    plan = plan.model_copy(
+        update={
+            "assemblies": [
+                a.model_copy(update={"drawing_number": "SUB-1"}) if a is outer else a for a in plan.assemblies
+            ]
+        }
+    )
+    _, listed = listed_nested(plan)
+    for item in listed["items"]:
+        if outer.id in item["assemblies"]:
+            item["drawing_number"] = "SUB-1"
+    ga = drawings_for(plan, listed)[0] | {"parts_list": ["SUB-1", "-", "-"]}
+    (tmp_path / ga["pdf"]).write_bytes(b"%PDF")
+    assert failed(register_checks(plan, listed, [ga], tmp_path)) == []
+    drawn_again = [ga, *drawings_for(plan, listed)[1:]]  # the subsystem's sub-assemblies drawn here as well
+    for d in drawn_again:
+        (tmp_path / d["pdf"]).write_bytes(b"%PDF")
+    assert failed(register_checks(plan, listed, drawn_again, tmp_path)) == ["drawing.register"]
+
+
 def test_the_delivery_list_holds_the_delivered_pieces_and_each_drawing_its_part_uuids(
     casing: tuple[EkmRecord, Any, Plan],
 ) -> None:
