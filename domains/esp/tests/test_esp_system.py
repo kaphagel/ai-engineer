@@ -50,6 +50,7 @@ def test_the_esp_drives_its_subsystems_and_the_interface_holds() -> None:
     assert [(r.source, r.target) for r in result.system.derived_relationships() if r.kind == "interfaces_with"] == [
         ("hopper", "casing"),
         ("inlet", "casing"),
+        ("casing", "roof"),
         ("casing", "outlet"),
     ]
 
@@ -145,6 +146,7 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
         "casing": "P0000-CAS-0001",
         "inlet": "P0000-INZ-0001",
         "outlet": "P0000-ONZ-0001",
+        "roof": "P0000-ROF-0001",
     }
     assert all(p.assembly for p in plan.parts if p.op != "bought_in")
     height = float(result.subsystems["hopper"].ekm.parameters["height_mm"].value)  # type: ignore[arg-type]
@@ -244,3 +246,30 @@ def test_the_inlet_transition_is_two_developed_plates_on_the_box_with_a_bolted_r
     holes = Counter(c.target for c in plan.cuts if c.outline is not None and c.target.startswith("Flange-"))
     assert holes == {"Flange-1": 12, "Flange-2": 12}
     assert len([p for p in plan.parts if p.name.startswith("Strut-")]) == 4
+
+
+def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_openings_and_doors() -> None:
+    """ADR-0024: panels in strips and sections from the rules; a beam on every panel edge that has a section; cross
+    channels at the pitch but none near a suspension or a door; each suspension opening cut through the panel and its
+    support plate."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "casing_roof_synthetic.toml").read_text(encoding="utf-8"))
+    _, plan = plan_for(content.compose(data), content)
+    panels = {p.name: box(p) for p in plan.parts if p.role == "panel"}
+    assert sorted(panels) == sorted(f"Roof{s}{k}" for s in ("Right", "Middle", "Left") for k in "AB")
+    assert min(b[0] for b in panels.values()) == pytest.approx(-4000) and max(b[4] for b in panels.values()) == 1900
+    beams = [p for p in plan.parts if p.role == "beam"]
+    assert len(beams) == 10  # two edges on each side strip, one on the middle strip, in two sections
+    # Along x: the suspensions on the side strips (400 mm clear), the doors on the middle strip (700 mm clear).
+    keep_clear = {
+        "RoofRight": [(-2000, 400), (2660, 400)],
+        "RoofLeft": [(-2000, 400), (2660, 400)],
+        "RoofMiddle": [(-1350, 700), (2660, 700)],
+    }
+    crosses = [p for p in plan.parts if p.name.startswith("Cross-")]
+    assert crosses
+    for c in crosses:
+        x = box(c)[3]  # the channel's web runs from its origin towards -x
+        assert all(abs(x - px) > d for px, d in keep_clear[c.zone.rstrip("AB")])
+    holes = Counter(c.target for c in plan.cuts if c.outline is not None)
+    assert holes["Support-1"] == 1 and holes["RoofRightA"] == 1 and holes["RoofMiddleA"] == 1  # opening, door

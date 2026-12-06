@@ -1,0 +1,130 @@
+# Design pattern (ADR-0024): casing hot roof, following the form of the reference hot roof. A flat roof of 5 mm plate
+# panels on the casing walls, in strips across the casing and sections along the gas flow; each panel carries beams
+# along its long edges (a section per edge and strip) and cross channels at a pitch, kept clear of the high-voltage
+# suspension points (a support plate with an opening through it and the panel) and the roof doors.
+# Record frame: x along the gas flow, y across, z = 0 at the roof plates' underside (the casing walls' top), centred.
+id = "esp.casing-roof"
+version = "0.1.0"
+description = "Casing hot roof: stiffened plate panels with suspension openings and roof doors"
+rule_packages = ["esp.casing-roof"]
+
+[[elements]]
+id = "panels"
+designations = { product = "-PN1" }
+capability = "flat_plate"
+assembly = "{zone}"
+each = "roof_panels_mm"
+
+[elements.args]
+name = "=item[4]"
+role = "panel"
+origin = "=[item[0], item[1], 0]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+outline_mm = "=[[0, 0], [item[2], 0], [item[2], item[3]], [0, item[3]]]"
+thickness_mm = "=plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Roof panel"
+
+[[elements]]
+id = "support_plates"
+designations = { product = "-SU1" }
+capability = "flat_plate"
+assembly = "{zone}"
+each = "roof_suspensions_mm"
+
+[elements.args]
+name = "Support-{i}"
+zone = "=item[2]"
+role = "support plate"
+origin = "=[item[0] - roof_support_plate_mm / 2, item[1] - roof_support_plate_mm / 2, plate_thickness_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+outline_mm = "=[[0, 0], [roof_support_plate_mm, 0], [roof_support_plate_mm, roof_support_plate_mm], [0, roof_support_plate_mm]]"
+thickness_mm = "=roof_support_plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Suspension support plate"
+
+[[elements]]
+id = "suspension_openings"
+capability = "openings"
+assembly = "{zone}"
+each = "roof_suspensions_mm"
+
+[elements.args]
+targets = ["=item[2]", "Support-{i}"]
+centre_mm = "=[item[0], item[1], 0]"
+through_mm = 200
+diameter_mm = "=roof_suspension_opening_mm"
+
+[[elements]]
+id = "edge_beams"
+designations = { product = "-BM1" }
+capability = "member"
+assembly = "{zone}"
+each = "roof_edge_beams_mm"
+sequence = 3
+
+[elements.args]
+section = "=item[3]"
+name = "Beam-{i}"
+zone = "=item[4]"
+role = "beam"
+mark_prefix = "B"
+description = "Roof edge beam"
+orientation = "leg_on_plate"
+origin = "=[item[0], item[1], plate_thickness_mm]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+length_mm = "=item[2]"
+
+[[elements]]
+id = "cross_members"
+designations = { product = "-ST1" }
+capability = "member"
+assembly = "{zone}"
+each = "roof_cross_members_mm"
+sequence = 4
+
+[elements.args]
+section = "=roof_cross_section"
+name = "Cross-{i}"
+zone = "=item[3]"
+role = "stiffener"
+mark_prefix = "S"
+description = "Roof cross channel"
+orientation = "leg_on_plate"
+origin = "=[item[0], item[1], plate_thickness_mm]"
+x_axis = [-1, 0, 0]
+y_axis = [0, 0, 1]
+length_mm = "=item[2]"
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "roof_length"
+kind = "DistanceX"
+view = "top"
+a = "[-roof_length_mm / 2, -roof_width_mm / 2, 0]"
+b = "[roof_length_mm / 2, -roof_width_mm / 2, 0]"
+expected = "roof_length_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "roof_width"
+kind = "DistanceY"
+view = "top"
+a = "[roof_length_mm / 2, -roof_width_mm / 2, 0]"
+b = "[roof_length_mm / 2, roof_width_mm / 2, 0]"
+expected = "roof_width_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. PLATES T={plate_thickness_mm:g} {material}. ROOF ON THE CASING WALLS' TOP (z = 0)."
+
+[[drawing_layout.notes]]
+text = "SUSPENSION OPENINGS {roof_suspension_opening_mm:g} mm WITH SUPPORT PLATES {roof_support_plate_mm:g} x {roof_support_plate_mm:g} x {roof_support_plate_thickness_mm:g} mm."

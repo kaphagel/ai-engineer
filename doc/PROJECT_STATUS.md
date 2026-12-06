@@ -1,12 +1,12 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-06, nozzles finished (ADR-0023 slices A-C) and faster drawing export (ADR-0001 finding 21); the casing hot roof is next. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-06, nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A (ADR-0024); reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 202 unit/domain/worker tests and 3 integration tests.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 203 unit/domain/worker tests and 3 integration tests.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, then continue with the casing hot roof (Sub1002-2).
+> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, and `doc/adr/0024-casing-hot-roof.md`, then continue with "Next work" below.
 
 ## Resume here (2026-12-06)
 
@@ -20,10 +20,11 @@ One-page summary; the session sections below have the details.
   - casing walls: rows, beams, stiffeners, doors; ends open inside an ESP (`casing_closed_ends`);
   - inlet screen (Sub1008-1, ADR-0017): bent plates, holes and slots, baffles, flaps, guide bar;
   - outlet nozzle (Sub1014-2, ADR-0023): truncated pyramid of stiffened panels with a flange frame and hip angles, built in a local frame along the gas flow;
-  - **inlet nozzle** (Sub1014-1, ADR-0023): chamber with a profiled outer wall, flares, roof and box seat, stiffener rings, corner posts, door; round-to-rectangle transition of two developed (folded) plates with a bolted ring flange.
+  - inlet nozzle (Sub1014-1, ADR-0023): chamber with a profiled outer wall, flares, roof and box seat, stiffener rings, corner posts, door; round-to-rectangle transition of two developed (folded) plates with a bolted ring flange;
+  - **casing hot roof** (Sub1002-2, ADR-0024): plate panels in strips and sections, edge beams, cross channels, suspension openings with support plates, roof doors.
 - **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
-- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing and both nozzles, checks the interfaces `hopper-casing`, `inlet-casing` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
-  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 7 minutes; 110 system checks, 0 failed).
+- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing, both nozzles and the hot roof, checks the interfaces `hopper-casing`, `inlet-casing`, `casing-roof` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
+  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 8.5 minutes; 117 system checks, 0 failed).
 - **Drawing export** (ADR-0001 finding 21): the export reuses the views FreeCAD computes when it opens the model, checked against signatures from the headless phase; about 40 % faster, PDFs unchanged.
 - **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
 - **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
@@ -31,8 +32,21 @@ One-page summary; the session sections below have the details.
 ### Before you start again
 
 1. **Push or back up.** `main` is several commits ahead of `origin/main` (from `d25cc21`: ESP general arrangement, nozzles, faster export). They were scanned for confidential content when committed; scan again before pushing.
-2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, **outlet and inlet nozzles**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
-3. **Check the environment:**
+2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, outlet and inlet nozzles, **casing hot roof**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
+3. **Reading reference drawings** (local only, outputs in `/tmp`, never committed): PDFs with `uv run --with pymupdf`
+   (render, page text, parts lists); **DWG files too** (product owner, 6 Dec), converted to DXF with LibreDWG and read
+   with ezdxf. The main views are at true scale in mm, so positions, hole centres and outlines are measured instead of
+   read off images, and dimensions are typed entities. LibreDWG is not packaged for Debian 12; build it once into
+   `~/.local` (about 5 minutes; again after a container rebuild):
+
+   ```bash
+   curl -sfL https://github.com/LibreDWG/libredwg/releases/download/0.15/libredwg-0.15.tar.xz | tar xJ -C /tmp
+   (cd /tmp/libredwg-0.15 && ./configure --prefix=$HOME/.local --disable-bindings --disable-docs && make -j16 && make install)
+   LD_LIBRARY_PATH=$HOME/.local/lib ~/.local/bin/dwg2dxf -y -o /tmp/x.dxf "drawing.dwg"   # then ezdxf.readfile
+   ```
+
+   It is an external tool, not a project dependency; its warnings about the DWG summary section are harmless.
+4. **Check the environment:**
 
    ```bash
    export UV_LINK_MODE=copy
@@ -44,11 +58,11 @@ One-page summary; the session sections below have the details.
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected: 202 tests and 3 integration tests pass; ESP 110 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+   Expected: 203 tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
 
 ### Next work (in order)
 
-1. **Casing hot roof** (Sub1002-2, product owner 6 Dec: hot roof only): flat 5 mm roof panels split at the column lines and in three strips across, I-beams along the long edges, channels across, openings for the high-voltage suspension (holes with support frames) and the inspection doors; subsystem in the ESP with a casing-roof interface. Later: outer roof (Sub1042-2), penthouse (Sub1063), insulator housings (Sub1002-3).
+1. **Hot roof follow-ups** (ADR-0024 "Not yet"): the support frame as a fabricated sub-assembly (the reference roof is about 18 % lighter than issued, mostly these), a roof door library item; then the insulator housings (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063).
 2. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
 3. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
 4. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
@@ -101,6 +115,17 @@ One-page summary; the session sections below have the details.
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (session 2026-12-06, late): casing hot roof slice A, DWG files readable
+
+**Product owner (6 Dec):** hot roof only; try reading the DWG files, use them if that is better and faster (it is:
+true-scale geometry and typed dimensions; "Before you start again" item 3).
+
+**Hot roof ([ADR-0024](adr/0024-casing-hot-roof.md)):** pattern and rules `esp.casing-roof` on existing capabilities with
+`each` (panels, edge beams, cross channels kept clear of suspensions and doors, support plates, doors), the new
+capability `openings`, H sections standing on a plate. In the ESP on the casing walls' top, driven by the ESP, interface
+`casing-roof`. Synthetic roof 63 checks, ESP 117 system checks, 0 failed; confidential reference roof (local, measured
+from the DWGs) 67 checks, 0 failed, about 18 % lighter than issued (support frames simplified).
 
 ## Where we left off (session 2026-12-06): nozzles finished (slices B and C, outlet hips), faster export
 

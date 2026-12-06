@@ -1,0 +1,96 @@
+# Rule package: casing hot roof (ADR-0024): a flat roof of stiffened plate panels on the casing walls. Panels in strips
+# across the casing (left, middle, right) and sections along the gas flow; beams along the strips' long edges, cross
+# channels at a pitch, support plates and openings for the high-voltage suspension. Record frame: x along the gas flow,
+# y across, z = 0 at the roof plates' underside (the casing walls' top), centred in plan.
+# Prototype draft rules following the form of the reference hot roof, not approved.
+schema_version = 1
+id = "esp.casing-roof"
+version = "0.1.0"
+sub_assembly = "Casing hot roof"
+description = "Panels, edge beams, cross channels and suspension openings of the casing hot roof."
+source = "prototype draft rule (ADR-0024), following the reference hot roof's form; company rules open (E-02)"
+approved = false
+
+[[rules]]
+id = "roof-length"
+type = "equation"
+description = "Overall length along the gas flow: the sections and the gaps between them."
+output = "roof_length_mm"
+unit = "mm"
+expression = "sum(roof_section_lengths_mm) + (len(roof_section_lengths_mm) - 1) * roof_panel_gap_mm"
+
+[[rules]]
+id = "roof-width"
+type = "equation"
+description = "Overall width across: the strips and the gaps between them."
+output = "roof_width_mm"
+unit = "mm"
+expression = "sum(roof_strip_widths_mm) + (len(roof_strip_widths_mm) - 1) * roof_panel_gap_mm"
+
+[[rules]]
+id = "section-starts"
+type = "equation"
+description = "Start of each section along the gas flow (inlet end first)."
+output = "roof_section_x0_mm"
+unit = "mm"
+expression = "[-roof_length_mm / 2 + sum(roof_section_lengths_mm[:i]) + i * roof_panel_gap_mm for i in range(len(roof_section_lengths_mm))]"
+
+[[rules]]
+id = "strip-starts"
+type = "equation"
+description = "Start of each strip across (from -y)."
+output = "roof_strip_y0_mm"
+unit = "mm"
+expression = "[-roof_width_mm / 2 + sum(roof_strip_widths_mm[:i]) + i * roof_panel_gap_mm for i in range(len(roof_strip_widths_mm))]"
+
+[[rules]]
+id = "panels"
+type = "equation"
+description = "Every panel: [x0, y0, length, width, name, strip], named by its strip and its section (A, B, ...)."
+output = "roof_panels_mm"
+unit = ""
+expression = "[[roof_section_x0_mm[i], roof_strip_y0_mm[j], roof_section_lengths_mm[i], roof_strip_widths_mm[j], 'Roof' + roof_strip_names[j] + ['A', 'B', 'C', 'D', 'E', 'F'][i], j] for i, j in grid(range(len(roof_section_lengths_mm)), range(len(roof_strip_widths_mm)))]"
+
+[[rules]]
+id = "edge-beams"
+type = "equation"
+description = "A beam on top of each panel along each long edge that has a section in roof_strip_edge_sections ([at -y, at +y] per strip; empty: none): [x0, y, length, section, panel]."
+output = "roof_edge_beams_mm"
+unit = ""
+expression = "[[p[0], p[1] + (roof_edge_beam_inset_mm if k == 0 else p[3] - roof_edge_beam_inset_mm), p[2], roof_strip_edge_sections[p[5]][k], p[4]] for p, k in grid(roof_panels_mm, [0, 1]) if roof_strip_edge_sections[p[5]][k] != '']"
+
+[[rules]]
+id = "keep-clear"
+type = "equation"
+description = "Places the cross channels keep clear of: every suspension point and every roof door, [x, y, clearance along x]."
+output = "roof_keep_clear_mm"
+unit = "mm"
+expression = "[[c[0], c[1], roof_suspension_clearance_mm] for c in roof_suspension_points_mm] + [[c[0], c[1], roof_door_clearance_mm] for c in roof_door_points_mm]"
+
+[[rules]]
+id = "cross-members"
+type = "equation"
+description = "Cross channels on each panel at the pitch from its start, between its edge beams, except where they would come too close to a suspension or a door on the panel: [x, y0, length, panel]."
+output = "roof_cross_members_mm"
+unit = ""
+expression = "[[p[0] + k * roof_cross_pitch_mm, p[1] + 2 * roof_edge_beam_inset_mm, p[3] - 4 * roof_edge_beam_inset_mm, p[4]] for p, k in grid(roof_panels_mm, range(1, 50)) if k * roof_cross_pitch_mm < p[2] - roof_cross_pitch_mm / 2 and all([abs(p[0] + k * roof_cross_pitch_mm - c[0]) > c[2] or not p[1] <= c[1] <= p[1] + p[3] for c in roof_keep_clear_mm])]"
+
+[[rules]]
+id = "suspensions"
+type = "equation"
+description = "Every suspension point with the panel it lies on: [x, y, panel]."
+output = "roof_suspensions_mm"
+unit = ""
+expression = "[[s[0], s[1], [p[4] for p in roof_panels_mm if p[0] < s[0] < p[0] + p[2] and p[1] < s[1] < p[1] + p[3]][0]] for s in roof_suspension_points_mm]"
+
+[[rules]]
+id = "suspensions-on-panels"
+type = "constraint"
+description = "Every suspension point lies on a panel, its support plate inside the panel."
+expression = "all([len([p for p in roof_panels_mm if p[0] + roof_support_plate_mm / 2 < s[0] < p[0] + p[2] - roof_support_plate_mm / 2 and p[1] + roof_support_plate_mm / 2 < s[1] < p[1] + p[3] - roof_support_plate_mm / 2]) == 1 for s in roof_suspension_points_mm])"
+
+[[rules]]
+id = "one-name-per-strip"
+type = "constraint"
+description = "Every strip has a name and a pair of edge sections."
+expression = "len(roof_strip_names) == len(roof_strip_widths_mm) == len(roof_strip_edge_sections)"

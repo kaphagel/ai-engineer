@@ -308,3 +308,49 @@ value = "L60x60x6"
 [values.inlet_corner_post_profile]
 description = "Section of the posts at the inlet chamber's corners between the straight sides and the flares"
 value = "FB80x8"
+
+# --- Casing hot roof (ADR-0024): following the form of the reference hot roof
+
+[values.roof_panel_gap_mm]
+description = "Gap between adjacent roof panels, across and along the gas flow"
+unit = "mm"
+value = 20
+
+[values.roof_edge_beam_inset_mm]
+description = "Distance of an edge beam's centre from its panel's long edge"
+unit = "mm"
+value = 60
+
+[values.roof_cross_pitch_mm]
+description = "Pitch of the cross channels on a roof panel, from the panel's start"
+unit = "mm"
+value = 750
+
+[values.roof_cross_section]
+description = "Section of the roof's cross channels"
+value = "UPN100"
+
+[values.roof_suspension_clearance_mm]
+description = "No cross channel closer than this along the gas flow to a suspension point on its strip"
+unit = "mm"
+value = 400
+
+[values.roof_door_clearance_mm]
+description = "No cross channel closer than this along the gas flow to a roof door on its strip"
+unit = "mm"
+value = 700
+
+[values.roof_support_plate_mm]
+description = "Side of the square support plate under a high-voltage suspension"
+unit = "mm"
+value = 450
+
+[values.roof_support_plate_thickness_mm]
+description = "Thickness of the support plate under a high-voltage suspension"
+unit = "mm"
+value = 25
+
+[values.roof_suspension_opening_mm]
+description = "Diameter of the opening for a high-voltage suspension through the roof and its support plate"
+unit = "mm"
+value = 350

@@ -518,6 +518,35 @@ def _corner_members(
         )
 
 
+def _openings(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
+    """An opening cut through plates built earlier (for example a hole for a suspension through a roof plate and the
+    support plate on it). Arguments: targets (part names), centre_mm ([x, y, z], on the cut's axis), axis (the cut's
+    direction, default up), through_mm (length of the cut, centred on centre_mm), and either diameter_mm (a round
+    opening, as a polygon of ``segments``, default 32) or size_mm ([width, length]: a rectangle, length along
+    length_axis, default x)."""
+    centre, axis = _vec(args["centre_mm"]), _unit(_vec(args.get("axis", (0.0, 0.0, 1.0))))
+    through = float(args["through_mm"])
+    along = _unit(_vec(args.get("length_axis", (1.0, 0.0, 0.0))))
+    if abs(sum(a * b for a, b in zip(along, axis, strict=True))) > 1e-6:
+        raise ValueError("length_axis must be square to the axis")
+    across = _cross(axis, along)
+    if "diameter_mm" in args:
+        r, n = float(args["diameter_mm"]) / 2, int(args.get("segments", 32))
+        shape = [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    else:
+        w, length = (float(v) for v in args["size_mm"])
+        shape = [(-length / 2, -w / 2), (length / 2, -w / 2), (length / 2, w / 2), (-length / 2, w / 2)]
+    start = tuple(c - a * through / 2 for c, a in zip(centre, axis, strict=True))
+    outline = [_local(cast(Vec3, start), along, across, u, v) for u, v in shape]
+    known = {p.name for p in built.parts}
+    for target in args["targets"]:
+        if str(target) not in known:
+            raise ValueError(f"no part {target!r} built before this opening")
+        built.cuts.append(
+            Cut(target=str(target), outline=outline, extrude=(axis[0] * through, axis[1] * through, axis[2] * through))
+        )
+
+
 def _flat_plate(element: Element, args: dict[str, Any], built: Built, ctx: members.Context) -> None:
     """One flat plate cut from an outline (a flat-pattern part with its own DXF). Arguments: name, description,
     material, density_kg_m3, thickness_mm, outline_mm ([[x, y], …] in the plane through ``origin`` spanned by
@@ -744,5 +773,6 @@ CAPABILITIES: dict[str, Capability] = {
     "bent_plate": _bent_plate,
     "round_to_rectangle": _round_to_rectangle,
     "flat_plate": _flat_plate,
+    "openings": _openings,
     "member": _member,
 }

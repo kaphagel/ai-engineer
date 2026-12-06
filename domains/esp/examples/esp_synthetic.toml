@@ -1,4 +1,4 @@
-# System record (ADR-0020): a small ESP made of the synthetic hopper, casing walls and inlet and outlet nozzles.
+# System record (ADR-0020): a small ESP of the synthetic hopper, casing walls, hot roof and inlet and outlet nozzles.
 # SYNTHETIC example (Appendix C.1): one chamber, one field, one hopper under the field; invented sizes. The ESP holds
 # the sizes its subsystems share and drives them into the subsystem records; the interfaces check that they meet on
 # the subsystems' final values.
@@ -52,6 +52,14 @@ drives = { opening_width_mm = "=field_width_mm", opening_height_mm = "=casing_he
 # On the casing's outlet end (its outer end plane), centred on the casing's walls (ADR-0023).
 placement = { origin_mm = "=[field_length_mm / 2 + casing_plate_thickness_mm, 0, hopper.height_mm + casing_height_mm / 2]" }
 
+[[subsystems]]
+id = "roof"
+record = "casing_roof_synthetic.toml"
+# The ESP splits the roof at a column line and keeps its side strips (with the suspensions): the casing's outer size
+# with 20 mm gaps between the panels. On the casing walls' top (ADR-0024).
+drives = { roof_section_lengths_mm = "=[field_length_mm + 2 * casing_plate_thickness_mm - 2700, 2680]", roof_strip_widths_mm = "=[1080, field_width_mm + 2 * casing_plate_thickness_mm - 2200, 1080]" }
+placement = { origin_mm = "=[0, 0, hopper.height_mm + casing_height_mm]" }
+
 # The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
 # constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.
 [[interfaces]]
@@ -75,6 +83,17 @@ constraints = [
   "not casing.casing_closed_ends",
 ]
 source = "following the reference: the nozzle is attached to the open casing end (ADR-0023); synthetic sizes"
+
+# The hot roof covers the casing walls: its outer size is the casing's (ADR-0024).
+[[interfaces]]
+id = "casing-roof"
+between = ["casing", "roof"]
+description = "Casing walls' top to the hot roof: the roof covers the casing's outer size."
+constraints = [
+  "abs(roof.roof_length_mm - (casing.casing_length_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
+  "abs(roof.roof_width_mm - (casing.casing_width_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
+]
+source = "following the reference: the roof panels bear on the casing walls (ADR-0024); synthetic sizes, the company's detail is open (E-02)"
 
 # The outlet nozzle's opening is the casing's open outlet end (ADR-0023): inside width and height alike.
 [[interfaces]]

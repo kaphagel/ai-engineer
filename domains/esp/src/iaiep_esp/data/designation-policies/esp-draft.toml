@@ -31,6 +31,8 @@ ON = "outlet nozzle"
 IN = "inlet nozzle"
 TR = "transition"
 FR = "flange frame"
+RF = "casing roof"
+PN = "roof panel"
 
 [codes.function]
 

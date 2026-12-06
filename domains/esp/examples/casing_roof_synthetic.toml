@@ -1,0 +1,95 @@
+# EKM record (ADR-0024): ESP casing hot roof. SYNTHETIC example (Appendix C.1): invented sizes, following the form of
+# the reference hot roof: plate panels on the casing walls in three strips across and two sections along the gas
+# flow, beams along the strips' edges, cross channels, high-voltage suspension openings with support plates and two
+# roof doors. No roof code: pattern esp.casing-roof on general capabilities. Frame: x along the gas flow, y across,
+# z = 0 at the roof plates' underside (the casing walls' top), centred in plan.
+#
+#   uv run iaiep-build domains/esp/examples/casing_roof_synthetic.toml --out out/casing-roof-synthetic
+schema_version = 2
+uuid = "cc9cd22a-f1cd-4fc6-95ef-18b135307d97"
+id = "casing-roof-synthetic"
+designations = { product = "-RF1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+pattern = "esp.casing-roof"
+
+[parameters]
+# Inside an ESP the casing's outer size drives the roof's (ADR-0020): two sections and three strips with 20 mm gaps.
+roof_section_lengths_mm = { value = [5300, 2680], unit = "mm", status = "specified", source = "synthetic: split near a column line" }
+roof_strip_widths_mm = { value = [1080, 1600, 1080], unit = "mm", status = "specified", source = "synthetic: side strips with the suspensions, middle strip with the doors" }
+roof_strip_names = { value = ["Right", "Middle", "Left"], status = "specified", source = "looking along the gas flow" }
+# Edge beam sections per strip: [at -y, at +y]; empty: no beam on that edge.
+roof_strip_edge_sections = { value = [["IPE120", "IPE140"], ["IPE140", ""], ["IPE140", "IPE120"]], status = "specified", source = "synthetic, following the reference's pattern of sections" }
+# High-voltage suspension points (from the discharge system's layout, a later subsystem) and roof doors: [x, y].
+roof_suspension_points_mm = { value = [[-2000, -1360], [-2000, 1360], [2660, -1360], [2660, 1360]], unit = "mm", status = "specified", source = "synthetic" }
+roof_door_points_mm = { value = [[-1350, 0], [2660, 0]], unit = "mm", status = "specified", source = "synthetic: one door per middle panel, at its centre" }
+plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+
+# Rolled sections (synthetic catalogue values, not checked).
+[sections.IPE120]
+kind = "h_section"
+designation = "IPE 120"
+standard = "EN 10365"
+material = "S355JR EN 10025-2"
+depth_mm = 120
+width_mm = 64
+web_thickness_mm = 4.4
+flange_thickness_mm = 6.3
+mass_per_m_kg = 10.4
+source = "synthetic"
+
+[sections.IPE140]
+kind = "h_section"
+designation = "IPE 140"
+standard = "EN 10365"
+material = "S355JR EN 10025-2"
+depth_mm = 140
+width_mm = 73
+web_thickness_mm = 4.7
+flange_thickness_mm = 6.9
+mass_per_m_kg = 12.9
+source = "synthetic"
+
+[sections.UPN100]
+kind = "channel"
+designation = "UPN 100"
+standard = "EN 10279"
+material = "S355JR EN 10025-2"
+depth_mm = 100
+width_mm = 50
+web_thickness_mm = 6
+flange_thickness_mm = 8.5
+mass_per_m_kg = 10.6
+source = "synthetic"
+
+# Roof doors (the synthetic standard door), one per middle panel at its centre.
+[[components]]
+id = "door_a"
+designations = { product = "-DR1" }
+item = "esp.inspection-door-synthetic"
+revision = "A"
+assembly = "RoofMiddleA"
+status = "selected"
+rationale = "synthetic: access to the inlet field from the roof"
+placement = { element = "panels", part = "RoofMiddleA", u_mm = "=host.width_mm / 2", v_mm = "=host.height_mm / 2" }
+
+[[components]]
+id = "door_b"
+designations = { product = "-DR2" }
+item = "esp.inspection-door-synthetic"
+revision = "A"
+assembly = "RoofMiddleB"
+status = "selected"
+rationale = "synthetic: access to the outlet end from the roof"
+placement = { element = "panels", part = "RoofMiddleB", u_mm = "=host.width_mm / 2", v_mm = "=host.height_mm / 2" }
+
+[drawing]
+title = "ESP CASING HOT ROOF"
+supplementary_title_1 = "Synthetic example"
+drawing_number = "P0000-ROF-0001"
+revision_index = "A"
+date_of_issue = "2026-12-06"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"
