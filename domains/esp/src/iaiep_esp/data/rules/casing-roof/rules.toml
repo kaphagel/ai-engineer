@@ -1,13 +1,13 @@
 # Rule package: casing hot roof (ADR-0024): a flat roof of stiffened plate panels on the casing walls. Panels in strips
 # across the casing (left, middle, right) and sections along the gas flow; beams along the strips' long edges, cross
-# channels at a pitch, support plates and openings for the high-voltage suspension. Record frame: x along the gas flow,
+# channels at a pitch, support frames and openings for the high-voltage suspension. Record frame: x along the gas flow,
 # y across, z = 0 at the roof plates' underside (the casing walls' top), centred in plan.
 # Prototype draft rules following the form of the reference hot roof, not approved.
 schema_version = 1
 id = "esp.casing-roof"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Casing hot roof"
-description = "Panels, edge beams, cross channels and suspension openings of the casing hot roof."
+description = "Panels, edge beams, cross channels, suspension support frames and openings of the casing hot roof."
 source = "prototype draft rule (ADR-0024), following the reference hot roof's form; company rules open (E-02)"
 approved = false
 
@@ -57,15 +57,31 @@ type = "equation"
 description = "A beam on top of each panel along each long edge that has a section in roof_strip_edge_sections ([at -y, at +y] per strip; empty: none): [x0, y, length, section, panel]."
 output = "roof_edge_beams_mm"
 unit = ""
-expression = "[[p[0], p[1] + (roof_edge_beam_inset_mm if k == 0 else p[3] - roof_edge_beam_inset_mm), p[2], roof_strip_edge_sections[p[5]][k], p[4]] for p, k in grid(roof_panels_mm, [0, 1]) if roof_strip_edge_sections[p[5]][k] != '']"
+expression = "[[p[0], roof_beam_lines_mm[p[5]][k], p[2], roof_strip_edge_sections[p[5]][k], p[4]] for p, k in grid(roof_panels_mm, [0, 1]) if roof_strip_edge_sections[p[5]][k] != '']"
+
+[[rules]]
+id = "edge-insets"
+type = "equation"
+description = "Distance of the edge beams' centres from their strip's edges, [at -y, at +y] per strip: the default inset on both (a record may give its own, for example a beam straddling a joint)."
+output = "roof_strip_edge_insets_mm"
+unit = "mm"
+expression = "[[roof_edge_beam_inset_mm, roof_edge_beam_inset_mm] for w in roof_strip_widths_mm]"
+
+[[rules]]
+id = "beam-lines"
+type = "equation"
+description = "The edge beams' centre lines of each strip, [at -y, at +y] (also where a strip without a beam on an edge would have it)."
+output = "roof_beam_lines_mm"
+unit = "mm"
+expression = "[[y0 + ins[0], y0 + w - ins[1]] for y0, w, ins in zip(roof_strip_y0_mm, roof_strip_widths_mm, roof_strip_edge_insets_mm)]"
 
 [[rules]]
 id = "keep-clear"
 type = "equation"
-description = "Places the cross channels keep clear of: every suspension point and every roof door, [x, y, clearance along x]."
+description = "Places the cross channels keep clear of: every suspension point (its support frame and a clearance) and every roof door, [x, y, clearance along x]."
 output = "roof_keep_clear_mm"
 unit = "mm"
-expression = "[[c[0], c[1], roof_suspension_clearance_mm] for c in roof_suspension_points_mm] + [[c[0], c[1], roof_door_clearance_mm] for c in roof_door_points_mm]"
+expression = "[[c[0], c[1], roof_frame_plate_mm / 2 + roof_suspension_clearance_mm] for c in roof_suspension_points_mm] + [[c[0], c[1], roof_door_clearance_mm] for c in roof_door_points_mm]"
 
 [[rules]]
 id = "cross-members"
@@ -73,21 +89,35 @@ type = "equation"
 description = "Cross channels on each panel at the pitch from its start, between its edge beams, except where they would come too close to a suspension or a door on the panel: [x, y0, length, panel]."
 output = "roof_cross_members_mm"
 unit = ""
-expression = "[[p[0] + k * roof_cross_pitch_mm, p[1] + 2 * roof_edge_beam_inset_mm, p[3] - 4 * roof_edge_beam_inset_mm, p[4]] for p, k in grid(roof_panels_mm, range(1, 50)) if k * roof_cross_pitch_mm < p[2] - roof_cross_pitch_mm / 2 and all([abs(p[0] + k * roof_cross_pitch_mm - c[0]) > c[2] or not p[1] <= c[1] <= p[1] + p[3] for c in roof_keep_clear_mm])]"
+expression = "[[p[0] + k * roof_cross_pitch_mm, roof_beam_lines_mm[p[5]][0] + roof_beam_clearance_mm, roof_beam_lines_mm[p[5]][1] - roof_beam_lines_mm[p[5]][0] - 2 * roof_beam_clearance_mm, p[4]] for p, k in grid(roof_panels_mm, range(1, 50)) if k * roof_cross_pitch_mm < p[2] - roof_cross_pitch_mm / 2 and all([abs(p[0] + k * roof_cross_pitch_mm - c[0]) > c[2] or not p[1] <= c[1] <= p[1] + p[3] for c in roof_keep_clear_mm])]"
+
+[[rules]]
+id = "suspension-panels"
+type = "equation"
+description = "The panel every suspension point lies on (a row of roof_panels_mm)."
+output = "roof_suspension_panels_mm"
+unit = ""
+expression = "[[p for p in roof_panels_mm if p[0] < s[0] < p[0] + p[2] and p[1] < s[1] < p[1] + p[3]][0] for s in roof_suspension_points_mm]"
 
 [[rules]]
 id = "suspensions"
 type = "equation"
-description = "Every suspension point with the panel it lies on: [x, y, panel]."
+description = "Every suspension point with its panel, where its support frame's long channels start and their length (between the panel's beam lines, clear of the flanges) and its number: [x, y, panel, y0, length, n]."
 output = "roof_suspensions_mm"
 unit = ""
-expression = "[[s[0], s[1], [p[4] for p in roof_panels_mm if p[0] < s[0] < p[0] + p[2] and p[1] < s[1] < p[1] + p[3]][0]] for s in roof_suspension_points_mm]"
+expression = "[[s[0], s[1], q[4], roof_beam_lines_mm[q[5]][0] + roof_beam_clearance_mm, roof_beam_lines_mm[q[5]][1] - roof_beam_lines_mm[q[5]][0] - 2 * roof_beam_clearance_mm, n] for n, s, q in zip(range(1, len(roof_suspension_points_mm) + 1), roof_suspension_points_mm, roof_suspension_panels_mm)]"
 
 [[rules]]
-id = "suspensions-on-panels"
+id = "frames-on-panels"
 type = "constraint"
-description = "Every suspension point lies on a panel, its support plate inside the panel."
-expression = "all([len([p for p in roof_panels_mm if p[0] + roof_support_plate_mm / 2 < s[0] < p[0] + p[2] - roof_support_plate_mm / 2 and p[1] + roof_support_plate_mm / 2 < s[1] < p[1] + p[3] - roof_support_plate_mm / 2]) == 1 for s in roof_suspension_points_mm])"
+description = "Every support frame lies on its panel along the gas flow and between its edge beams across."
+expression = "all([q[0] + roof_frame_plate_mm / 2 < s[0] < q[0] + q[2] - roof_frame_plate_mm / 2 and s[3] + roof_frame_plate_mm / 2 <= s[1] <= s[3] + s[4] - roof_frame_plate_mm / 2 for s, q in zip(roof_suspensions_mm, roof_suspension_panels_mm)])"
+
+[[rules]]
+id = "frame-parts-fit"
+type = "constraint"
+description = "The support plate fits on the cover plate, the lugs on the support plate and clear of the opening."
+expression = "roof_suspension_opening_mm < roof_support_plate_mm <= roof_frame_plate_mm and roof_frame_lug_mm[5] - roof_frame_lug_mm[0] / 2 > roof_suspension_opening_mm / 2 and roof_frame_lug_mm[5] + roof_frame_lug_mm[0] / 2 < roof_support_plate_mm / sqrt(2) and roof_frame_lug_mm[2] < roof_frame_lug_mm[0] and roof_frame_lug_mm[3] < roof_frame_lug_mm[1]"
 
 [[rules]]
 id = "one-name-per-strip"

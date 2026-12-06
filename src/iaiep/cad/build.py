@@ -53,6 +53,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
     Within each kind of part (plates, members, other plates) the parts follow the elements' ``sequence``
     (default: their order), then the components' parts; this fixes the order of the parts list."""
     values: dict[str, Value] = ekm.values()
+    functions = ekm.functions()
     built = Built()
     ctx = members.Context(catalogue=ekm.sections, shells=built.shells)
     staged: list[tuple[int, int, list[Profile | Tube], list[Plate]]] = []
@@ -72,7 +73,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
         for i, env in _instances(element, values):
             ctx.profiles, ctx.fittings = [], []
             start, start_bent, start_folded = len(built.plates), len(built.bent), len(built.folded)
-            args = resolve_args(element.args, env)
+            args = resolve_args(element.args, env, functions)
             designation = ekm.designation_of(element, Aspect.PRODUCT)
             assembly = element.assembly
             if i is not None:

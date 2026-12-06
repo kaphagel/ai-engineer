@@ -1,10 +1,11 @@
 # Design pattern (ADR-0024): casing hot roof, following the form of the reference hot roof. A flat roof of 5 mm plate
 # panels on the casing walls, in strips across the casing and sections along the gas flow; each panel carries beams
 # along its long edges (a section per edge and strip) and cross channels at a pitch, kept clear of the high-voltage
-# suspension points (a support plate with an opening through it and the panel) and the roof doors.
+# suspension points (a welded support frame over a cut-out in the panel, with the opening for the suspension) and the
+# roof doors.
 # Record frame: x along the gas flow, y across, z = 0 at the roof plates' underside (the casing walls' top), centred.
 id = "esp.casing-roof"
-version = "0.1.0"
+version = "0.2.0"
 description = "Casing hot roof: stiffened plate panels with suspension openings and roof doors"
 rule_packages = ["esp.casing-roof"]
 
@@ -27,6 +28,69 @@ material = "=material"
 density_kg_m3 = "=material_density_kg_m3"
 description = "Roof panel"
 
+# Support frames (ADR-0024 slice B): a welded sub-assembly per suspension point. Two channels standing on the panel
+# between its edge beams (toes outwards), two channels between them, a cover plate on the channels, the support plate
+# on it with four lugs; the panel is cut out inside the channels, the suspension opening goes through both plates.
+[[elements]]
+id = "frame_long_channels"
+capability = "member"
+assembly = "{zone}"
+assembly_description = "Suspension support frame"
+each = "grid(roof_suspensions_mm, [-1, 1])"
+sequence = 5
+
+[elements.args]
+section = "=roof_frame_section"
+name = "FrameLong-{i}"
+zone = "='SupportFrame-' + str(item[0][5])"
+role = "stiffener"
+mark_prefix = "S"
+description = "Support frame channel"
+orientation = "standing"
+origin = "=[item[0][0] + item[1] * (roof_frame_plate_mm / 2 - section(roof_frame_section, 'width_mm')), item[0][3] + (item[0][4] if item[1] > 0 else 0), plate_thickness_mm]"
+x_axis = "=[item[1], 0, 0]"
+y_axis = [0, 0, 1]
+length_mm = "=item[0][4]"
+
+[[elements]]
+id = "frame_short_channels"
+capability = "member"
+assembly = "{zone}"
+each = "grid(roof_suspensions_mm, [-1, 1])"
+sequence = 5
+
+[elements.args]
+section = "=roof_frame_section"
+name = "FrameShort-{i}"
+zone = "='SupportFrame-' + str(item[0][5])"
+role = "stiffener"
+mark_prefix = "S"
+description = "Support frame channel"
+orientation = "standing"
+origin = "=[item[0][0] - item[1] * (roof_frame_plate_mm / 2 - section(roof_frame_section, 'width_mm')), item[0][1] + item[1] * (roof_frame_plate_mm / 2 - section(roof_frame_section, 'width_mm')), plate_thickness_mm]"
+x_axis = "=[0, item[1], 0]"
+y_axis = [0, 0, 1]
+length_mm = "=roof_frame_plate_mm - 2 * section(roof_frame_section, 'width_mm')"
+
+[[elements]]
+id = "frame_cover_plates"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "roof_suspensions_mm"
+
+[elements.args]
+name = "FrameCover-{i}"
+zone = "='SupportFrame-' + str(item[5])"
+role = "cover plate"
+origin = "=[item[0] - roof_frame_plate_mm / 2, item[1] - roof_frame_plate_mm / 2, plate_thickness_mm + section(roof_frame_section, 'depth_mm')]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+outline_mm = "=[[0, 0], [roof_frame_plate_mm, 0], [roof_frame_plate_mm, roof_frame_plate_mm], [0, roof_frame_plate_mm]]"
+thickness_mm = "=roof_frame_plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Support frame cover plate"
+
 [[elements]]
 id = "support_plates"
 designations = { product = "-SU1" }
@@ -36,9 +100,9 @@ each = "roof_suspensions_mm"
 
 [elements.args]
 name = "Support-{i}"
-zone = "=item[2]"
+zone = "='SupportFrame-' + str(item[5])"
 role = "support plate"
-origin = "=[item[0] - roof_support_plate_mm / 2, item[1] - roof_support_plate_mm / 2, plate_thickness_mm]"
+origin = "=[item[0] - roof_support_plate_mm / 2, item[1] - roof_support_plate_mm / 2, plate_thickness_mm + section(roof_frame_section, 'depth_mm') + roof_frame_plate_thickness_mm]"
 x_axis = [1, 0, 0]
 y_axis = [0, 1, 0]
 outline_mm = "=[[0, 0], [roof_support_plate_mm, 0], [roof_support_plate_mm, roof_support_plate_mm], [0, roof_support_plate_mm]]"
@@ -48,16 +112,48 @@ density_kg_m3 = "=material_density_kg_m3"
 description = "Suspension support plate"
 
 [[elements]]
+id = "panel_cutouts"
+capability = "openings"
+assembly = "{zone}"
+each = "roof_suspensions_mm"
+
+[elements.args]
+targets = ["=item[2]"]
+centre_mm = "=[item[0], item[1], 0]"
+through_mm = 100
+size_mm = "=[roof_frame_plate_mm - 2 * section(roof_frame_section, 'width_mm'), roof_frame_plate_mm - 2 * section(roof_frame_section, 'width_mm')]"
+
+[[elements]]
 id = "suspension_openings"
 capability = "openings"
 assembly = "{zone}"
 each = "roof_suspensions_mm"
 
 [elements.args]
-targets = ["=item[2]", "Support-{i}"]
-centre_mm = "=[item[0], item[1], 0]"
-through_mm = 200
+targets = ["FrameCover-{i}", "Support-{i}"]
+centre_mm = "=[item[0], item[1], plate_thickness_mm + section(roof_frame_section, 'depth_mm')]"
+through_mm = "=4 * (roof_frame_plate_thickness_mm + roof_support_plate_thickness_mm)"
 diameter_mm = "=roof_suspension_opening_mm"
+
+# Lugs standing on the support plate at 45° to the axes, in the plane through the suspension's axis; slot upwards.
+[[elements]]
+id = "frame_lugs"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "grid(roof_suspensions_mm, [45, 135, 225, 315])"
+
+[elements.args]
+name = "Lug-{i}"
+zone = "='SupportFrame-' + str(item[0][5])"
+role = "lug"
+origin = "=[item[0][0] + (roof_frame_lug_mm[5] - roof_frame_lug_mm[0] / 2) * cos(radians(item[1])) - roof_frame_lug_mm[4] / 2 * sin(radians(item[1])), item[0][1] + (roof_frame_lug_mm[5] - roof_frame_lug_mm[0] / 2) * sin(radians(item[1])) + roof_frame_lug_mm[4] / 2 * cos(radians(item[1])), plate_thickness_mm + section(roof_frame_section, 'depth_mm') + roof_frame_plate_thickness_mm + roof_support_plate_thickness_mm]"
+x_axis = "=[cos(radians(item[1])), sin(radians(item[1])), 0]"
+y_axis = [0, 0, 1]
+outline_mm = "=[[0, 0], [roof_frame_lug_mm[0], 0], [roof_frame_lug_mm[0], roof_frame_lug_mm[1]], [(roof_frame_lug_mm[0] + roof_frame_lug_mm[2]) / 2, roof_frame_lug_mm[1]], [(roof_frame_lug_mm[0] + roof_frame_lug_mm[2]) / 2, roof_frame_lug_mm[1] - roof_frame_lug_mm[3]], [(roof_frame_lug_mm[0] - roof_frame_lug_mm[2]) / 2, roof_frame_lug_mm[1] - roof_frame_lug_mm[3]], [(roof_frame_lug_mm[0] - roof_frame_lug_mm[2]) / 2, roof_frame_lug_mm[1]], [0, roof_frame_lug_mm[1]]]"
+thickness_mm = "=roof_frame_lug_mm[4]"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Suspension lug"
 
 [[elements]]
 id = "edge_beams"
@@ -127,4 +223,4 @@ row = 0
 text = "DIMENSIONS IN mm. PLATES T={plate_thickness_mm:g} {material}. ROOF ON THE CASING WALLS' TOP (z = 0)."
 
 [[drawing_layout.notes]]
-text = "SUSPENSION OPENINGS {roof_suspension_opening_mm:g} mm WITH SUPPORT PLATES {roof_support_plate_mm:g} x {roof_support_plate_mm:g} x {roof_support_plate_thickness_mm:g} mm."
+text = "SUSPENSION OPENINGS {roof_suspension_opening_mm:g} mm IN SUPPORT FRAMES: COVER PLATE {roof_frame_plate_mm:g} x {roof_frame_plate_mm:g} x {roof_frame_plate_thickness_mm:g} mm, SUPPORT PLATE {roof_support_plate_mm:g} x {roof_support_plate_mm:g} x {roof_support_plate_thickness_mm:g} mm."

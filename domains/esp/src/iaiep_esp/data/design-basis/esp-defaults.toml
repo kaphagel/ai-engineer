@@ -317,7 +317,12 @@ unit = "mm"
 value = 20
 
 [values.roof_edge_beam_inset_mm]
-description = "Distance of an edge beam's centre from its panel's long edge"
+description = "Distance of an edge beam's centre from its panel's long edge (unless the record gives roof_strip_edge_insets_mm)"
+unit = "mm"
+value = 60
+
+[values.roof_beam_clearance_mm]
+description = "Cross channels and support frame channels end this far from an edge beam's centre line (clear of its flange)"
 unit = "mm"
 value = 60
 
@@ -331,14 +336,33 @@ description = "Section of the roof's cross channels"
 value = "UPN100"
 
 [values.roof_suspension_clearance_mm]
-description = "No cross channel closer than this along the gas flow to a suspension point on its strip"
+description = "No cross channel closer than this along the gas flow to a support frame's edge on its strip"
 unit = "mm"
-value = 400
+value = 150
 
 [values.roof_door_clearance_mm]
 description = "No cross channel closer than this along the gas flow to a roof door on its strip"
 unit = "mm"
 value = 700
+
+[values.roof_frame_plate_mm]
+description = "Side of the square cover plate of a suspension support frame (on its channels, under the support plate)"
+unit = "mm"
+value = 760
+
+[values.roof_frame_plate_thickness_mm]
+description = "Thickness of a support frame's cover plate"
+unit = "mm"
+value = 6
+
+[values.roof_frame_section]
+description = "Channel section of the support frames (two between the edge beams, two between them)"
+value = "UPN100"
+
+[values.roof_frame_lug_mm]
+description = "Lugs on a support plate, at 45° to the axes: [width, height, slot width, slot depth, thickness, centre radius]"
+unit = "mm"
+value = [60, 75, 40, 45, 6, 210]
 
 [values.roof_support_plate_mm]
 description = "Side of the square support plate under a high-voltage suspension"

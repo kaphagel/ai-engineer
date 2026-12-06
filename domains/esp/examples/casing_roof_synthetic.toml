@@ -1,6 +1,6 @@
 # EKM record (ADR-0024): ESP casing hot roof. SYNTHETIC example (Appendix C.1): invented sizes, following the form of
 # the reference hot roof: plate panels on the casing walls in three strips across and two sections along the gas
-# flow, beams along the strips' edges, cross channels, high-voltage suspension openings with support plates and two
+# flow, beams along the strips' edges, cross channels, high-voltage suspension support frames and two
 # roof doors. No roof code: pattern esp.casing-roof on general capabilities. Frame: x along the gas flow, y across,
 # z = 0 at the roof plates' underside (the casing walls' top), centred in plan.
 #

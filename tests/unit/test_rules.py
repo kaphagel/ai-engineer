@@ -51,6 +51,7 @@ def test_list_comprehensions_bind_local_names_only() -> None:
 def test_expressions_compute_with_lists_and_dotted_names() -> None:
     assert evaluate("cumsum(h)[:-1]", {"h": [1200, 1500, 1500]}) == [1200, 2700]
     assert evaluate("door.w_mm / 2 + max(1, 2)", {"door.w_mm": 700}) == 352
+    assert evaluate("'Frame-' + str(n) + '/' + str(x)", {"n": 2.0, "x": 2.5}) == "Frame-2/2.5"
     with pytest.raises(ExpressionError, match="unknown parameter 'b'"):
         evaluate("a + b", {"a": 1})
 

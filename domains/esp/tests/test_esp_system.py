@@ -248,10 +248,11 @@ def test_the_inlet_transition_is_two_developed_plates_on_the_box_with_a_bolted_r
     assert len([p for p in plan.parts if p.name.startswith("Strut-")]) == 4
 
 
-def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_openings_and_doors() -> None:
+def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_frames_and_doors() -> None:
     """ADR-0024: panels in strips and sections from the rules; a beam on every panel edge that has a section; cross
-    channels at the pitch but none near a suspension or a door; each suspension opening cut through the panel and its
-    support plate."""
+    channels at the pitch but none near a support frame or a door; each suspension on a welded support frame over a
+    cut-out in its panel: channels between the edge beams, a cover plate on them, the support plate and four lugs, the
+    opening through both plates."""
     content = esp_content()
     data = tomllib.loads((EXAMPLES / "casing_roof_synthetic.toml").read_text(encoding="utf-8"))
     _, plan = plan_for(content.compose(data), content)
@@ -260,10 +261,11 @@ def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_openings_and
     assert min(b[0] for b in panels.values()) == pytest.approx(-4000) and max(b[4] for b in panels.values()) == 1900
     beams = [p for p in plan.parts if p.role == "beam"]
     assert len(beams) == 10  # two edges on each side strip, one on the middle strip, in two sections
-    # Along x: the suspensions on the side strips (400 mm clear), the doors on the middle strip (700 mm clear).
+    # Along x: the support frames on the side strips (760 mm plates, 150 mm clear), the doors on the middle strip
+    # (700 mm clear).
     keep_clear = {
-        "RoofRight": [(-2000, 400), (2660, 400)],
-        "RoofLeft": [(-2000, 400), (2660, 400)],
+        "RoofRight": [(-2000, 530), (2660, 530)],
+        "RoofLeft": [(-2000, 530), (2660, 530)],
         "RoofMiddle": [(-1350, 700), (2660, 700)],
     }
     crosses = [p for p in plan.parts if p.name.startswith("Cross-")]
@@ -272,4 +274,19 @@ def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_openings_and
         x = box(c)[3]  # the channel's web runs from its origin towards -x
         assert all(abs(x - px) > d for px, d in keep_clear[c.zone.rstrip("AB")])
     holes = Counter(c.target for c in plan.cuts if c.outline is not None)
-    assert holes["Support-1"] == 1 and holes["RoofRightA"] == 1 and holes["RoofMiddleA"] == 1  # opening, door
+    assert holes["Support-1"] == holes["FrameCover-1"] == 1  # the suspension opening
+    assert holes["RoofRightA"] == 1 and holes["RoofMiddleA"] == 1  # the frame's cut-out, the door
+    frame = {p.name: box(p) for p in plan.parts if p.assembly == "SupportFrame-1"}
+    assert sorted(n.split("-")[0] for n in frame) == sorted(
+        ["FrameLong"] * 2 + ["FrameShort"] * 2 + ["FrameCover", "Support"] + ["Lug"] * 4
+    )
+    channels = [b for n, b in frame.items() if n.startswith("Frame") and "Cover" not in n]
+    cover, support = frame["FrameCover-1"], frame["Support-1"]
+    assert {b[2] for b in channels} == {5} and {b[5] for b in channels} == {cover[2]} == {105}  # UPN 100 on the panel
+    assert support[2] == pytest.approx(cover[5]) and min(b[2] for n, b in frame.items() if n.startswith("Lug")) == (
+        pytest.approx(support[5])
+    )
+    # The long channels run between the side strip's beam lines (60 mm clear of them), the plates centred on the point.
+    assert min(b[1] for b in channels) == pytest.approx(-1900 + 60 + 60)
+    assert max(b[4] for b in channels) == pytest.approx(-1900 + 1080 - 60 - 60)
+    assert (cover[0] + cover[3]) / 2 == pytest.approx(-2000) and (cover[1] + cover[4]) / 2 == pytest.approx(-1360)

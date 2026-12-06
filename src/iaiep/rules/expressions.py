@@ -83,6 +83,15 @@ def _zip(*lists: Sequence[Any]) -> list[list[Any]]:
     return [list(items) for items in zip(*lists, strict=True)]
 
 
+def _str(value: Any) -> str:
+    """A number as text for names ("Frame-" + str(2)): whole numbers without decimals."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"str of {type(value).__name__}")
+    return str(int(value)) if float(value).is_integer() else repr(float(value))
+
+
 def _interp(x: float, xs: Sequence[float], ys: Sequence[float]) -> float:
     """Linear interpolation of ``ys`` over increasing ``xs`` at ``x`` (inside the range only)."""
     if len(xs) != len(ys) or len(xs) < 2 or any(b <= a for a, b in itertools.pairwise(xs)):
@@ -138,6 +147,7 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "all": all,
     "sorted": sorted,
     "interp": _interp,
+    "str": _str,
 }
 CONSTANTS: dict[str, float] = {"pi": math.pi}
 

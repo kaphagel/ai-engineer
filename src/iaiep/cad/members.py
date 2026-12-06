@@ -872,6 +872,8 @@ def section_outline(s: CatalogueSection, orientation: str) -> list[tuple[float, 
       channel lies with its web on the plate from the origin along x, its flanges standing out; an H section stands
       on the plate with a flange, centred on the origin.
     - "centred" (H section): origin at the centre, flanges parallel to x, web along y.
+    - "standing" (channel): standing on a plate with a flange, origin at the back of the web on the plate, x towards
+      the toes, y up (the web upright).
     """
     d, b, tw, tf = s.depth_mm, s.width_mm, s.web_thickness_mm, s.flange_thickness_mm
     if orientation == "web_up" and s.kind == "channel":
@@ -884,6 +886,8 @@ def section_outline(s: CatalogueSection, orientation: str) -> list[tuple[float, 
         return [(-tw / 2, 0), (b - tw / 2, 0), (b - tw / 2, tw), (tw / 2, tw), (tw / 2, d), (-tw / 2, d)]
     if orientation == "leg_on_plate" and s.kind == "channel":  # web on the plate, flanges standing out
         return [(0, 0), (d, 0), (d, b), (d - tf, b), (d - tf, tw), (tf, tw), (tf, b), (0, b)]
+    if orientation == "standing" and s.kind == "channel":
+        return [(0, 0), (b, 0), (b, tf), (tw, tf), (tw, d - tf), (b, d - tf), (b, d), (0, d)]
     if orientation == "leg_on_plate" and s.kind == "flat_bar":
         return [(-b / 2, 0), (b / 2, 0), (b / 2, d), (-b / 2, d)]
     if orientation == "leg_on_plate" and s.kind == "h_section":  # standing on a plate: the centred outline raised

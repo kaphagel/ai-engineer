@@ -17,7 +17,7 @@ import json
 import re
 import tomllib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -32,6 +32,8 @@ from iaiep.rules.model import NAME, VERSION, RulePackage
 
 EKM_SCHEMA_VERSION = 2
 EXPRESSION_PREFIX = "="
+ELEMENT_FUNCTIONS = frozenset({"section"})  # see EkmRecord.functions
+SECTION_FIELDS = ("depth_mm", "width_mm", "web_thickness_mm", "flange_thickness_mm")
 
 
 def part_uuid(owner: UUID, part_name: str) -> UUID:
@@ -362,7 +364,7 @@ class EkmRecord(_Model):
             if c.placement.element not in elements
         ]
         for e in self.elements:
-            _check_args(e.args, errors, f"element {e.id}")
+            _check_args(e.args, errors, f"element {e.id}", ELEMENT_FUNCTIONS)
             if e.when is not None:
                 _check_args(EXPRESSION_PREFIX + e.when, errors, f"element {e.id}")
         for c in self.components:
@@ -395,6 +397,19 @@ class EkmRecord(_Model):
 
     def values(self) -> dict[str, Value]:
         return {n: p.value for n, p in self.parameters.items() if p.value is not None}
+
+    def functions(self) -> dict[str, Callable[..., Value]]:
+        """Functions an element's arguments may call (``ELEMENT_FUNCTIONS``): ``section(name, field)`` gives a
+        dimension of a catalogue section, for example ``section(frame_section, "depth_mm")``."""
+
+        def section(name: str, field: str) -> Value:
+            if name not in self.sections:
+                raise ValueError(f"section({name!r}): not in the record's sections")
+            if field not in SECTION_FIELDS:
+                raise ValueError(f"section(..., {field!r}): one of {', '.join(SECTION_FIELDS)}")
+            return float(getattr(self.sections[name], field))
+
+        return {"section": section}
 
     def uuid_of(self, obj: "Element | Component") -> UUID:
         kind = "element" if isinstance(obj, Element) else "component"
@@ -524,27 +539,29 @@ def derive(ekm: EkmRecord, packages: dict[str, RulePackage]) -> tuple[EkmRecord,
     return ekm.model_copy(update={"parameters": params}), evaluation
 
 
-def resolve_args(args: Any, values: dict[str, Value]) -> Any:
+def resolve_args(
+    args: Any, values: dict[str, Value], functions: Mapping[str, Callable[..., Value]] | None = None
+) -> Any:
     """Arguments with every ``=expression`` string replaced by its value."""
     if isinstance(args, str) and args.startswith(EXPRESSION_PREFIX):
         # A parameter value may itself contain expressions (for example a layout referring to derived lines).
-        return resolve_args(evaluate(args[len(EXPRESSION_PREFIX) :], values), values)
+        return resolve_args(evaluate(args[len(EXPRESSION_PREFIX) :], values, functions), values, functions)
     if isinstance(args, dict):
-        return {k: resolve_args(v, values) for k, v in args.items()}
+        return {k: resolve_args(v, values, functions) for k, v in args.items()}
     if isinstance(args, list):
-        return [resolve_args(v, values) for v in args]
+        return [resolve_args(v, values, functions) for v in args]
     return args
 
 
-def _check_args(args: Any, errors: list[str], where: str) -> None:
+def _check_args(args: Any, errors: list[str], where: str, functions: frozenset[str] = frozenset()) -> None:
     if isinstance(args, str) and args.startswith(EXPRESSION_PREFIX):
         try:
-            parse(args[len(EXPRESSION_PREFIX) :])
+            parse(args[len(EXPRESSION_PREFIX) :], functions)
         except ValueError as exc:
             errors.append(f"{where}: {exc}")
     elif isinstance(args, dict):
         for v in args.values():
-            _check_args(v, errors, where)
+            _check_args(v, errors, where, functions)
     elif isinstance(args, list):
         for v in args:
-            _check_args(v, errors, where)
+            _check_args(v, errors, where, functions)

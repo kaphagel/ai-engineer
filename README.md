@@ -91,7 +91,7 @@ uv run iaiep-build domains/esp/examples/outlet_nozzle_synthetic.toml --out out/o
 # Inlet nozzle: a chamber with a profiled outer wall, flares, roof and box seat, stiffener rings, and a
 # round-to-rectangle transition of two developed (folded) plates with a bolted ring flange (ADR-0023)
 uv run iaiep-build domains/esp/examples/inlet_nozzle_synthetic.toml --out out/inlet-nozzle-synthetic
-# Casing hot roof: stiffened plate panels in strips, suspension openings with support plates, roof doors (ADR-0024)
+# Casing hot roof: stiffened plate panels in strips, welded suspension support frames, roof doors (ADR-0024)
 uv run iaiep-build domains/esp/examples/casing_roof_synthetic.toml --out out/casing-roof-synthetic
 # Inlet screen field: screen plates hung by hooks through a slotted suspension plate, with baffles, flaps and a
 # notched guide bar (flat plates from an outline, catalogue members with notches)
