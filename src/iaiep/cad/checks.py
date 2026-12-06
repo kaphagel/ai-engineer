@@ -33,7 +33,7 @@ from ezdxf.lldxf.const import DXFError
 from pypdf import PdfReader
 
 from iaiep.cad import plan_geometry as pg
-from iaiep.cad.plan import BentPlate, BoughtIn, Plan, Plate, Profile, Tube
+from iaiep.cad.plan import BentPlate, BoughtIn, FoldedPlate, Plan, Plate, Profile, Tube
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep.designation import Policy
 from iaiep.ekm.model import EkmRecord, Status
@@ -43,6 +43,7 @@ from iaiep.rules.model import Rule, RulePackage
 LENGTH_TOL_MM = 0.05
 RELATIVE_TOL = 1e-4  # volumes of exact solids
 MASS_RELATIVE_TOL = 0.002  # plate masses: mitre slivers are not in the plan volume
+FOLDED_RELATIVE_TOL = 0.002  # folded plates: the fold wedges overlap near a fan's apex, trims are slivers
 OPENING_TOL_MM = 0.1  # openings: flat size measured on the model against the planned cut
 DRAFT_STATUS = "DRAFT - NOT FOR FABRICATION"
 
@@ -75,7 +76,11 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
 
 def model_checks(plan: Plan, m: dict[str, Any], signature: Sequence[Sequence[Any]]) -> list[CheckResult]:
     src = "model vs plan"
-    found = {name for key in ("panels", "bent_plates", "profiles", "fittings", "bought_in") for name in m.get(key, {})}
+    found = {
+        name
+        for key in ("panels", "bent_plates", "folded_plates", "profiles", "fittings", "bought_in")
+        for name in m.get(key, {})
+    }
     planned = {p.name for p in plan.parts}
     checks = [
         _check("model.solids_valid", m["solids_valid"], "all solids valid" if m["solids_valid"] else "invalid", src),
@@ -133,9 +138,11 @@ def model_checks(plan: Plan, m: dict[str, Any], signature: Sequence[Sequence[Any
             row = measured.get(q.name)
             if row is None:
                 continue
-            deviation = _box_deviation(row[3], pg.box(q))
+            # A part trimmed by a plane (mitre, a flush trim) is smaller than its planned box there.
+            deviation = 0.0 if q.name in mitred else _box_deviation(row[3], pg.box(q))
             expected = pg.volume(q, plan.cuts)
-            volume_ok = abs(row[1] - expected) <= max(RELATIVE_TOL * expected, 1.0)
+            tol = FOLDED_RELATIVE_TOL if isinstance(q, FoldedPlate) else RELATIVE_TOL
+            volume_ok = abs(row[1] - expected) <= max(tol * expected, 1.0)
             worst = max(worst, deviation)
             if deviation > LENGTH_TOL_MM or not volume_ok:
                 wrong.append(f"{q.name}: box off by {deviation:.2f} mm, volume {row[1]:.0f} (plan {expected:.0f})")
@@ -220,7 +227,11 @@ def bom_checks(plan: Plan, bom: list[dict[str, Any]]) -> list[CheckResult]:
     src = "bom vs plan"
     groups: dict[str, tuple[list[Any], list[dict[str, Any]]]] = {
         "plates": (
-            [p for p in plan.parts if (isinstance(p, Plate) and p.flat_pattern) or isinstance(p, BentPlate)],
+            [
+                p
+                for p in plan.parts
+                if (isinstance(p, Plate) and p.flat_pattern) or isinstance(p, BentPlate | FoldedPlate)
+            ],
             [i for i in bom if i["kind"] == "plate"],
         ),
         "members": (
@@ -426,6 +437,7 @@ def dxf_checks(
         if c.outline is not None:
             openings[c.target] = openings.get(c.target, 0) + 1
     bent = {p.name: p for p in plan.parts if isinstance(p, BentPlate)}
+    folded = {p.name: p for p in plan.parts if isinstance(p, FoldedPlate)}
     items = {i["mark"]: i for i in bom if i["kind"] == "plate"}
     checks = []
     for pattern in patterns:
@@ -440,6 +452,10 @@ def dxf_checks(
         outlines = [e for e in space.query("POLYLINE") if isinstance(e, Polyline) and e.dxf.layer == "CUT"]
         circles = [e for e in space.query("CIRCLE") if e.dxf.layer == "CUT"]
         bends = [e for e in space.query("LINE") if e.dxf.layer == "BEND"]
+        folds = [folded[n] for n in item["panels"] if n in folded]
+        if folds:
+            checks.append(_folded_dxf_check(check_id, pattern["file"], item, folds, outlines, circles, bends))
+            continue
         parts = [bent[n] for n in item["panels"] if n in bent]
         holes = {openings.get(panel, 0) for panel in item["panels"]}
         if len(holes) != 1 or (parts and len(parts) != len(item["panels"])):
@@ -483,6 +499,30 @@ def dxf_checks(
                 detail += f", developed with K = {parts[0].k_factor:g}"
         checks.append(_check(check_id, ok, detail, "dxf"))
     return checks
+
+
+def _folded_dxf_check(
+    check_id: str,
+    file: str,
+    item: dict[str, Any],
+    parts: list[FoldedPlate],
+    outlines: list[Any],
+    circles: list[Any],
+    bends: list[Any],
+) -> CheckResult:
+    """A folded plate's DXF: one closed outline of the size of the flat pattern the platform unfolded, no holes, and
+    one fold line per fold (ADR-0023)."""
+    if len(parts) != len(item["panels"]) or len({len(p.fold_lines) for p in parts}) != 1:
+        return _check(check_id, False, "plates of one item differ in kind or folds", "dxf")
+    if len(outlines) != 1 or not outlines[0].is_closed or circles:
+        return _check(check_id, False, f"expected 1 closed CUT outline and no holes, found {len(outlines)}", "dxf")
+    xs = [v.dxf.location.x for v in outlines[0].vertices]
+    ys = [v.dxf.location.y for v in outlines[0].vertices]
+    w, h = max(xs) - min(xs), max(ys) - min(ys)
+    pw, ph = pg.flat_size(parts[0].flat_outline)
+    ok = abs(w - pw) <= 0.1 and abs(h - ph) <= 0.1 and len(bends) == len(parts[0].fold_lines)
+    detail = f"{file}: {w:.1f} x {h:.1f} mm (unfolded {pw:.1f} x {ph:.1f}), {len(bends)} fold lines"
+    return _check(check_id, ok, detail, "dxf")
 
 
 def pdf_checks(plan: Plan, pdfs: Sequence[tuple[Path, int]], main_scale: str | None = None) -> list[CheckResult]:

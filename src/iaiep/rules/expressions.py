@@ -1,7 +1,8 @@
 """Restricted expressions for engineering rules (ADR-0007; v4 §9.4).
 
 A rule's formula is parsed into a Python syntax tree and evaluated by walking that tree. Only arithmetic,
-comparisons, logic, conditionals, lists, indexing and a fixed set of functions are allowed; there is no
+comparisons, logic, conditionals, lists, list comprehensions (one ``for``, an optional ``if``), indexing and a fixed
+set of functions are allowed; there is no
 ``eval``, no attribute access on values and no user-defined functions. Names refer to parameters (letters,
 digits, underscores and dots, for example ``plate_thickness_mm`` or ``door.opening_width_mm``).
 
@@ -14,6 +15,7 @@ import fnmatch
 import itertools
 import math
 import operator
+from collections import ChainMap
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -22,6 +24,7 @@ Value = float | int | bool | str | list[Any]
 
 MAX_LENGTH = 2000
 MAX_EXPONENT = 64
+MAX_ITEMS = 10000  # longest list ``range`` may make
 
 
 class ExpressionError(ValueError):
@@ -67,6 +70,31 @@ def _matches(pattern: Any, key: Any) -> bool:
     return bool(pattern == key)
 
 
+def _range(*args: int) -> list[int]:
+    result = range(*(int(a) for a in args))
+    if len(result) > MAX_ITEMS:
+        raise ValueError(f"range of more than {MAX_ITEMS} items")
+    return list(result)
+
+
+def _zip(*lists: Sequence[Any]) -> list[list[Any]]:
+    if len({len(x) for x in lists}) > 1:
+        raise ValueError("zip of lists of different lengths")
+    return [list(items) for items in zip(*lists, strict=True)]
+
+
+def _interp(x: float, xs: Sequence[float], ys: Sequence[float]) -> float:
+    """Linear interpolation of ``ys`` over increasing ``xs`` at ``x`` (inside the range only)."""
+    if len(xs) != len(ys) or len(xs) < 2 or any(b <= a for a, b in itertools.pairwise(xs)):
+        raise ValueError("interp needs increasing xs and one y per x")
+    if not xs[0] <= x <= xs[-1]:
+        raise ValueError(f"interp: {x} is outside {xs[0]}..{xs[-1]}")
+    for (x0, y0), (x1, y1) in itertools.pairwise(zip(xs, ys, strict=True)):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return ys[-1]
+
+
 def _lookup(table: Sequence[Sequence[Any]], *keys: Any) -> Any:
     """The result of the first row of ``table`` whose keys match ``keys``. A row is its keys followed by its result;
     a key in a row matches as ``"*"`` (anything), ``[low, high]`` (a number in that closed range), a text pattern
@@ -104,6 +132,12 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "sign": _sign,
     "grid": _grid,
     "lookup": _lookup,
+    "range": _range,
+    "zip": _zip,
+    "any": any,
+    "all": all,
+    "sorted": sorted,
+    "interp": _interp,
 }
 CONSTANTS: dict[str, float] = {"pi": math.pi}
 
@@ -225,8 +259,36 @@ def _check(node: ast.expr, names: set[str], text: str, functions: frozenset[str]
                         _check(part, names, text, functions)
             else:
                 _check(index, names, text, functions)
+        case ast.ListComp(elt=elt, generators=[ast.comprehension(target=target, iter=source, ifs=ifs, is_async=0)]):
+            # One ``for`` with an optional ``if``; the loop names are local, not parameters the rule reads.
+            local = _targets(target)
+            if local is None:
+                raise bad("this loop target")
+            _check(source, names, text, functions)
+            inner: set[str] = set()
+            for v in [elt, *ifs]:
+                _check(v, inner, text, functions)
+            names.update(inner - local)
         case _:
             raise bad(type(node).__name__)
+
+
+def _targets(target: ast.expr) -> set[str] | None:
+    """The names a comprehension binds: a name or a flat tuple of names."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, ast.Tuple) and all(isinstance(t, ast.Name) for t in target.elts):
+        return {t.id for t in target.elts if isinstance(t, ast.Name)}
+    return None
+
+
+def _bind(target: ast.expr, item: Any) -> dict[str, Any]:
+    if isinstance(target, ast.Name):
+        return {target.id: item}
+    names = [t.id for t in target.elts if isinstance(t, ast.Name)]  # type: ignore[attr-defined]
+    if not isinstance(item, list | tuple) or len(item) != len(names):
+        raise ExpressionError(f"cannot unpack {item!r} into {', '.join(names)}")
+    return dict(zip(names, item, strict=True))
 
 
 def _eval(node: ast.expr, values: Mapping[str, Value], extra: Mapping[str, Callable[..., Any]]) -> Any:
@@ -278,4 +340,12 @@ def _eval(node: ast.expr, values: Mapping[str, Value], extra: Mapping[str, Calla
                 )
                 return seq[lower:upper:step]
             return seq[_eval(index, values, extra)]
+        case ast.ListComp(elt=elt, generators=[ast.comprehension(target=target, iter=source, ifs=ifs)]):
+            result = []
+            outer = dict(values)
+            for item in _eval(source, values, extra):
+                scope = ChainMap(_bind(target, item), outer)
+                if all(_eval(c, scope, extra) for c in ifs):
+                    result.append(_eval(elt, scope, extra))
+            return result
     raise ExpressionError(f"cannot evaluate {type(node).__name__}")

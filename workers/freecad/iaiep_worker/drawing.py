@@ -275,6 +275,29 @@ def _mm(value):
     return float(getattr(value, "Value", value))
 
 
+def view_signature(view):
+    """Visible and hidden edge counts and the total visible edge length (model mm) of a computed view. The export
+    phase compares the views it renders with the signatures recorded here (ADR-0001 finding 21)."""
+    try:
+        visible, hidden = view.getVisibleEdges(), view.getHiddenEdges()
+    except Exception:
+        return None
+    return [len(visible), len(hidden), round(sum(e.Length for e in visible), 3)]
+
+
+def view_signatures(doc):
+    return {v.Name: view_signature(v) for v in doc.Objects if v.isDerivedFrom("TechDraw::DrawViewPart")}
+
+
+def same_geometry(signature, expected, tolerance=0.001):
+    """The view has geometry and, if a signature was recorded for it, exactly that geometry."""
+    if not signature or not signature[0]:
+        return False
+    if expected is None:
+        return True
+    return signature[:2] == expected[:2] and abs(signature[2] - expected[2]) <= tolerance
+
+
 def _safe_edges(view):
     try:
         return view.getVisibleEdges()

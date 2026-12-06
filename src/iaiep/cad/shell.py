@@ -11,6 +11,7 @@ Conventions (as for welded plate hoppers and casings):
 - At every division the upper plate starts ``joint_gap`` above the division, measured along the plate.
 - The top plates end ``top_gap`` below the last level, measured along the plate.
 - Only the edges listed in ``walls`` get plates, so open shells (single walls) are possible.
+- A wall may have no width over some bands (a side that only starts above a bend): it has no plate there.
 
 Pure Python, no FreeCAD and no knowledge of the equipment. A pyramid, a trough, a transversal trough, an
 offset outlet or a vertical casing differ only in their sections.
@@ -132,21 +133,20 @@ def shell_from_sections(
         zb, zt = bounds[tier - 1], bounds[tier]
         pieces: dict[str, list[tuple[_Face, list[Vec]]]] = {}
         for w in walls:
-            lo = zb + (joint_gap * _rise(_face_at(faces[w.name], zb, above=True)) if tier > 1 else 0.0)
-            hi = zt - (top_gap * _rise(_face_at(faces[w.name], zt, above=False)) if tier == tiers else 0.0)
+            lo = zb + (joint_gap * _rise_at(faces[w.name], zb, above=True) if tier > 1 else 0.0)
+            hi = zt - (top_gap * _rise_at(faces[w.name], zt, above=False) if tier == tiers else 0.0)
             found = []
             for face in faces[w.name]:
                 a, b = max(face.z0, lo), min(face.z1, hi)
                 if b - a > TOL:
                     found.append((face, _clip(face.points, a, b)))
-            if not found:
-                raise ValueError(f"wall {w.name} has no plate in tier {tier}")
-            pieces[w.name] = found
-        count = max(len(p) for p in pieces.values())
+            if found:  # none: the wall vanishes in this tier
+                pieces[w.name] = found
+        count = max((len(p) for p in pieces.values()), default=0)
         names: dict[str, list[str]] = {}
         for k in range(count):
             for w in walls:
-                found = pieces[w.name]
+                found = pieces.get(w.name, [])
                 if k >= len(found):
                     continue
                 face, pts = found[k]
@@ -158,6 +158,7 @@ def shell_from_sections(
         for wall_names in names.values():
             for lower, upper in itertools.pairwise(wall_names):
                 _mitre(by_name[lower], by_name[upper], thickness, mitres)
+    reflex_mitres(panels, panels, thickness, mitres)
     return Shell(
         panels,
         mitres,
@@ -261,24 +262,31 @@ def _wall_faces(
         za, zb = levels[k], levels[k + 1]
         quad = _dedupe([(a0[0], a0[1], za), (b0[0], b0[1], za), (b1[0], b1[1], zb), (a1[0], a1[1], zb)])
         if len(quad) < 3:
-            raise ValueError(f"edge {edge}: degenerate face between levels {za:g} and {zb:g}")
+            continue  # the wall has no width over this band (it vanishes there): no plate
         normal = _newell(quad)
         if any(abs(_dot(normal, _sub(p, quad[0]))) > PLANAR_TOL for p in quad):
             raise ValueError(f"edge {edge}: the face between levels {za:g} and {zb:g} is not planar")
         bands.append((k, normal))
+    if not bands:
+        raise ValueError(f"edge {edge}: the wall has no width at any level")
 
     faces: list[_Face] = []
     start = 0
     while start < len(bands):
         end = start
-        while end + 1 < len(bands) and abs(_dot(bands[end + 1][1], bands[start][1]) - 1) < 1e-12:
+        while (
+            end + 1 < len(bands)
+            and bands[end + 1][0] == bands[end][0] + 1
+            and abs(_dot(bands[end + 1][1], bands[start][1]) - 1) < 1e-12
+        ):
             end += 1
+        k0, k1 = bands[start][0], bands[end][0]
         nxt = (edge + 1) % n
-        right = [(outlines[k][nxt][0], outlines[k][nxt][1], levels[k]) for k in range(start, end + 2)]
-        left = [(outlines[k][edge][0], outlines[k][edge][1], levels[k]) for k in range(end + 1, start - 1, -1)]
+        right = [(outlines[k][nxt][0], outlines[k][nxt][1], levels[k]) for k in range(k0, k1 + 2)]
+        left = [(outlines[k][edge][0], outlines[k][edge][1], levels[k]) for k in range(k1 + 1, k0 - 1, -1)]
         points = _simplify([left[-1], *right, *left[:-1]])
         normal = bands[start][1]
-        z0, z1 = levels[start], levels[end + 1]
+        z0, z1 = levels[k0], levels[k1 + 1]
         cx, cy = centre_at((z0 + z1) / 2)
         mid = _centroid3(points)
         if normal[0] * (mid[0] - cx) + normal[1] * (mid[1] - cy) < 0:
@@ -298,6 +306,14 @@ def _face_at(faces: list[_Face], z: float, above: bool) -> _Face:
 def _rise(face: _Face) -> float:
     """Sine of the face's angle to the horizontal: the height gained per length along the plate."""
     return math.sqrt(max(0.0, 1 - face.normal[2] ** 2))
+
+
+def _rise_at(faces: list[_Face], z: float, above: bool) -> float:
+    """The rise of the face at z; 0 where the wall has no face (it vanishes there)."""
+    try:
+        return _rise(_face_at(faces, z, above))
+    except ValueError:
+        return 0.0
 
 
 def _clip(points: list[Vec], z0: float, z1: float) -> list[Vec]:
@@ -336,6 +352,27 @@ def _mitre(lower: ShellPanel, upper: ShellPanel, t: float, mitres: dict[str, lis
         normal = (-normal[0], -normal[1], -normal[2])
     mitres.setdefault(lower.name, []).append((shared[0], normal))
     mitres.setdefault(upper.name, []).append((shared[0], (-normal[0], -normal[1], -normal[2])))
+
+
+def reflex_mitres(
+    panels: Sequence[ShellPanel], others: Sequence[ShellPanel], t: float, mitres: dict[str, list[Plane]]
+) -> None:
+    """Mitre plates of different walls that share an edge where the outside turns inwards (a reflex corner, for example
+    a section that narrows from a flare to a straight side): there the plates, thickened outwards, would overlap. At a
+    convex corner they do not, and nothing is cut. ``others`` may be the plates of another shell of the same
+    thickness (for example a roof meeting the wall of a box)."""
+    seen: set[tuple[str, str]] = set()
+    for p in panels:
+        for q in others:
+            key = (min(p.name, q.name), max(p.name, q.name))
+            if p.name == q.name or p.wall == q.wall or key in seen:
+                continue
+            shared = [a for a in p.points if any(_distance(a, b) < 1e-6 for b in q.points)]
+            if len(shared) != 2 or abs(_dot(p.normal, q.normal)) > 1 - 1e-9:
+                continue
+            seen.add(key)
+            if _dot(p.normal, _sub(_centroid3(list(q.points)), shared[0])) > PLANAR_TOL:
+                _mitre(p, q, t, mitres)
 
 
 def _simplify(points: list[Vec]) -> list[Vec]:

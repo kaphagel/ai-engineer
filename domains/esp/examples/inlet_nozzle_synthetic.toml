@@ -1,0 +1,83 @@
+# EKM record (ADR-0023 slice B): ESP inlet nozzle (inlet chamber). SYNTHETIC example (Appendix C.1): invented sizes,
+# following the form of the reference inlet nozzle: gas from above into a box seat, a chamber that widens in plan to
+# the casing opening, an outer wall of plane plates along a profile down to the bottom of the opening, a roof from the
+# box to the top of the opening, open to the casing. No nozzle code: pattern esp.inlet-nozzle on general capabilities.
+# Frame: x along the gas flow (towards the casing), the casing's inlet end plane at x = 0, z = 0 at the bottom of the
+# opening, centred across.
+#
+#   uv run iaiep-build domains/esp/examples/inlet_nozzle_synthetic.toml --out out/inlet-nozzle-synthetic
+schema_version = 2
+uuid = "99ed70ac-6534-424a-a742-8e9f8cb8b8fa"
+id = "inlet-nozzle-synthetic"
+designations = { product = "-IN1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+pattern = "esp.inlet-nozzle"
+
+[parameters]
+# The opening is the casing's inside end; inside an ESP the ESP drives it (ADR-0020).
+opening_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
+opening_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing wall height" }
+# Outer wall: [depth from the casing's end plane, height above the bottom of the opening], bottom first; the last
+# point is the box seat's outer wall at the top of the chamber.
+outer_wall_profile_mm = { value = [[0, 0], [650, 1200], [1150, 2300], [1550, 3400], [1950, 4600], [2250, 5300]], unit = "mm", status = "specified", source = "synthetic: inlet chamber outer wall" }
+chamber_width_mm = { value = 2600, unit = "mm", status = "specified", source = "synthetic: straight sides and box seat bottom, inside" }
+box_length_mm = { value = 1200, unit = "mm", status = "specified", source = "synthetic: box seat along the gas flow, inside" }
+box_top_width_mm = { value = 1800, unit = "mm", status = "specified", source = "synthetic: box seat top (transition base), inside" }
+box_height_mm = { value = 500, unit = "mm", status = "specified", source = "synthetic: box seat height" }
+plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
+# Round inlet from above: transition from the box seat's top to the inlet flange (slice C).
+inlet_diameter_mm = { value = 1100, unit = "mm", status = "specified", source = "synthetic: inlet duct, inside" }
+transition_height_mm = { value = 700, unit = "mm", status = "specified", source = "synthetic: box seat top to the flange" }
+inlet_flange_outer_diameter_mm = { value = 1350, unit = "mm", status = "specified", source = "synthetic flange" }
+inlet_flange_thickness_mm = { value = 12, unit = "mm", status = "specified", source = "synthetic flange" }
+inlet_flange_hole_count = { value = 24, status = "specified", source = "synthetic flange" }
+inlet_flange_hole_diameter_mm = { value = 18, unit = "mm", status = "specified", source = "synthetic flange" }
+inlet_flange_pitch_diameter_mm = { value = 1250, unit = "mm", status = "specified", source = "synthetic flange" }
+
+# Rolled sections (synthetic catalogue values, not checked).
+[sections.L75x50x6]
+kind = "angle"
+designation = "L 75x50x6"
+standard = "EN 10056-1"
+material = "S235JR EN 10025-2"
+depth_mm = 75
+width_mm = 50
+web_thickness_mm = 6
+flange_thickness_mm = 6
+mass_per_m_kg = 5.65
+source = "synthetic"
+
+[sections.FB80x8]
+kind = "flat_bar"
+designation = "FL 80x8"
+standard = "EN 10058"
+material = "S235JR EN 10025-2"
+depth_mm = 80
+width_mm = 8
+web_thickness_mm = 8
+flange_thickness_mm = 8
+mass_per_m_kg = 5.02
+source = "synthetic"
+
+# An inspection door on a flare, between two stiffener rings (as the reference's door on the chamber side).
+[[components]]
+id = "door"
+designations = { product = "-DR1" }
+item = "esp.inspection-door-synthetic"
+revision = "A"
+assembly = "FlareLeft"
+status = "selected"
+rationale = "synthetic: access to the inlet chamber"
+placement = { element = "chamber", part = "FlareLeft", u_mm = "=host.width_mm / 2", v_mm = 3300 }
+
+[drawing]
+title = "ESP INLET NOZZLE"
+supplementary_title_1 = "Synthetic example"
+drawing_number = "P0000-INZ-0001"
+revision_index = "A"
+date_of_issue = "2026-12-06"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"

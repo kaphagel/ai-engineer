@@ -1,4 +1,4 @@
-"""Operation plan for the CAD worker, version 6 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017; v4 §9.1,
+"""Operation plan for the CAD worker, version 8 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017; v4 §9.1,
 GE-04).
 
 A plan describes a weldment as general operations in global coordinates (mm): flat plates, rolled profiles,
@@ -8,7 +8,7 @@ version 3 gives every part a persistent UUID and the reference designation of it
 fabrication sub-assemblies the parts are welded into; version 5 nests sub-assemblies (``parent``), and the worker
 draws one drawing per scope: the record and every sub-assembly (ADR-0016 D-15); version 6 adds plates bent along
 straight lines with round holes on their flat pattern, version 7 slots (rounded rectangles) among those holes
-(ADR-0017).
+(ADR-0017), version 8 plates folded between planar facets with their unfolded flat pattern (ADR-0023).
 The plan builder (``iaiep.cad.build`` from an EKM record) produces it; the worker's
 generic template ``weldment`` executes it and contains no equipment geometry. Each part carries the metadata the
 BOM, flat patterns and checks need, so the worker never interprets part names.
@@ -18,14 +18,28 @@ import math
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from iaiep.cad import sheet
 
-PLAN_SCHEMA_VERSION = 7
+PLAN_SCHEMA_VERSION = 8
 
 Vec3 = tuple[float, float, float]
 Vec2 = tuple[float, float]
+
+# Item marks the worker gives itself: plates, fittings, bought-in items and sub-assemblies. A profile or tube with one
+# of these prefixes would share marks with them in the parts list.
+RESERVED_MARK_PREFIXES = frozenset("PFKA")
+MarkPrefix = Annotated[str, Field(pattern="^[A-Z]$")]
+
+
+def _own_mark_prefix(prefix: str) -> str:
+    if prefix in RESERVED_MARK_PREFIXES:
+        raise ValueError(
+            f"mark prefix {prefix!r} is reserved for the worker's own items "
+            f"({', '.join(sorted(RESERVED_MARK_PREFIXES))})"
+        )
+    return prefix
 
 
 class _Model(BaseModel):
@@ -83,7 +97,7 @@ class Profile(_Part):
 
     op: Literal["profile"] = "profile"
     section: Section
-    mark_prefix: str = Field(pattern="^[A-Z]$")
+    mark_prefix: Annotated[MarkPrefix, AfterValidator(_own_mark_prefix)]
     description: str = Field(min_length=1)
     zone_label: str | None = None  # appended to the BOM description when all parts of an item share one zone
     outline: list[Vec2] = Field(min_length=3)
@@ -97,7 +111,7 @@ class Profile(_Part):
 class Tube(_Part):
     op: Literal["tube"] = "tube"
     section: Section
-    mark_prefix: str = Field(pattern="^[A-Z]$")
+    mark_prefix: Annotated[MarkPrefix, AfterValidator(_own_mark_prefix)]
     description: str = Field(min_length=1)
     zone_label: str | None = None
     origin: Vec3  # centre of the start face
@@ -207,7 +221,43 @@ class BentPlate(_Part):
         return self
 
 
-Part = Annotated[Plate | Profile | Tube | BoughtIn | BentPlate, Field(discriminator="op")]
+class FoldedPlate(_Part):
+    """A plate folded along straight lines between planar facets (ADR-0023; ``iaiep.cad.folded``), for example a
+    round-to-rectangle transition developed by triangulation. ``facets`` are its inner face, each planar; facets that
+    share an edge are folded along it, away from the thickness only. Each facet is thickened along its ``outward``
+    normal and every fold is closed by a mitred wedge. Always a flat-pattern part: ``flat_outline`` is the unfolded
+    inner face, ``fold_lines`` the folds on it."""
+
+    op: Literal["folded_plate"] = "folded_plate"
+    facets: list[list[Vec3]] = Field(min_length=1)
+    outward: list[Vec3] = Field(min_length=1)
+    thickness_mm: float = Field(gt=0)
+    material: str = Field(min_length=1)
+    density_kg_m3: float = Field(gt=0)
+    description: str = Field(min_length=1)
+    sort_key: tuple[int, str] = (0, "")
+    flat_outline: list[Vec2] = Field(min_length=3)
+    fold_lines: list[tuple[Vec2, Vec2]] = []
+
+    @model_validator(mode="after")
+    def _shape(self) -> Self:
+        errors = []
+        if len(self.outward) != len(self.facets):
+            errors.append("one outward normal per facet")
+        for k, (facet, n) in enumerate(zip(self.facets, self.outward, strict=False)):
+            if len(facet) < 3:
+                errors.append(f"facet {k} needs at least 3 points")
+                continue
+            if abs(math.sqrt(_dot(n, n)) - 1) > 1e-6:
+                errors.append(f"facet {k}: the outward normal must be a unit vector")
+            if any(abs(_dot(n, _minus(p, facet[0]))) > 1e-3 for p in facet):
+                errors.append(f"facet {k} is not planar or not square to its normal")
+        if errors:
+            raise ValueError(f"{self.name}: " + "; ".join(errors))
+        return self
+
+
+Part = Annotated[Plate | Profile | Tube | BoughtIn | BentPlate | FoldedPlate, Field(discriminator="op")]
 
 
 class Cut(_Model):
@@ -356,6 +406,10 @@ def _unit(v: Vec3) -> Vec3:
     if n == 0:
         raise ValueError("a direction must not be zero")
     return v[0] / n, v[1] / n, v[2] / n
+
+
+def _minus(a: Vec3, b: Vec3) -> Vec3:
+    return a[0] - b[0], a[1] - b[1], a[2] - b[2]
 
 
 def _dot(a: Vec3, b: Vec3) -> float:

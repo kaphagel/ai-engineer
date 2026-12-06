@@ -3,6 +3,7 @@ interface between them is checked on their final values."""
 
 import json
 import tomllib
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ import pytest
 from iaiep.cad import cli as build_cli
 from iaiep.cad.arrangement import arrangement_plan
 from iaiep.cad.cli import plan_for
-from iaiep.cad.plan import Profile
+from iaiep.cad.plan import FoldedPlate, Profile
 from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
@@ -48,6 +49,7 @@ def test_the_esp_drives_its_subsystems_and_the_interface_holds() -> None:
     assert checks(result)["interface.hopper-casing.1"] == "pass_unapproved_criterion"
     assert [(r.source, r.target) for r in result.system.derived_relationships() if r.kind == "interfaces_with"] == [
         ("hopper", "casing"),
+        ("inlet", "casing"),
         ("casing", "outlet"),
     ]
 
@@ -138,7 +140,12 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
     result = resolve_system(ESP)
     record, plan = arrangement_plan(result.system, {sid: (s.ekm, s.content) for sid, s in result.subsystems.items()})
     top = {a.id: a.drawing_number for a in plan.assemblies if a.parent is None}
-    assert top == {"hopper": "P0000-HOP-0001", "casing": "P0000-CAS-0001", "outlet": "P0000-ONZ-0001"}
+    assert top == {
+        "hopper": "P0000-HOP-0001",
+        "casing": "P0000-CAS-0001",
+        "inlet": "P0000-INZ-0001",
+        "outlet": "P0000-ONZ-0001",
+    }
     assert all(p.assembly for p in plan.parts if p.op != "bought_in")
     height = float(result.subsystems["hopper"].ekm.parameters["height_mm"].value)  # type: ignore[arg-type]
     casing = [box(p) for p in plan.parts if p.name.startswith("casing-") and p.role == "panel"]
@@ -150,7 +157,9 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
         box(alone.parts[0])
     )
     assert not plan.drawing.assembly_drawings
-    assert [d.expected_mm for d in plan.drawing.dimensions] == pytest.approx([8000, 1300, 3800, height, height + 6000])
+    assert [d.expected_mm for d in plan.drawing.dimensions] == pytest.approx(
+        [8000, 1300, 2250, 3800, height, height + 6000]
+    )
     assert "+4200 mm" in plan.drawing.notes[2] and record.parameters["hopper.height_mm"].value == height
 
 
@@ -168,7 +177,9 @@ def test_the_outlet_nozzle_is_built_along_the_gas_flow_from_its_local_frame() ->
     assert panels["Top-P1"][5] > panels["Bottom-P1"][5]  # the top wall is up (+z), not along the flow
     stiffeners = [p for p in plan.parts if isinstance(p, Profile) and p.role == "stiffener"]
     assert stiffeners and all(s.section.name == "FB80x8" for s in stiffeners)
-    assert {p.role for p in plan.parts} == {"panel", "stiffener", "flange frame"}
+    assert {p.role for p in plan.parts} == {"panel", "stiffener", "flange frame", "hip member"}
+    hips = [p for p in plan.parts if p.role == "hip member"]
+    assert len(hips) == 8  # four hips, split at the panel joint
 
 
 def test_inside_the_esp_the_casing_ends_are_open_for_the_nozzles(tmp_path: Path) -> None:
@@ -178,10 +189,58 @@ def test_inside_the_esp_the_casing_ends_are_open_for_the_nozzles(tmp_path: Path)
     _, plan = plan_for(content.compose(casing.data), content)
     assert {p.zone.rsplit("-", 1)[0] for p in plan.parts if p.role == "panel"} == {"CasingSideLeft", "CasingSideRight"}
     assert [p.name for p in plan.parts if p.op == "bought_in"] == ["door_side"]  # the end door goes with its wall
-    assert all(c.status.value != "fail" for c in result.checks if c.id.startswith("interface.casing-outlet"))
+    assert all(c.status.value != "fail" for c in result.checks if c.id.startswith("interface."))
 
     def closed(data: dict[str, Any]) -> None:
         data["subsystems"][1]["drives"]["casing_closed_ends"] = True
 
     failed = [c.id for c in resolve_system(variant(tmp_path, closed)).checks if c.failed]
-    assert failed == ["interface.casing-outlet.3"]
+    assert failed == ["interface.inlet-casing.3", "interface.casing-outlet.3"]
+
+
+def test_the_inlet_nozzle_chamber_is_open_to_the_casing_and_stiffened_all_round() -> None:
+    """ADR-0023 slice B: the chamber's sections follow the outer-wall profile; the straight sides start where the outer
+    wall passes the flare start (a wall that vanishes below); plates meeting at the reflex corners are mitred; the
+    stiffener rings run round every wall and are interrupted at the door."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "inlet_nozzle_synthetic.toml").read_text(encoding="utf-8"))
+    ekm, plan = plan_for(content.compose(data), content)
+    panels = {p.name: box(p) for p in plan.parts if p.role == "panel"}
+    assert max(b[3] for b in panels.values()) == pytest.approx(0, abs=1e-6)  # nothing beyond the casing's end plane
+    assert [n for n in panels if n.startswith("Outer-")] == [f"Outer-{k}" for k in range(1, 6)]
+    side_start = float(ekm.parameters["side_start_level_mm"].value)  # type: ignore[arg-type]
+    assert side_start == pytest.approx(1200 + 1100 * 400 / 500)  # between two profile points
+    assert panels["SideLeft"][2] == pytest.approx(side_start)
+    assert max(panels["Roof"][5], panels["FlareLeftTop"][5]) == pytest.approx(6000, abs=10)  # up to the opening top
+    mitred = {c.target for c in plan.cuts if c.point is not None}
+    assert {"FlareLeft", "SideLeft", "Roof", "BoxInner"} <= mitred
+    rings = [p for p in plan.parts if isinstance(p, Profile) and p.name.startswith("Ring-")]
+    assert {p.zone.rstrip("-0123456789") for p in rings} == {
+        "FlareLeft",
+        "SideLeft",
+        "Outer",
+        "SideRight",
+        "FlareRight",
+    }
+    left = {p.name.split("-")[2] for p in rings if p.zone == "FlareLeft"}
+    right = {p.name.split("-")[2] for p in rings if p.zone == "FlareRight"}
+    assert right - left == {"05", "06", "07"}  # the rings crossing the door leave pieces too short to keep
+    posts = [p for p in plan.parts if p.role == "corner post"]
+    assert sorted(p.zone for p in posts) == ["FlareLeft", "SideRight"]  # one per side/flare corner
+
+
+def test_the_inlet_transition_is_two_developed_plates_on_the_box_with_a_bolted_ring_flange() -> None:
+    """ADR-0023 slice C: the transition stands on the box seat (whose top plates are trimmed flush there), its two
+    halves are folded plates with their flat patterns, the flange halves carry the bolt holes, none on a seam."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "inlet_nozzle_synthetic.toml").read_text(encoding="utf-8"))
+    ekm, plan = plan_for(content.compose(data), content)
+    halves = [p for p in plan.parts if isinstance(p, FoldedPlate)]
+    assert [p.name for p in halves] == ["Transition-1", "Transition-2"]
+    top = float(ekm.parameters["box_level_mm"].value) + 500 + 700  # type: ignore[arg-type]
+    assert max(b[5] for b in map(box, halves)) > top  # trimmed at the flange plane by a cut
+    trims = {c.target for c in plan.cuts if c.point is not None and c.normal == (0.0, 0.0, 1.0)}
+    assert {"Transition-1", "Transition-2", "BoxInner", "BoxOuter", "BoxLeft", "BoxRight"} <= trims
+    holes = Counter(c.target for c in plan.cuts if c.outline is not None and c.target.startswith("Flange-"))
+    assert holes == {"Flange-1": 12, "Flange-2": 12}
+    assert len([p for p in plan.parts if p.name.startswith("Strut-")]) == 4

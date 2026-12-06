@@ -1,0 +1,175 @@
+# Rule package: inlet nozzle (ADR-0023 slice B): the inlet chamber in front of the casing's inlet end. The gas comes
+# from above through the transition into a box seat; the chamber widens in plan from the box to the casing opening
+# (flares) and its outer wall runs down, in plane plates along a profile, to the bottom of the opening; a roof rises
+# from the box to the top of the opening; the side to the casing is open. Record frame: x along the gas flow (towards
+# the casing), the casing's inlet end plane at x = 0, z = 0 at the bottom of the opening, centred across.
+# Prototype draft rules following the form of the reference inlet nozzle, not approved.
+schema_version = 1
+id = "esp.inlet-nozzle"
+version = "0.1.0"
+sub_assembly = "Inlet nozzle"
+description = "Sections of the inlet chamber, its roof and the box seat from the outer-wall profile and the opening."
+source = "prototype draft rule (ADR-0023), following the reference inlet nozzle's form; company rules open (E-02)"
+approved = false
+
+[[rules]]
+id = "profile-depths"
+type = "equation"
+description = "Depths of the outer-wall profile points from the casing's end plane, bottom first."
+output = "outer_wall_depths_mm"
+unit = "mm"
+expression = "[p[0] for p in outer_wall_profile_mm]"
+
+[[rules]]
+id = "profile-heights"
+type = "equation"
+description = "Heights of the outer-wall profile points above the bottom of the opening, bottom first."
+output = "outer_wall_heights_mm"
+unit = "mm"
+expression = "[p[1] for p in outer_wall_profile_mm]"
+
+[[rules]]
+id = "nozzle-depth"
+type = "equation"
+description = "The chamber's inside depth: the outer wall's top point is the box's outer wall."
+output = "nozzle_depth_mm"
+unit = "mm"
+expression = "outer_wall_depths_mm[-1]"
+
+[[rules]]
+id = "box-level"
+type = "equation"
+description = "The box seat stands on the outer wall's top point."
+output = "box_level_mm"
+unit = "mm"
+expression = "outer_wall_heights_mm[-1]"
+
+[[rules]]
+id = "flare-start"
+type = "equation"
+description = "The flares start at the box's inner wall and widen to the opening at the casing."
+output = "flare_start_depth_mm"
+unit = "mm"
+expression = "nozzle_depth_mm - box_length_mm"
+
+[[rules]]
+id = "side-start"
+type = "equation"
+description = "The straight sides start where the outer wall passes the flare start (a section level of its own)."
+output = "side_start_level_mm"
+unit = "mm"
+expression = "interp(flare_start_depth_mm, outer_wall_depths_mm, outer_wall_heights_mm)"
+
+[[rules]]
+id = "chamber-levels"
+type = "equation"
+description = "Section levels of the chamber: the profile points and the start of the straight sides."
+output = "chamber_levels_mm"
+unit = "mm"
+expression = "sorted(outer_wall_heights_mm + ([side_start_level_mm] if min([abs(h - side_start_level_mm) for h in outer_wall_heights_mm]) > 1 else []))"
+
+[[rules]]
+id = "chamber-depths"
+type = "equation"
+description = "Depth of the outer wall at each section level."
+output = "chamber_depths_mm"
+unit = "mm"
+expression = "[interp(h, outer_wall_heights_mm, outer_wall_depths_mm) for h in chamber_levels_mm]"
+
+[[rules]]
+id = "chamber-half-widths"
+type = "equation"
+description = "Half width of the chamber at the outer wall's corners: on the flare, or the straight side's beyond it."
+output = "chamber_half_widths_mm"
+unit = "mm"
+expression = "[opening_width_mm / 2 - (opening_width_mm - chamber_width_mm) / 2 * min(d, flare_start_depth_mm) / flare_start_depth_mm for d in chamber_depths_mm]"
+
+[[rules]]
+id = "chamber-sections"
+type = "equation"
+description = "Inner sections: casing end (open), left flare, left side, outer wall, right side, right flare."
+output = "chamber_sections_mm"
+unit = "mm"
+expression = "[[[0, -opening_width_mm / 2], [0, opening_width_mm / 2], [-min(d, flare_start_depth_mm), y], [-d, y], [-d, -y], [-min(d, flare_start_depth_mm), -y]] for d, y in zip(chamber_depths_mm, chamber_half_widths_mm)]"
+
+[[rules]]
+id = "roof-levels"
+type = "equation"
+description = "The roof rises from the box's inner wall to the top of the opening."
+output = "roof_levels_mm"
+unit = "mm"
+expression = "[box_level_mm, opening_height_mm]"
+
+[[rules]]
+id = "roof-sections"
+type = "equation"
+description = "Inner sections under the roof: casing end (open), left flare, roof, right flare."
+output = "roof_sections_mm"
+unit = "mm"
+expression = "[[[0, -opening_width_mm / 2], [0, opening_width_mm / 2], [-flare_start_depth_mm, chamber_width_mm / 2], [-flare_start_depth_mm, -chamber_width_mm / 2]], [[0, -opening_width_mm / 2], [0, opening_width_mm / 2], [0, opening_width_mm / 2], [0, -opening_width_mm / 2]]]"
+
+[[rules]]
+id = "box-levels"
+type = "equation"
+description = "The box seat from the top of the chamber to the transition."
+output = "box_levels_mm"
+unit = "mm"
+expression = "[box_level_mm, box_level_mm + box_height_mm]"
+
+[[rules]]
+id = "box-centre"
+type = "equation"
+description = "Centre of the box seat along the gas flow."
+output = "box_centre_x_mm"
+unit = "mm"
+expression = "-(flare_start_depth_mm + box_length_mm / 2)"
+
+[[rules]]
+id = "stiffener-levels"
+type = "equation"
+description = "Levels of the stiffener rings: every profile point and equal steps between them, not wider than the spacing."
+output = "chamber_stiffener_levels_mm"
+unit = "mm"
+expression = "sorted(sum([[a + (b - a) * j / ceil((b - a) / inlet_nozzle_ring_spacing_mm - 1e-9) for j in range(1, ceil((b - a) / inlet_nozzle_ring_spacing_mm - 1e-9) + 1)] for a, b in zip(outer_wall_heights_mm[:-1], outer_wall_heights_mm[1:])], []))"
+
+[[rules]]
+id = "profile-from-the-bottom"
+type = "constraint"
+description = "The outer wall starts at the bottom of the opening on the casing's end plane."
+expression = "outer_wall_profile_mm[0][0] == 0 and outer_wall_profile_mm[0][1] == 0"
+
+[[rules]]
+id = "profile-rises-outwards"
+type = "constraint"
+description = "The outer-wall profile rises and moves away from the casing at every point."
+expression = "all([b[0] > a[0] and b[1] > a[1] for a, b in zip(outer_wall_profile_mm[:-1], outer_wall_profile_mm[1:])])"
+
+[[rules]]
+id = "box-within-depth"
+type = "constraint"
+description = "The box seat lies inside the chamber's depth, clear of the casing."
+expression = "0 < flare_start_depth_mm < nozzle_depth_mm"
+
+[[rules]]
+id = "chamber-narrower-than-opening"
+type = "constraint"
+description = "The straight sides (and the box's bottom) are narrower than the opening, the box's top narrower still."
+expression = "0 < box_top_width_mm < chamber_width_mm < opening_width_mm"
+
+[[rules]]
+id = "roof-rises"
+type = "constraint"
+description = "The roof rises from the box to the top of the opening."
+expression = "box_level_mm < opening_height_mm"
+
+[[rules]]
+id = "inlet-over-the-box"
+type = "constraint"
+description = "The round inlet lies within the box seat's top in plan, so the transition only narrows."
+expression = "inlet_diameter_mm < min(box_length_mm, box_top_width_mm)"
+
+[[rules]]
+id = "flange-holes-on-the-ring"
+type = "constraint"
+description = "The flange's bolt holes lie on the ring between the inlet and the flange's outer edge."
+expression = "inlet_diameter_mm + inlet_flange_hole_diameter_mm < inlet_flange_pitch_diameter_mm < inlet_flange_outer_diameter_mm - inlet_flange_hole_diameter_mm"

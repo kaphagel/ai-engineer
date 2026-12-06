@@ -1,14 +1,14 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-05, paused after nozzle slice A (outlet nozzle, open casing ends, ADR-0023); the inlet nozzle is next. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-06, nozzles finished (ADR-0023 slices A-C) and faster drawing export (ADR-0001 finding 21); the casing hot roof is next. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 196 unit/domain/worker tests and 3 integration tests (last commit `ee0ac46`).
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 202 unit/domain/worker tests and 3 integration tests.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md`, `doc/adr/0023-nozzles-and-local-frames.md` and the local note `data/reference/notes/nozzle-analysis.md`, then continue with nozzle slice B (the inlet chamber).
+> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, then continue with the casing hot roof (Sub1002-2).
 
-## Resume here (2026-12-05)
+## Resume here (2026-12-06)
 
 One-page summary; the session sections below have the details.
 
@@ -19,44 +19,41 @@ One-page summary; the session sections below have the details.
   - hopper (Sub1003-1): shell, beams, stiffeners, supports, bracing, doors, level indicators, full drawing set;
   - casing walls: rows, beams, stiffeners, doors; ends open inside an ESP (`casing_closed_ends`);
   - inlet screen (Sub1008-1, ADR-0017): bent plates, holes and slots, baffles, flaps, guide bar;
-  - **outlet nozzle** (Sub1014-2, ADR-0023): truncated pyramid of stiffened panels with a flange frame, built in a local frame along the gas flow.
+  - outlet nozzle (Sub1014-2, ADR-0023): truncated pyramid of stiffened panels with a flange frame and hip angles, built in a local frame along the gas flow;
+  - **inlet nozzle** (Sub1014-1, ADR-0023): chamber with a profiled outer wall, flares, roof and box seat, stiffener rings, corner posts, door; round-to-rectangle transition of two developed (folded) plates with a bolted ring flange.
 - **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
-- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing and outlet nozzle, checks the interfaces `hopper-casing` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
-  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 6 minutes; 88 system checks, 0 failed).
+- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing and both nozzles, checks the interfaces `hopper-casing`, `inlet-casing` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
+  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 7 minutes; 110 system checks, 0 failed).
+- **Drawing export** (ADR-0001 finding 21): the export reuses the views FreeCAD computes when it opens the model, checked against signatures from the headless phase; about 40 % faster, PDFs unchanged.
 - **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
 - **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
 
 ### Before you start again
 
-1. **Push or back up.** `main` is **5 commits ahead of `origin/main`** (`d25cc21` to `ee0ac46`: ESP general arrangement, outlet nozzle). They were scanned for confidential content when committed; scan again before pushing.
-2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B and **outlet nozzle**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
+1. **Push or back up.** `main` is several commits ahead of `origin/main` (from `d25cc21`: ESP general arrangement, nozzles, faster export). They were scanned for confidential content when committed; scan again before pushing.
+2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, **outlet and inlet nozzles**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
 3. **Check the environment:**
 
    ```bash
    export UV_LINK_MODE=copy
    uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
-   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.12.0
+   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.13.0
    uv run pytest -m integration          # about 12 minutes
    uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
    uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected: 196 tests and 3 integration tests pass; ESP 88 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+   Expected: 202 tests and 3 integration tests pass; ESP 110 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
 
 ### Next work (in order)
 
-1. **Nozzle slice B, the inlet chamber** (Sub1014-1, ADR-0023 decision 5), following the reference:
-   - the chamber body as horizontal sections along the reference's outer-wall profile (several sloped plates down to the bottom of the casing opening), vertical side walls, open towards the casing (shell walls with `when`, or only the walls listed);
-   - the box seat under the transition and the sloped roof;
-   - horizontal stiffeners all round (probably `face_pattern` across the slope: check whether the capability needs a "horizontal" direction), the inspection door (library item) and the rapping shaft bracket as an envelope;
-   - pattern and rules `esp.inlet-nozzle`, design-basis defaults, synthetic record, confidential reference record;
-   - in the ESP: subsystem `inlet` on the casing's inlet end (placement mirrored: rotation 180° about z, or a `build_frame` pointing in -x), interface `inlet-casing`; GA dimensions.
-2. **Nozzle slice C, the round-to-rectangle transition:** a general sheet-metal capability (a ruled transition from a circle to a rectangle, developed by triangulation into its flat pattern, as the reference's two plates), the angle-ring flange with holes, gussets and the splitter vanes; worker support for a developed plate may be needed.
-3. **Outlet nozzle follow-ups** (reference comparison: generated about 17 % lighter): hip angles along the corners, the plates connecting the nozzle to the ESP columns, the extra flat bars.
-4. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations.
+1. **Casing hot roof** (Sub1002-2, product owner 6 Dec: hot roof only): flat 5 mm roof panels split at the column lines and in three strips across, I-beams along the long edges, channels across, openings for the high-voltage suspension (holes with support frames) and the inspection doors; subsystem in the ESP with a casing-roof interface. Later: outer roof (Sub1042-2), penthouse (Sub1063), insulator housings (Sub1002-3).
+2. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
+3. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
+4. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
 5. **Structure:** dust load on hopper walls, a plate method, sizing (ADR-0021 "Not yet").
-6. Earlier open items: faster drawing export for large perforated assemblies (ADR-0001 finding 20); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
+6. Earlier open items: the detail views remain the slowest part of a drawing (ADR-0001 finding 21); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
 
 ### Decisions and inputs waiting for people
 
@@ -105,7 +102,27 @@ One-page summary; the session sections below have the details.
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
 
-## Where we left off (session 2026-12-05): inlet and outlet nozzles, slice A done
+## Where we left off (session 2026-12-06): nozzles finished (slices B and C, outlet hips), faster export
+
+**Product owner (5-6 Dec):** generation and opening of drawings were slow; continue with the inlet and outlet nozzles
+until they are finished; then put all parts together in the ESP general arrangement; next the casing hot roof.
+
+**Faster drawing export ([ADR-0001](adr/0001-freecad-headless-execution.md) finding 21):** opening a model makes
+FreeCAD compute every TechDraw view; the export used to compute them all again. It now waits for those views and checks
+them against signatures from the headless phase (`view_signatures`). Synthetic hopper 172 s to 112 s, screen field
+308 s to 183 s, PDFs pixel-identical. Opening a generated file still computes all views (about 20 s frozen on 28 cores
+for the hopper, 44 s with FreeCAD's default face finding): turning off TechDraw face detection in the user's FreeCAD
+preferences helps.
+
+**Nozzles ([ADR-0023](adr/0023-nozzles-and-local-frames.md) decisions 5-8):** inlet chamber, roof and box seat from an
+outer-wall profile (rules with list comprehensions), stiffener rings (`level_members`), corner posts and outlet hips
+(`corner_members`), reflex-corner mitres, and the round-to-rectangle transition as two folded plates (new plan part,
+plan schema 8, worker template 0.13.0) with a bolted ring flange. Synthetic inlet nozzle 91 checks, outlet 64, ESP 110
+system checks, all 0 failed. Confidential references (local): inlet about 32 % and outlet about 15 % lighter than
+issued, mostly the plates connecting them to the columns. Found and fixed: profile mark prefixes clashing with the
+worker's own (P, F, K, A); the plan now refuses them.
+
+## Earlier: session 2026-12-05: inlet and outlet nozzles, slice A done
 
 **Product owner (4 Dec):** a true ESP needs the inlet and outlet nozzles (chambers), following the reference
 drawings (Sub1014-1, Sub1014-2, Sub1002-5 casing details); nozzles up to their flanges; inlet with its round-to-
@@ -403,7 +420,7 @@ Until the engineering answers exist, structural sizes should be reported as "not
 1. Baffles, flaps and the guide cross bar: a flat plate from an outline (the flap is a trapezoid), a round bar, an angle with notches; baffles in a grid and flaps along the bottom edge with `each`.
 2. Parts of other deliveries on the general arrangement as referenced envelopes (rapping system, support beams).
 3. The company's screen field with both screens (B and C), after reading the C suspension plate drawing; it needs higher export limits, or item 4.
-4. Faster drawing export for large perforated assemblies: compute base views first and their dependents one at a time, or reuse the headless geometry.
+4. Faster drawing export for large perforated assemblies: done for the duplicated GUI recompute (ADR-0001 finding 21: the export reuses the views computed when the model opens, about 40 % faster); the detail views remain the most expensive part.
 5. Drawing layout: true-shape views of bent parts, dimensions on part drawings, the long plate's dimension text collides with the section marker, sheets larger than their content.
 
 The bend rule and the questions for the engineering owner below are still open.

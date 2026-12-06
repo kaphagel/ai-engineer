@@ -5,7 +5,7 @@ import math
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from iaiep.cad.plan import BentPlate, BoughtIn, Cut, Part, Plate, Profile, Region, Tube, Vec3
+from iaiep.cad.plan import BentPlate, BoughtIn, Cut, FoldedPlate, Part, Plate, Profile, Region, Tube, Vec3
 
 Rename = Callable[[str], str]
 
@@ -56,6 +56,11 @@ def move_part(part: Part, m: Rigid, rename: Rename = _same) -> Part:
             "x_axis": m.vector(part.x_axis),
             "y_axis": m.vector(part.y_axis),
             "direction": m.vector(part.direction),
+        }
+    elif isinstance(part, FoldedPlate):  # the flat pattern does not move
+        update |= {
+            "facets": [[m.point(p) for p in f] for f in part.facets],
+            "outward": [m.vector(n) for n in part.outward],
         }
     elif isinstance(part, Tube):
         update |= {"origin": m.point(part.origin), "direction": m.vector(part.direction)}

@@ -1,7 +1,7 @@
-# System record (ADR-0020): a small ESP made of the synthetic hopper and the synthetic casing walls. SYNTHETIC
-# example (Appendix C.1): one chamber, one field, one hopper under the field; invented sizes. The ESP holds the sizes
-# its subsystems share and drives them into the subsystem records; the interface checks that the hopper top meets
-# the casing bottom on the subsystems' final values.
+# System record (ADR-0020): a small ESP made of the synthetic hopper, casing walls and inlet and outlet nozzles.
+# SYNTHETIC example (Appendix C.1): one chamber, one field, one hopper under the field; invented sizes. The ESP holds
+# the sizes its subsystems share and drives them into the subsystem records; the interfaces check that they meet on
+# the subsystems' final values.
 #
 # Each subsystem is placed in the ESP's frame (ADR-0022); with --build the ESP is also built as one model with its
 # general arrangement drawing, whose parts list refers to the subsystems' own drawings.
@@ -39,6 +39,13 @@ drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_widt
 placement = { origin_mm = "=[0, 0, hopper.height_mm]" }  # the casing walls stand on the hopper top
 
 [[subsystems]]
+id = "inlet"
+record = "inlet_nozzle_synthetic.toml"
+drives = { opening_width_mm = "=field_width_mm", opening_height_mm = "=casing_height_mm" }
+# On the casing's inlet end (its outer end plane), its opening's bottom on the casing walls' bottom (ADR-0023).
+placement = { origin_mm = "=[-(field_length_mm / 2 + casing_plate_thickness_mm), 0, hopper.height_mm]" }
+
+[[subsystems]]
 id = "outlet"
 record = "outlet_nozzle_synthetic.toml"
 drives = { opening_width_mm = "=field_width_mm", opening_height_mm = "=casing_height_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
@@ -56,6 +63,18 @@ constraints = [
   "abs(hopper.top_width_outside_mm - (casing.casing_width_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
 ]
 source = "synthetic interface assumption (ADR-0020, G-4); the company's hopper-to-casing detail is open (E-02)"
+
+# The inlet nozzle's opening is the casing's open inlet end (ADR-0023): inside width and height alike.
+[[interfaces]]
+id = "inlet-casing"
+between = ["inlet", "casing"]
+description = "Inlet nozzle to casing inlet end: the nozzle's opening is the casing's inside end."
+constraints = [
+  "abs(inlet.opening_width_mm - casing.casing_width_mm) <= interface_tolerance_mm",
+  "abs(inlet.opening_height_mm - casing.casing_height_mm) <= interface_tolerance_mm",
+  "not casing.casing_closed_ends",
+]
+source = "following the reference: the nozzle is attached to the open casing end (ADR-0023); synthetic sizes"
 
 # The outlet nozzle's opening is the casing's open outlet end (ADR-0023): inside width and height alike.
 [[interfaces]]
@@ -100,6 +119,16 @@ view = "top"
 a = "[field_length_mm / 2 + casing_plate_thickness_mm, -field_width_mm / 2, hopper.height_mm]"
 b = "[field_length_mm / 2 + casing_plate_thickness_mm + outlet.nozzle_depth_mm, -outlet.outlet_width_mm / 2, hopper.height_mm + casing_height_mm / 2 - outlet.outlet_height_mm / 2]"
 expected = "outlet.nozzle_depth_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "inlet_nozzle_depth"
+kind = "DistanceX"
+view = "top"
+a = "[-(field_length_mm / 2 + casing_plate_thickness_mm) - inlet.nozzle_depth_mm, -inlet.chamber_width_mm / 2, hopper.height_mm + inlet.box_level_mm]"
+b = "[-(field_length_mm / 2 + casing_plate_thickness_mm), -field_width_mm / 2, hopper.height_mm]"
+expected = "inlet.nozzle_depth_mm"
 row = 0
 side = -1
 

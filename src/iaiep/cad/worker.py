@@ -43,8 +43,8 @@ class WorkerError(RuntimeError):
 
 @dataclass(frozen=True)
 class WorkerSettings:
-    """Limits stop a hung FreeCAD: the model phase, the drawing export phase (its views are recomputed with the GUI,
-    much more slowly than headless: ADR-0001 finding 20), each view in it, and the whole container run."""
+    """Limits stop a hung FreeCAD: the model phase, the drawing export phase (the GUI computes the views again when it
+    opens the model: ADR-0001 findings 20-21), each view in it, and the whole container run."""
 
     image: str = "iaiep-freecad-worker:dev"
     timeout_s: float = 1800.0

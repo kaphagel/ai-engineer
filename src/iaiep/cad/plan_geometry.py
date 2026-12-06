@@ -8,8 +8,9 @@ platform; it shares no code with the worker.
 import math
 from collections.abc import Sequence
 
+from iaiep.cad import folded as fp
 from iaiep.cad import sheet
-from iaiep.cad.plan import BentPlate, BoughtIn, Cut, Plate, Profile, Tube, Vec3
+from iaiep.cad.plan import BentPlate, BoughtIn, Cut, FoldedPlate, Plate, Profile, Tube, Vec3
 
 Point2 = tuple[float, float]
 Box = tuple[float, float, float, float, float, float]  # xmin, ymin, zmin, xmax, ymax, zmax
@@ -53,8 +54,13 @@ def area_3d(outline: Sequence[Vec3]) -> float:
     return math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2) / 2
 
 
-def box(part: Plate | Profile | Tube | BoughtIn | BentPlate) -> Box:
+def box(part: Plate | Profile | Tube | BoughtIn | BentPlate | FoldedPlate) -> Box:
     """Bounding box of the part as the plan defines it (before cuts)."""
+    if isinstance(part, FoldedPlate):
+        t = part.thickness_mm
+        points = [p for f in part.facets for p in f]
+        points += [_add(p, _scale(n, t)) for f, n in zip(part.facets, part.outward, strict=True) for p in f]
+        return _box(points)
     if isinstance(part, BentPlate):
         section = [
             _on_section(part, p)
@@ -76,10 +82,12 @@ def box(part: Plate | Profile | Tube | BoughtIn | BentPlate) -> Box:
     return lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]
 
 
-def volume(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[Cut] = ()) -> float:
+def volume(part: Plate | Profile | Tube | BoughtIn | BentPlate | FoldedPlate, cuts: Sequence[Cut] = ()) -> float:
     """Volume in mm³. For plates, prism cuts (openings) through the plate are subtracted; half-space cuts
     (mitres) are not, they remove only a sliver along an edge. Holes of a bent plate lie in straight legs, square to
-    the plate."""
+    the plate. A folded plate is its thickened facets and a mitred wedge along each fold."""
+    if isinstance(part, FoldedPlate):
+        return fp.folded_volume(part.facets, part.outward, part.thickness_mm)
     if isinstance(part, BentPlate):
         area = sheet.section_area(part.legs_mm, part.bends_deg, part.inner_radius_mm, part.thickness_mm)
         holes = sum(h.area for h in part.holes) * part.thickness_mm
@@ -157,10 +165,10 @@ def _sub(a: Vec3, b: Vec3) -> Vec3:
     return a[0] - b[0], a[1] - b[1], a[2] - b[2]
 
 
-def mass_kg(part: Plate | Profile | Tube | BoughtIn | BentPlate, cuts: Sequence[Cut] = ()) -> float:
+def mass_kg(part: Plate | Profile | Tube | BoughtIn | BentPlate | FoldedPlate, cuts: Sequence[Cut] = ()) -> float:
     """BOM mass: plates from their volume and density, members from the catalogue mass per metre, bought-in
     items from the catalogue."""
-    if isinstance(part, Plate | BentPlate):
+    if isinstance(part, Plate | BentPlate | FoldedPlate):
         return volume(part, cuts) * 1e-9 * part.density_kg_m3
     if isinstance(part, Profile | Tube):
         return part.section.mass_per_m_kg * part.length_mm / 1000

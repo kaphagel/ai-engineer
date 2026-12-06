@@ -1,0 +1,216 @@
+# Design pattern (ADR-0023 slice B): inlet nozzle (inlet chamber), following the form of the reference inlet nozzle.
+# The gas comes from above into a box seat (the transition's seat); below it the chamber widens in plan from the box
+# to the casing opening (flares) while its outer wall runs down in plane plates along a profile to the bottom of the
+# opening; a roof rises from the box's inner wall to the top of the opening; the side to the casing is open. On the box
+# stands a round-to-rectangle transition of two developed plates with a ring flange at the inlet (slice C).
+# Record frame: x along the gas flow (towards the casing), the casing's inlet end plane at x = 0, z = 0 at the bottom
+# of the opening, centred across (rules esp.inlet-nozzle).
+id = "esp.inlet-nozzle"
+version = "0.1.0"
+description = "Inlet nozzle: chamber with a profiled outer wall and flares, roof, box seat, transition, rings"
+rule_packages = ["esp.inlet-nozzle"]
+
+[[elements]]
+id = "chamber"
+designations = { product = "-SH1" }
+capability = "shell_from_sections"
+assembly = "{zone}"
+
+[elements.args]
+levels = "=chamber_levels_mm"
+sections = { polygons = "=chamber_sections_mm" }
+thickness_mm = "=plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}"
+split_suffixes = []
+description = "Inlet nozzle {kind} panel"
+walls = [
+  { edge = 1, name = "FlareLeft", kind = "flare" },
+  { edge = 2, name = "SideLeft", kind = "side" },
+  { edge = 3, name = "Outer", kind = "outer" },
+  { edge = 4, name = "SideRight", kind = "side" },
+  { edge = 5, name = "FlareRight", kind = "flare" },
+]
+
+[[elements]]
+id = "roof"
+designations = { product = "-SH2" }
+capability = "shell_from_sections"
+assembly = "{zone}"
+
+[elements.args]
+levels = "=roof_levels_mm"
+sections = { polygons = "=roof_sections_mm" }
+thickness_mm = "=plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}"
+description = "Inlet nozzle {kind} panel"
+walls = [
+  { edge = 1, name = "FlareLeftTop", kind = "flare" },
+  { edge = 2, name = "Roof", kind = "roof" },
+  { edge = 3, name = "FlareRightTop", kind = "flare" },
+]
+
+[[elements]]
+id = "box"
+designations = { product = "-SH3" }
+capability = "shell_from_sections"
+assembly = "Box"
+assembly_description = "Inlet box seat"
+
+[elements.args]
+levels = "=box_levels_mm"
+sections = { rectangles = { lengths = "=[box_length_mm, box_length_mm]", widths = "=[chamber_width_mm, box_top_width_mm]", centres_x = "=[box_centre_x_mm, box_centre_x_mm]" } }
+thickness_mm = "=plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}"
+mitre_with = ["roof"]
+description = "Inlet box {kind} plate"
+walls = [
+  { edge = 0, name = "BoxRight", kind = "box_side" },
+  { edge = 1, name = "BoxInner", kind = "box_end" },
+  { edge = 2, name = "BoxLeft", kind = "box_side" },
+  { edge = 3, name = "BoxOuter", kind = "box_end" },
+]
+
+[[elements]]
+id = "transition"
+designations = { product = "-TR1" }
+capability = "round_to_rectangle"
+assembly = "Transition"
+assembly_description = "Inlet transition with flange"
+sequence = 3
+
+[elements.args]
+base_centre_mm = "=[box_centre_x_mm, 0, box_level_mm + box_height_mm]"
+base_length_mm = "=box_length_mm"
+base_width_mm = "=box_top_width_mm"
+top_centre_mm = "=[box_centre_x_mm, 0, box_level_mm + box_height_mm + transition_height_mm]"
+top_diameter_mm = "=inlet_diameter_mm"
+segments_per_corner = "=transition_segments_per_corner"
+seams = "y"
+seat = "box"
+thickness_mm = "=plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name = "Transition-{half}"
+description = "Inlet transition plate (developed)"
+flange = { outer_diameter_mm = "=inlet_flange_outer_diameter_mm", thickness_mm = "=inlet_flange_thickness_mm", name = "Flange-{half}", description = "Inlet flange half", holes = { count = "=inlet_flange_hole_count", diameter_mm = "=inlet_flange_hole_diameter_mm", pitch_diameter_mm = "=inlet_flange_pitch_diameter_mm" } }
+corner_members = { section = "=inlet_transition_strut_profile", name = "Strut-{k}", description = "Transition corner stiffener", mark_prefix = "S", end_clearance_mm = 50 }
+
+[[elements]]
+id = "rings"
+designations = { product = "-ST1" }
+capability = "level_members"
+assembly = "{zone}"
+sequence = 4
+
+[elements.args]
+host = "chamber"
+levels = "=chamber_stiffener_levels_mm"
+profiles = { outer = "=inlet_nozzle_outer_ring_profile", side = "=inlet_nozzle_side_ring_profile", flare = "=inlet_nozzle_side_ring_profile" }
+bend_profiles = { outer = "=inlet_nozzle_outer_bend_profile" }
+end_clearance_mm = 10
+interrupt_margin_mm = 50
+min_length_mm = 150
+role = "stiffener"
+mark_prefix = "S"
+description = "Stiffener ring"
+name = "Ring-{plate}-{k:02d}"
+zone_label = "{kind} panel"
+
+[[elements]]
+id = "corner_posts"
+designations = { product = "-ST3" }
+capability = "corner_members"
+assembly = "{zone}"
+sequence = 6
+
+[elements.args]
+host = "chamber"
+corners = [["side", "flare"]]
+section = "=inlet_corner_post_profile"
+end_clearance_mm = 20
+role = "corner post"
+mark_prefix = "C"
+description = "Corner post"
+name = "Post-{a}"
+zone_label = "{kind} panel"
+
+[[elements]]
+id = "roof_stiffeners"
+designations = { product = "-ST2" }
+capability = "face_pattern"
+assembly = "{zone}"
+sequence = 5
+
+[elements.args]
+host = "roof"
+layouts = "=inlet_nozzle_roof_stiffener_layouts"
+min_length_mm = 300
+role = "stiffener"
+mark_prefix = "S"
+description = "Stiffener"
+name = "Stiff-{plate}-{k:02d}"
+zone_label = "{kind} panel"
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "depth"
+kind = "DistanceX"
+view = "front"
+a = "[-nozzle_depth_mm, -chamber_width_mm / 2, box_level_mm]"
+b = "[0, -opening_width_mm / 2, 0]"
+expected = "nozzle_depth_mm"
+row = 0
+side = -1
+
+[[drawing_layout.dimensions]]
+name = "opening_height"
+kind = "DistanceY"
+view = "front"
+a = "[0, -opening_width_mm / 2, 0]"
+b = "[0, -opening_width_mm / 2, opening_height_mm]"
+expected = "opening_height_mm"
+row = 1
+
+[[drawing_layout.dimensions]]
+name = "box_level"
+kind = "DistanceY"
+view = "front"
+a = "[0, -opening_width_mm / 2, 0]"
+b = "[-nozzle_depth_mm, -chamber_width_mm / 2, box_level_mm]"
+expected = "box_level_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "opening_width"
+kind = "DistanceY"
+view = "top"
+a = "[0, -opening_width_mm / 2, 0]"
+b = "[0, opening_width_mm / 2, 0]"
+expected = "opening_width_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm, INSIDE DIMENSIONS. PLATES T={plate_thickness_mm:g} {material}."
+
+[[drawing_layout.dimensions]]
+name = "inlet_level"
+kind = "DistanceY"
+view = "front"
+a = "[0, -opening_width_mm / 2, 0]"
+b = "[box_centre_x_mm - inlet_diameter_mm / 2, 0, box_level_mm + box_height_mm + transition_height_mm]"
+expected = "box_level_mm + box_height_mm + transition_height_mm"
+row = 2
+
+[[drawing_layout.notes]]
+text = "INLET {inlet_diameter_mm:g} mm INSIDE, FLANGE {inlet_flange_outer_diameter_mm:g} mm, {inlet_flange_hole_count:g} HOLES {inlet_flange_hole_diameter_mm:g} mm ON {inlet_flange_pitch_diameter_mm:g} mm."
+
+[[drawing_layout.notes]]
+text = "GAS IN FROM ABOVE, OUT IN +X. BOX SEAT TOP {box_length_mm:g} x {box_top_width_mm:g} mm (INSIDE)."

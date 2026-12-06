@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 
 V = App.Vector
 
@@ -42,11 +42,13 @@ def run(job, out_dir):
     fittings = [p for p in parts if p["spec"]["op"] == "plate" and not p["spec"]["flat_pattern"]]
     bought = [p for p in parts if p["spec"]["op"] == "bought_in"]
     bent = [p for p in parts if p["spec"]["op"] == "bent_plate"]
-    ordered = plates + bent + profiles + fittings + bought
+    folded = [p for p in parts if p["spec"]["op"] == "folded_plate"]
+    ordered = plates + bent + folded + profiles + fittings + bought
 
-    measurements = _measure(plates, profiles, fittings + bought, plan.get("regions", []), bent)
+    measurements = _measure(plates, profiles, fittings + bought, plan.get("regions", []), bent, folded)
     plate_bom = _plate_bom(plates)
     plate_bom += _bent_bom(bent, start=len(plate_bom))
+    plate_bom += _folded_bom(folded, start=len(plate_bom))
     bom = plate_bom + _profile_bom(profiles, start=len(plate_bom))
     bom += _fitting_bom(fittings, start=len(bom))
     bom += _bought_in_bom(bought, start=len(bom))
@@ -79,6 +81,7 @@ def run(job, out_dir):
             "flat_patterns": [fp["file"] for fp in flat_patterns],
         },
         "geometry_signature": _signature(ordered),
+        "view_signatures": dw.view_signatures(doc),
     }
 
 
@@ -122,11 +125,11 @@ def _model_flat_contours(plate):
     return flat.flat_contours(points(face.OuterWire), holes, _normal(plate["spec"]))
 
 
-def _measure(plates, profiles, fittings, regions, bent=()):
-    """Bent plates (ADR-0017) are checked like plates for overlaps and keep-out regions; their size and volume are
-    compared through the geometry signature."""
-    bent = list(bent)
-    sheets = plates + bent
+def _measure(plates, profiles, fittings, regions, bent=(), folded=()):
+    """Bent plates (ADR-0017) and folded plates (ADR-0023) are checked like plates for overlaps and keep-out regions;
+    their size and volume are compared through the geometry signature."""
+    bent, folded = list(bent), list(folded)
+    sheets = plates + bent + folded
     bought = [f for f in fittings if f["spec"]["op"] == "bought_in"]
     fittings = [f for f in fittings if f["spec"]["op"] == "plate"]
     attached = profiles + fittings
@@ -152,10 +155,11 @@ def _measure(plates, profiles, fittings, regions, bent=()):
     compound = Part.makeCompound([pl["obj"].Shape for pl in (sheets or attached + bought)])
     bb = compound.optimalBoundingBox()
     keep_out = [(r["id"], ops.region(r["sections"])) for r in regions if r["purpose"] == "keep_out"]
-    checked = [a for a in attached + bent if not a["spec"]["inside_allowed"]]
+    checked = [a for a in attached + bent + folded if not a["spec"]["inside_allowed"]]
     return {
         "panels": panels,
         "bent_plates": {b["name"]: {"volume_mm3": round(b["obj"].Shape.Volume, 1)} for b in bent},
+        "folded_plates": {f["name"]: {"volume_mm3": round(f["obj"].Shape.Volume, 1)} for f in folded},
         "overall_mm": [round(bb.XLength, 2), round(bb.YLength, 2), round(bb.ZLength, 2)],
         "profiles": {pr["name"]: _measure_profile(pr) for pr in profiles},
         "fittings": {f["name"]: _measure_fitting(f) for f in fittings},
@@ -319,6 +323,45 @@ def _bent_bom(parts, start):
                 "holes": [_slot_outline(h) for h in s["holes"] if h.get("size_mm") is not None],
                 "circles": [((h["u_mm"], h["v_mm"]), h["diameter_mm"] / 2) for h in s["holes"] if h.get("diameter_mm")],
                 "bend_lines": [((0.0, v), (length, v)) for v in lines],
+            }
+        )
+    return items
+
+
+def _folded_bom(parts, start):
+    """Folded plates (ADR-0023): one plate item per flat pattern (the unfolded inner face the platform computed, with
+    its fold lines); mass from the volume. Mirror-identical plates share an item."""
+    groups = {}
+    for p in parts:
+        s = p["spec"]
+        contour = [tuple(q) for q in s["flat_outline"]]
+        width, height = flat.flat_size(contour)
+        key = (round(width, 1), round(height, 1), round(flat.polygon_area(contour), -2), s["thickness_mm"])
+        key += (s["material"], len(s["fold_lines"]))
+        groups.setdefault(key, []).append((p, contour, width, height))
+    items = []
+    for _key, members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
+        first, contour, width, height = members[0]
+        s = first["spec"]
+        unit_mass = first["obj"].Shape.Volume * 1e-9 * s["density_kg_m3"]
+        n = start + len(items) + 1
+        items.append(
+            {
+                "item": n,
+                "kind": "plate",
+                "mark": f"P{n}",
+                "description": s["description"],
+                "panels": [m[0]["name"] for m in members],
+                "quantity": len(members),
+                "thickness_mm": s["thickness_mm"],
+                "flat_size_mm": [round(width, 1), round(height, 1)],
+                "material": s["material"],
+                "unit_mass_kg": round(unit_mass, 2),
+                "total_mass_kg": round(unit_mass * len(members), 2),
+                "folds": len(s["fold_lines"]),
+                "contour": contour,
+                "holes": [],
+                "bend_lines": [(tuple(a), tuple(b)) for a, b in s["fold_lines"]],
             }
         )
     return items
@@ -548,7 +591,9 @@ def _write_flat_patterns(bom, drawing_number, out_dir):
         bend_lines = item.pop("bend_lines", [])
         file_name = f"flat_{item['mark']}.dxf"
         label = f"{drawing_number} {item['mark']} QTY {item['quantity']} T={item['thickness_mm']:g} {item['material']}"
-        if bend_lines:
+        if bend_lines and "folds" in item:
+            label += f" FOLDS {len(bend_lines)} (INNER FACE)"
+        elif bend_lines:
             label += f" BENDS {len(bend_lines)} K={item['k_factor']:g} (ASSUMED)"
         dxf.write_flat_pattern(
             os.path.join(out_dir, file_name), [contour, *holes], [((10.0, -40.0), 25.0, label)], circles, bend_lines

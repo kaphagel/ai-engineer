@@ -269,3 +269,42 @@ value = [
 [values.outlet_frame_profile]
 description = "Section of the angle frame around the outlet flange"
 value = "L60x60x6"
+
+[values.inlet_nozzle_ring_spacing_mm]
+description = "Largest step between the inlet chamber's stiffener rings (rings also at every outer-wall bend)"
+unit = "mm"
+value = 800
+
+[values.inlet_nozzle_outer_ring_profile]
+description = "Section of the inlet chamber's stiffener rings on the outer wall"
+value = "L75x50x6"
+
+[values.inlet_nozzle_outer_bend_profile]
+description = "Section of the inlet chamber's stiffener rings on the outer wall's bends (where two plates meet)"
+value = "L75x50x6"
+
+[values.inlet_nozzle_side_ring_profile]
+description = "Section of the inlet chamber's stiffener rings on the straight sides and the flares"
+value = "FB80x8"
+
+[values.inlet_nozzle_roof_stiffener_layouts]
+description = "Inlet nozzle roof stiffeners along the slope"
+value = [
+  { kind = "roof", position = "bottom", spacing = { max_mm = 800, profile = "FB80x8" }, bottom_clearance_mm = 0, top_extension_mm = 0, clip_to_plate = true },
+]
+
+[values.transition_segments_per_corner]
+description = "Triangles in each corner's fan of a round-to-rectangle transition (developed by triangulation)"
+value = 6
+
+[values.inlet_transition_strut_profile]
+description = "Section of the stiffeners on the corners of the inlet transition"
+value = "FB80x8"
+
+[values.outlet_hip_profile]
+description = "Section of the members along the outlet nozzle's hips"
+value = "L60x60x6"
+
+[values.inlet_corner_post_profile]
+description = "Section of the posts at the inlet chamber's corners between the straight sides and the flares"
+value = "FB80x8"

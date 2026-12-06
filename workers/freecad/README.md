@@ -36,6 +36,7 @@ Modules that need FreeCAD are covered by the integration test (`uv run pytest -m
 phase after `IAIEP_EXPORT_TIMEOUT_S` (default 1080 s), and each view in the export after `IAIEP_VIEW_TIMEOUT_S`
 (default 300 s). The platform passes them from `IAIEP_FREECAD_BUILD_TIMEOUT_S`, `IAIEP_FREECAD_EXPORT_TIMEOUT_S`
 and `IAIEP_FREECAD_VIEW_TIMEOUT_S`, and stops the whole container run after `IAIEP_FREECAD_TIMEOUT_S` (default
-1800 s). The export recomputes every view with the GUI, much more slowly than headless; raise the limits for large
-perforated assemblies (ADR-0001, finding 20). A drawing that runs out of time is missing, and the checks report it.
+1800 s). The export first waits up to the view limit for the views FreeCAD computes when it opens the model, then
+recomputes one at a time only the views whose geometry differs from the headless phase's; raise the limits for large
+perforated assemblies (ADR-0001, findings 20–21). A drawing that runs out of time is missing, and the checks report it.
 

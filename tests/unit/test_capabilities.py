@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 
-from iaiep.cad import sheet
+from iaiep.cad import folded, sheet
 from iaiep.cad.members import _interrupt
 from iaiep.cad.placement import face_frame, place_nozzle, place_wall_opening
-from iaiep.cad.plan import BentPlate, Hole, Plate
+from iaiep.cad.plan import BentPlate, Hole, Plate, Profile, Section
 from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.shell import Wall, rectangles, shell_from_sections
 from iaiep.ekm.library import NozzleItem, WallOpeningItem
@@ -323,3 +323,51 @@ def test_a_member_is_a_catalogue_section_and_its_notches_are_cut_and_counted_in_
     concave = {**notch, "outline_mm": [[0, 0], [10, 0], [5, 2], [10, 10], [0, 10]]}
     with pytest.raises(ValueError, match="convex polygon"):
         _built([{"id": "guide", "capability": "member", "args": {**guide, "notches": [concave]}}], {"L60": ANGLE})
+
+
+def test_a_profile_may_not_take_a_mark_prefix_the_worker_uses_for_its_own_items() -> None:
+    section = Section(name="FB80x8", designation="FL 80x8", material="S235", mass_per_m_kg=5.0)
+    common: dict[str, Any] = {
+        "name": "Frame",
+        "role": "flange frame",
+        "zone": "Box",
+        "section": section,
+        "description": "Frame",
+        "outline": [(0, 0), (8, 0), (8, 80)],
+        "origin": (0, 0, 0),
+        "x_axis": (1, 0, 0),
+        "y_axis": (0, 1, 0),
+        "direction": (0, 0, 1),
+        "length_mm": 100,
+    }
+    assert Profile(**common, mark_prefix="E").mark_prefix == "E"
+    with pytest.raises(ValueError, match="reserved"):
+        Profile(**common, mark_prefix="F")
+
+
+def test_a_round_to_rectangle_transition_unfolds_into_its_flat_pattern_with_its_fold_lines() -> None:
+    """ADR-0023: two halves split at the middle of the sides facing ±y; each unfolds exactly (its outline encloses the
+    area of its facets); the volume is the thickened facets and one mitred wedge per fold."""
+    halves = folded.round_to_rectangle((0, 0, 0), 1450, 2200, (0, 0, 750), 1300, 6, seams="y")
+    assert [len(h) for h in halves] == [15, 15]  # two fans of 6, one whole side, two half sides
+    plate = folded.folded(halves[0], (0, 0, 0), (0, 0, 1))
+    area = sum(math.hypot(*_cross3(_sub(f[1], f[0]), _sub(f[2], f[0]))) / 2 for f in plate.facets)
+    assert sheet_area(plate.outline) == pytest.approx(area)
+    assert len(plate.fold_lines) == 14 and min(u for u, _ in plate.outline) == pytest.approx(0, abs=1e-9)
+    wedges = folded.fold_wedges(plate.facets, plate.outward, 5)
+    assert len(wedges) == 14 and all(0 < angle < math.pi / 2 for _, _, angle in wedges)
+    assert folded.folded_volume(plate.facets, plate.outward, 5) > area * 5
+    with pytest.raises(ValueError, match="fold away from its thickness"):
+        folded.fold_wedges(plate.facets, [_neg3(n) for n in plate.outward], 5)
+
+
+def sheet_area(points: list[tuple[float, float]]) -> float:
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, [*points[1:], points[0]], strict=True))) / 2
+
+
+def _cross3(a: tuple[float, ...], b: tuple[float, ...]) -> tuple[float, float, float]:
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
+def _neg3(a: tuple[float, float, float]) -> tuple[float, float, float]:
+    return -a[0], -a[1], -a[2]

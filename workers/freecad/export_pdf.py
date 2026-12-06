@@ -7,9 +7,12 @@ again, now including its GUI document.
 
 The image must have FreeCAD's notification area disabled (configure_freecad.py); otherwise the GUI
 deadlocks intermittently (ADR-0001, finding 9). In addition, as a precaution, this script never pumps
-the event loop from Python: it works from timers in Qt's own event loop, computes the views one at a
-time (TechDraw runs each view's hidden-line removal in a background thread when the GUI is up), and
-exports only when every view has geometry.
+the event loop from Python: it works from timers in Qt's own event loop.
+
+Opening the model already computes every view (TechDraw runs each view's hidden-line removal in a
+background thread when the GUI is up). The script waits for these views and recomputes, one at a
+time, only those whose geometry does not match the signature the headless phase recorded; it
+exports a page only when all its views match (ADR-0001, finding 21).
 """
 
 import json
@@ -21,6 +24,8 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide import QtCore
+
+from iaiep_worker import drawing as dw
 
 VIEW_TIMEOUT_S = float(os.environ.get("IAIEP_VIEW_TIMEOUT_S", "300"))  # each view (ADR-0001, finding 20)
 POLL_MS = 500
@@ -55,8 +60,6 @@ def _start():
     try:
         import FreeCAD as App
 
-        from iaiep_worker import drawing as dw
-
         dw.disable_face_detection()
         with open(RESULT_PATH, encoding="utf-8") as fh:
             result = json.load(fh)
@@ -65,12 +68,41 @@ def _start():
         pages = [
             (doc.getObject(s["page"]), os.path.join(OUT_DIR, s["pdf"])) for d in result["drawings"] for s in d["sheets"]
         ]
-        _state.update(doc=doc, pages=pages, page_index=0, index=0, ready=True, exported=[])
-        _state["views"] = [v for page, _ in pages for v in page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
+        views = [v for page, _ in pages for v in page.Views if v.isDerivedFrom("TechDraw::DrawViewPart")]
+        _state.update(doc=doc, pages=pages, page_index=0, index=0, ready=True, exported=[], views=views)
+        _state["expected"] = result.get("view_signatures", {})
+        # Opening the document already started computing every view (DrawPage::onDocumentRestored).
+        _state["deadline"] = time.time() + VIEW_TIMEOUT_S
         timer = QtCore.QTimer()
-        timer.timeout.connect(_poll)
+        timer.timeout.connect(_wait_for_opened_views)
         _state["timer"] = timer
-        _compute_next_view()
+        timer.start(POLL_MS)
+    except Exception as exc:
+        _fail(exc)
+
+
+def _matches(view):
+    """The view has exactly the geometry the headless phase computed and checked."""
+    return dw.same_geometry(dw.view_signature(view), _state["expected"].get(view.Name))
+
+
+def _wait_for_opened_views():
+    """Wait for the views computed on opening; recompute, one at a time, only those that do not match."""
+    try:
+        pending = [v for v in _state["views"] if not _matches(v)]
+        if pending and time.time() < _state["deadline"]:
+            return
+        _state["timer"].stop()
+        _state["timer"].timeout.disconnect(_wait_for_opened_views)
+        _state["timer"].timeout.connect(_poll)
+        _log(f"{len(_state['views']) - len(pending)} of {len(_state['views'])} views computed on opening")
+        for view in pending:
+            _log(f"recomputing {view.Name}: {dw.view_signature(view)}, expected {_state['expected'].get(view.Name)}")
+        _state["views"], _state["checked"] = pending, _state["views"]
+        if pending:
+            _compute_next_view()
+        else:
+            QtCore.QTimer.singleShot(0, _show_page)
     except Exception as exc:
         _fail(exc)
 
@@ -87,7 +119,7 @@ def _compute_next_view():
 def _poll():
     try:
         view = _state["views"][_state["index"]]
-        done = bool(view.getVisibleEdges())
+        done = _matches(view)
         if not done and time.time() < _state["deadline"]:
             return
         _state["timer"].stop()
@@ -105,7 +137,7 @@ def _show_page():
     try:
         page, _ = _state["pages"][_state["page_index"]]
         # Recompute only the dimensions and annotations; a document recompute would start the views again.
-        views = _state["views"]
+        views = _state["checked"]
         for obj in page.Views:
             if obj not in views:
                 obj.recompute()
@@ -121,9 +153,10 @@ def _export():
         import TechDrawGui
 
         page, path = _state["pages"][_state["page_index"]]
-        views = [v for v in page.Views if v in _state["views"]]
-        # Exporting a page whose views are not computed silently gives a wrong PDF (ADR-0001).
-        ready = _state["ready"] and all(v.getVisibleEdges() for v in views)
+        views = [v for v in page.Views if v in _state["checked"]]
+        # Exporting a page whose views are not computed silently gives a wrong PDF (ADR-0001); each view must also
+        # have exactly the geometry the headless phase checked (finding 21).
+        ready = _state["ready"] and all(_matches(v) for v in views)
         if ready:
             TechDrawGui.exportPageAsPdf(page, path)
         size = os.path.getsize(path) if os.path.exists(path) else 0

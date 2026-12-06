@@ -44,7 +44,7 @@ profiles = { side = "=outlet_frame_profile", top = "=outlet_frame_profile", bott
 extensions = { side = 0, top = 0, bottom = 0 }
 orientation = "leg_up"
 role = "flange frame"
-mark_prefix = "F"
+mark_prefix = "E"
 description = "Outlet flange frame"
 name = "Frame-{wall}"
 zone_label = "outlet flange"
@@ -65,6 +65,24 @@ role = "stiffener"
 mark_prefix = "S"
 description = "Stiffener"
 name = "Stiff-{plate}-{k:02d}"
+zone_label = "{kind} panel {tier}"
+
+[[elements]]
+id = "hips"
+designations = { product = "-ST2" }
+capability = "corner_members"
+assembly = "{zone}"
+sequence = 3
+
+[elements.args]
+host = "shell"
+corners = [["side", "top"], ["side", "bottom"]]
+section = "=outlet_hip_profile"
+end_clearance_mm = 20
+role = "hip member"
+mark_prefix = "H"
+description = "Hip angle"
+name = "Hip-{a}-{b}"
 zone_label = "{kind} panel {tier}"
 
 [drawing_layout]

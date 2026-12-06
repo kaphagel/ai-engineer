@@ -7,6 +7,8 @@ Each capability places members or plates relative to the plates of a shell built
 - ``face_pattern``: profiles standing on the outer face of plates, square to the top edge (stiffeners), at given
   offsets or distributed by a spacing rule between the plate ends and fixed lines; members can stop below the
   zones of another element.
+- ``level_members``: horizontal profiles on the outer face of every plate a level crosses (stiffener rings).
+- ``corner_members``: profiles along the edges where two walls meet (hips, corner posts), on the bisector.
 - ``column_stubs``: a vertical profile with a cap plate and a base plate at grid points around the shell; the
   host plate of a point is the top plate facing it.
 - ``wall_brackets``: plates between each column stub and its host plate, described as boxes in a local frame
@@ -22,6 +24,7 @@ import itertools
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from typing import Any
 
 from iaiep.cad.placement import Zone as ComponentZone
@@ -182,7 +185,8 @@ def _add_member(
 
 def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     """Arguments: host; layouts, each for one plate kind and either one tier (``tier``) or the bottom, middle or
-    top tiers (``position``), a layout for a given tier winning over one for its position. A layout has either
+    top tiers (``position``), a layout for a given tier winning over one for its position, optionally only on the
+    plates whose names match one of ``plates`` (patterns with * and ?). A layout has either
     ``offsets`` (from the middle of the top edge) and ``profiles``, or ``spacing`` (max_mm, optional fixed
     lines and fixed_profile, and profile: as few equal bays as possible between the plate ends and the fixed
     lines, using the narrowest plate of the kind in the tier); bottom_clearance_mm (at the bottom of a tier),
@@ -219,6 +223,10 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
         pieces = [p for p in shell.panels if p.kind == layout["kind"] and p.tier == tier]
         if not pieces:
             raise ValueError(f"{eid}: no {layout['kind']} plate in tier {tier}")
+        if "plates" in layout:  # only the plates whose names match one of these patterns
+            pieces = [p for p in pieces if any(fnmatchcase(p.name, str(pat)) for pat in layout["plates"])]
+            if not pieces:
+                continue
         offsets, profiles = _offsets(layout, pieces)
         if not offsets:
             continue
@@ -291,6 +299,176 @@ def face_pattern(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                             length_mm=hi - lo,
                         )
                     )
+
+
+def level_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
+    """Arguments: host; levels (heights in the shell's frame); profiles by plate kind (plates of a kind without a
+    profile get none); optional bend_profiles by plate kind (for a level on a plate's top edge, a bend or a joint: a
+    heavier section there); optional end_clearance_mm (at each end, along the member) and min_length_mm (shorter members
+    or pieces are left out); interrupt_margin_mm: members are interrupted where they cross a component placed on the
+    plate (with this margin); role, mark_prefix, description, name (format with {plate} and {k}, the level's number
+    from the bottom; interrupted members get -1, -2), zone_label. Each member runs along the line where the level
+    crosses a plate, on its outer face, with a leg on the plate hanging down from that line. A level at a bend
+    between two plates is on the lower plate; plates that do not reach a level (or lie in it) get no member there."""
+    shell = ctx.shell(args["host"])
+    t = shell.thickness
+    profiles, at_bends = args["profiles"], args.get("bend_profiles", {})
+    clearance = float(args.get("end_clearance_mm", 0.0))
+    min_length = float(args.get("min_length_mm", 0.0))
+    margin = float(args.get("interrupt_margin_mm", 0.0))
+    for k, z in enumerate(sorted(float(level) for level in args["levels"]), start=1):
+        for panel in shell.panels:
+            zs = [p[2] for p in panel.points]
+            if not min(zs) + TOL < z <= max(zs) + TOL:
+                continue
+            profile = profiles.get(panel.kind)
+            if abs(z - max(zs)) <= TOL:
+                profile = at_bends.get(panel.kind, profile)
+            if profile is None:
+                continue
+            chord = _chord(panel, z)
+            if chord is None:
+                continue
+            a, b = chord
+            along = _unit(_sub(b, a))
+            length = _distance(a, b) - 2 * clearance
+            if length < max(min_length, TOL):
+                continue
+            down = _unit(_cross(panel.normal, along))
+            if down[2] > 0:
+                down = _neg(down)
+            section = ctx.section(profile)
+            start = _add(_add(a, _scale(along, clearance)), _scale(panel.normal, t))
+            # Across the member: the leg on the plate runs down the plate from the heel.
+            band = (-section.web_thickness_mm / 2, section.width_mm - section.web_thickness_mm / 2)
+            zones = [
+                [(_dot(_sub(p, start), down), _dot(_sub(p, start), along)) for p in zone.corners]
+                for zone in ctx.component_zones.get(panel.name, [])
+            ]
+            segments = _interrupt((0.0, length), band, zones, margin, min_length)
+            name = str(args["name"]).format(plate=panel.name, k=k)
+            for j, (lo, hi) in enumerate(segments, start=1):
+                ctx.profiles.append(
+                    Profile(
+                        name=name if len(segments) == 1 else f"{name}-{j}",
+                        role=str(args["role"]),
+                        zone=panel.name,
+                        section=bom_section(profile, section),
+                        mark_prefix=str(args["mark_prefix"]),
+                        description=str(args["description"]),
+                        zone_label=_zone_label(args, panel),
+                        outline=section_outline(section, "leg_on_plate"),
+                        origin=_add(start, _scale(along, lo)),
+                        x_axis=down,
+                        y_axis=panel.normal,
+                        direction=along,
+                        length_mm=hi - lo,
+                    )
+                )
+
+
+def _chord(panel: ShellPanel, z: float) -> tuple[Vec3, Vec3] | None:
+    """The two ends of the horizontal line at height z across the plate's (convex) inner face, or None."""
+    found: list[Vec3] = []
+    pts = list(panel.points)
+    for p, q in zip(pts, [*pts[1:], pts[0]], strict=True):
+        lo, hi = min(p[2], q[2]), max(p[2], q[2])
+        if hi - lo <= TOL or not lo - TOL <= z <= hi + TOL:
+            continue
+        r = (z - p[2]) / (q[2] - p[2])
+        point = (p[0] + r * (q[0] - p[0]), p[1] + r * (q[1] - p[1]), z)
+        if all(_distance(point, f) > 1e-6 for f in found):
+            found.append(point)
+    if len(found) < 2:
+        return None
+    a, b = max(itertools.combinations(found, 2), key=lambda pair: _distance(*pair))
+    return a, b
+
+
+def corner_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
+    """Arguments: host; corners (pairs of plate kinds, [kind, kind]: every edge two plates of these kinds share gets a
+    member, for example the hips of a pyramid or the corner between a straight side and a flare); section; optional
+    end_clearance_mm (at each end); role, mark_prefix, description, name (format with {a} and {b}, the two plates),
+    zone_label (format with {kind} and {tier} of the first plate). The member runs along the edge at the corner of the
+    two plates' outer faces and stands on the bisector of their normals (the leg of an angle across it)."""
+    shell = ctx.shell(args["host"])
+    t = shell.thickness
+    pairs = {frozenset((str(a), str(b))) for a, b in args["corners"]}
+    section_name = str(args["section"])
+    section = ctx.section(section_name)
+    clearance = float(args.get("end_clearance_mm", 0.0))
+    for p, q in itertools.combinations(shell.panels, 2):
+        if p.wall == q.wall or frozenset((p.kind, q.kind)) not in pairs:
+            continue
+        n1, n2 = p.normal, q.normal
+        cos = _dot(n1, n2)
+        if cos > 1 - 1e-9:
+            continue
+        edge = _common_edge(p, q)
+        if edge is None:
+            continue
+        a, b = edge
+        along = _unit(_sub(b, a))
+        outer = _scale(_add(n1, n2), t / (1 + cos))  # where the outer faces meet
+        out = _unit(_add(n1, n2))
+        across = _cross(out, along)
+        base = [x for x, y in section_outline(section, "leg_on_plate") if abs(y) < TOL]
+        # At a reflex corner the faces rise beside the bisector: lift the member until its base clears both.
+        lift = max(
+            [0.0]
+            + [
+                -x * _dot(n, across) / _dot(n, out)
+                for n in (n1, n2)
+                for x in (min(base), max(base))
+                if _dot(n, out) > TOL
+            ]
+        )
+        length = _distance(a, b) - 2 * clearance
+        if length <= TOL:
+            raise ValueError(f"{eid}: the corner of {p.name} and {q.name} is too short for its end clearances")
+        ctx.profiles.append(
+            Profile(
+                name=str(args["name"]).format(a=p.name, b=q.name),
+                role=str(args["role"]),
+                zone=p.name,
+                section=bom_section(section_name, section),
+                mark_prefix=str(args["mark_prefix"]),
+                description=str(args["description"]),
+                zone_label=_zone_label(args, p),
+                outline=section_outline(section, "leg_on_plate"),
+                origin=_add(_add(_add(a, outer), _scale(out, lift)), _scale(along, clearance)),
+                x_axis=across,
+                y_axis=out,
+                direction=along,
+                length_mm=length,
+            )
+        )
+
+
+def _common_edge(p: ShellPanel, q: ShellPanel) -> tuple[Vec3, Vec3] | None:
+    """The stretch of the line where the two plates' planes meet that lies on both plates' outlines (the plates of a
+    tier may start at slightly different heights, so their corners need not coincide); None if they do not meet."""
+
+    def on_other(points: Sequence[Vec3], other: ShellPanel) -> list[Vec3]:
+        return [v for v in points if abs(_dot(other.normal, _sub(v, other.points[0]))) < 1e-3]
+
+    mine, theirs = on_other(p.points, q), on_other(q.points, p)
+    if len(mine) < 2 or len(theirs) < 2:
+        return None
+    direction = _unit(_sub(mine[-1], mine[0]))
+    if _dot(direction, UP) < 0 or (abs(direction[2]) < TOL and direction < (0.0, 0.0, 0.0)):
+        direction = _neg(direction)
+    origin = mine[0]
+
+    def span(points: list[Vec3]) -> tuple[float, float]:
+        s = [_dot(_sub(v, origin), direction) for v in points]
+        return min(s), max(s)
+
+    (a0, a1), (b0, b1) = span(mine), span(theirs)
+    lo, hi = max(a0, b0), min(a1, b1)
+    if hi - lo <= TOL:
+        return None
+    return _add(origin, _scale(direction, lo)), _add(origin, _scale(direction, hi))
 
 
 def _interrupt(
@@ -690,7 +868,8 @@ def section_outline(s: CatalogueSection, orientation: str) -> list[tuple[float, 
       angle the same with only its outer leg hanging down.
     - "leg_up" (angle): origin at the inner top corner, x outwards, y up; one leg on the edge plane outwards, the
       other standing up at the inner edge.
-    - "leg_on_plate" (angle, flat bar): origin at the heel on the plate, x along the plate, y out of the plate.
+    - "leg_on_plate" (angle, flat bar): origin at the heel on the plate, x along the plate, y out of the plate; a
+      channel lies with its web on the plate from the origin along x, its flanges standing out.
     - "centred" (H section): origin at the centre, flanges parallel to x, web along y.
     """
     d, b, tw, tf = s.depth_mm, s.width_mm, s.web_thickness_mm, s.flange_thickness_mm
@@ -702,6 +881,8 @@ def section_outline(s: CatalogueSection, orientation: str) -> list[tuple[float, 
         return [(0, 0), (d, 0), (d, tf), (tw, tf), (tw, b), (0, b)]
     if orientation == "leg_on_plate" and s.kind == "angle":
         return [(-tw / 2, 0), (b - tw / 2, 0), (b - tw / 2, tw), (tw / 2, tw), (tw / 2, d), (-tw / 2, d)]
+    if orientation == "leg_on_plate" and s.kind == "channel":  # web on the plate, flanges standing out
+        return [(0, 0), (d, 0), (d, b), (d - tf, b), (d - tf, tw), (tf, tw), (tf, b), (0, b)]
     if orientation == "leg_on_plate" and s.kind == "flat_bar":
         return [(-b / 2, 0), (b / 2, 0), (b / 2, d), (-b / 2, d)]
     if orientation == "centred" and s.kind == "h_section":

@@ -1,7 +1,8 @@
-"""Generic executor of operation plans, version 7 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017):
-plates, plates bent along straight lines (with round holes and slots), profiles, tubes, bought-in envelopes, and
-cuts by a half-space or a prism (openings). Sub-assemblies (version 4, nested in version 5) do not change the
-geometry; the template lists them and draws one drawing per sub-assembly.
+"""Generic executor of operation plans, version 8 (ADR-0005, ADR-0007, ADR-0008, ADR-0015, ADR-0016, ADR-0017,
+ADR-0023): plates, plates bent along straight lines (with round holes and slots), plates folded between planar
+facets, profiles, tubes, bought-in envelopes, and cuts by a half-space or a prism (openings). Sub-assemblies
+(version 4, nested in version 5) do not change the geometry; the template lists them and draws one drawing per
+sub-assembly.
 
 The plan is produced and validated on the platform (``iaiep.cad.plan``); this module only builds FreeCAD solids
 from it and knows nothing about the equipment. Object names are the part names with '-' replaced by '_'; the
@@ -17,7 +18,7 @@ import Part
 from iaiep_worker import sheet
 
 V = App.Vector
-PLAN_SCHEMA_VERSION = 7
+PLAN_SCHEMA_VERSION = 8
 
 
 def execute(doc, plan):
@@ -35,6 +36,8 @@ def execute(doc, plan):
             shapes[part["name"]] = tube(part)
         elif op == "bent_plate":
             shapes[part["name"]] = bent_plate(part)
+        elif op == "folded_plate":
+            shapes[part["name"]] = folded_plate(part)
         else:
             raise ValueError(f"{part['name']}: unknown operation {op!r}")
     for cut in plan.get("cuts", []):
@@ -68,6 +71,28 @@ def profile(part):
     section = [origin + x_axis * a + y_axis * b for a, b in part["outline"]]
     face = Part.Face(Part.makePolygon([*section, section[0]]))
     return face.extrude(V(*part["direction"]) * part["length_mm"])
+
+
+def folded_plate(part):
+    """Every facet thickened along its outward normal, and a mitred wedge along every fold that closes the outer
+    face between two facets (the plate folds away from its thickness only); fused into one solid."""
+    t = part["thickness_mm"]
+    facets = [[V(*p) for p in f] for f in part["facets"]]
+    normals = [V(*n) for n in part["outward"]]
+    solids = [Part.Face(Part.makePolygon([*f, f[0]])).extrude(n * t) for f, n in zip(facets, normals, strict=True)]
+    for i, j in itertools.combinations(range(len(facets)), 2):
+        shared = [p for p in facets[i] if any((p - q).Length < 1e-6 for q in facets[j])]
+        n1, n2 = normals[i], normals[j]
+        if len(shared) != 2 or n1.dot(n2) > 1 - 1e-12:
+            continue
+        a, b = shared
+        corner = (n1 + n2) * (t / (1 + n1.dot(n2)))
+        quad = [a, a + n1 * t, a + corner, a + n2 * t]
+        solids.append(Part.Face(Part.makePolygon([*quad, quad[0]])).extrude(b - a))
+    fused = solids[0].multiFuse(solids[1:]).removeSplitter()
+    if len(fused.Solids) != 1:
+        raise ValueError(f"{part['name']}: the folded plate is not one solid ({len(fused.Solids)} pieces)")
+    return fused.Solids[0]
 
 
 def tube(part):

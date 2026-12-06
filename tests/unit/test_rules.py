@@ -24,11 +24,28 @@ def package(*rules: dict[str, object]) -> RulePackage:
 
 @pytest.mark.parametrize(
     "text",
-    ['__import__("os")', "open('x')", "(lambda: 1)()", "[x for x in a]", "a if b else c.__class__()", "f(*a)"],
+    [
+        '__import__("os")',
+        "open('x')",
+        "(lambda: 1)()",
+        "[x for x in a for y in b]",
+        "[x for x.y in a]",
+        "a if b else c.__class__()",
+        "f(*a)",
+    ],
 )
 def test_expressions_refuse_anything_but_formulas(text: str) -> None:
     with pytest.raises(ExpressionError, match="not allowed"):
         parse(text)
+
+
+def test_list_comprehensions_bind_local_names_only() -> None:
+    expr = parse("[[-d, w / 2] for d, w in zip(depths, widths) if d > 0]")
+    assert expr.names == {"depths", "widths"}
+    assert evaluate(expr, {"depths": [0, 100], "widths": [4, 6]}) == [[-100, 3.0]]
+    assert evaluate("interp(150, [0, 100, 200], [0, 10, 30])", {}) == 20
+    with pytest.raises(ExpressionError, match="cannot unpack"):
+        evaluate("[a for a, b in x]", {"x": [1]})
 
 
 def test_expressions_compute_with_lists_and_dotted_names() -> None:
