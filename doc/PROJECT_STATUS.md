@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-07, collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-07 (end of day), collecting system slice 2 **in progress, uncommitted** (see "Work in progress"); native file saved from the GUI also without drawings (fix `9757fbf`); collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 203 unit/domain/worker tests and 3 integration tests.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 205 unit/domain/worker tests and 3 integration tests.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -24,10 +24,10 @@ One-page summary; the session sections below have the details.
   - **casing hot roof** (Sub1002-2, ADR-0024): plate panels in strips and sections, edge beams, cross channels, welded suspension support frames (channels, cover plate, support plate, lugs) over cut-outs, roof doors hanging through their openings;
   - **primary structure** (Sub1002-4, ADR-0025): a braced portal inside the casing at every column line (columns against the side walls, roof girder under the roof, stays, V diagonals); the column lines come from the ESP's fields;
   - **collecting plates** (Sub1019, ADR-0026): rows of profiled (bent) plates at the duct spacing in every field between the portals.
-- **Drawings off by default** (product owner, 7 Dec; ADR-0001 finding 22): FreeCAD's GUI takes minutes for drawings of many repeated parts (a TechDraw GUI scaling limit, very likely a FreeCAD defect). Builds make the model, STEP, flat patterns, BOM and all model checks in seconds; `--drawings` makes the drawings; their checks are `not_run` otherwise.
+- **Drawings off by default** (product owner, 7 Dec; ADR-0001 finding 22): FreeCAD's GUI takes minutes for drawings of many repeated parts (a TechDraw GUI scaling limit, very likely a FreeCAD defect). Builds make the model, STEP, flat patterns, BOM and all model checks in seconds; `--drawings` makes the drawings; their checks are `not_run` otherwise. The GUI phase still re-saves the native file with the solids shown and a fitted camera (without it the `.FCStd` opened empty; fixed in `9757fbf`).
 - **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
 - **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing, both nozzles, the hot roof, the primary structure and the collecting plates (fields give the column lines), checks the interfaces `hopper-casing`, `inlet-casing`, `casing-roof`, `casing-structure`, `structure-collecting` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
-  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (49 s without drawings, 104 system checks, 0 failed; with `--drawings` add the drawing checks and many minutes).
+  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 1.5 min without drawings, 117 system checks, 0 failed; with `--drawings` add the drawing checks and many minutes).
 - **Drawing export** (ADR-0001 finding 21): the export reuses the views FreeCAD computes when it opens the model, checked against signatures from the headless phase; about 40 % faster, PDFs unchanged.
 - **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
 - **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
@@ -58,18 +58,44 @@ One-page summary; the session sections below have the details.
    ```bash
    export UV_LINK_MODE=copy
    uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
-   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.13.0
+   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.14.0
    uv run pytest -m integration          # about 12 minutes
    uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
    uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected: 203 tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+   Expected: 205 tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+
+### Work in progress: collecting system slice 2 (uncommitted in the working tree)
+
+Started 7 Dec; `git status` shows the changed files. Built and checked on synthetic data, not yet finished:
+
+- **Done (uncommitted):**
+  - rules `esp.collecting-plates` 0.2.0: plate spans, hanger lines, beam and hanger levels, beams, outer beams, hinges, outer beam tubes, guides, and four constraints;
+  - pattern elements `beams`, `outer_beams`, `beam_tubes`, `outer_tubes`, `hinges` (bent flat bar with two hooks), `guide_bars` and `guide_tubes`;
+  - in the primary structure (rules and pattern 0.2.0): `suspension_pipes` along the roof girders;
+  - design-basis defaults `collecting_*` (suspension and guides) and `structure_suspension_pipe_*`; the girder stiffener spacing default changed from 900 to 700 so the pipes run through stiffeners;
+  - placeholder codes CB (suspension beam) and CH (hinge); the guides reuse GB;
+  - synthetic sections in `collecting_plates_synthetic.toml` and `primary_structure_synthetic.toml`;
+  - four more constraints in the `structure-collecting` interface of `esp_synthetic.toml`: end inset, hanger offset, hanger level, and hook radius larger than the pipe.
+- **Verified:**
+  - synthetic collecting system: 34 checks, 0 failed, about 12 s; the hinges' hooks sit on the beam tubes' and suspension pipes' centres;
+  - synthetic ESP: 117 system checks, 0 failed;
+  - 205 unit tests pass.
+
+  The only overlaps are reported as connection overlaps: hinge with beam and beam tube with beam (the real beam has a cut-out and a hole there). The full arrangement's connection overlaps were not yet inspected.
+- **To do, then commit:**
+  1. Reference values: measured from the DWG into the local, git-ignored record. The measurements and the list of names are in `data/reference/notes/collecting-slice2.md`, also git-ignored. Some values are marked "check".
+  2. Compare the masses per field with the parts list.
+  3. Inspect the arrangement's overlaps (hinges and pipes against the girder stiffeners).
+  4. Unit tests in `domains/esp/tests/test_esp_system.py`: hinge positions, and the interface failing when a hanger level differs.
+  5. ADR-0026: slice 2 decision, evidence and "Not yet" (hinge guides, shock bars and washers, stabilizers, bearing frame, rapping).
+  6. Run the integration tests, scan for confidential content, commit.
 
 ### Next work (in order)
 
-1. **Collecting system** (ADR-0026 "Not yet"): slice 2, the suspension beams on the roof girders, hinges, bottom guides and shock bars, stabilizers; later rapping and cross gas guides.
+1. **Collecting system:** finish slice 2 (above). Later slices: stabilizers, bearing frame, hinge guides, shock bars, rapping and cross gas guides.
 2. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
 3. **Drawings** (ADR-0001 finding 22), when the 3D model is done: confirm the FreeCAD defect with a minimal case, then lighter drawings for repeated parts or a page export without the GUI.
 4. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.
