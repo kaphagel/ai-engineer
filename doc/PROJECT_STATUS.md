@@ -46,7 +46,11 @@ One-page summary; the session sections below have the details.
    ```
 
    It is an external tool, not a project dependency; its warnings about the DWG summary section are harmless.
-4. **Check the environment:**
+4. **Viewing models in Blender** (spike, product owner 7 Dec; viewer only, FreeCAD stays the source): the assistant
+   drives Blender on the Windows host through the MCP server `mcp-for-blender`; how to connect it (bind address, firewall,
+   the assistant's global MCP configuration, the WSL host address) and to export a model as glTF:
+   [spikes/blender/README.md](../spikes/blender/README.md).
+5. **Check the environment:**
 
    ```bash
    export UV_LINK_MODE=copy
