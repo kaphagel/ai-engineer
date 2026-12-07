@@ -1,6 +1,6 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-07, collecting system slice 2 implemented and validated in commit `88d6d0f`; 208 unit/domain/worker tests and 3 integration tests pass. The tracked diff was reviewed for confidential reference values; local reference records remain ignored. The native file is saved from the GUI without drawings (fix `9757fbf`); collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-07, collecting system slice 2 implemented and validated in commits `88d6d0f` and `d595388`; 208 unit/domain/worker tests and 3 integration tests pass. The tracked diff was reviewed for confidential reference values; local reference records remain ignored. The native file is saved from the GUI without drawings (fix `9757fbf`); collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All CI checks pass: 208 unit/domain/worker tests and 3 integration tests.
 
@@ -34,7 +34,7 @@ One-page summary; the session sections below have the details.
 
 ### Before you start again
 
-1. **Push or back up.** `main` is several commits ahead of `origin/main` (from `d25cc21`: ESP general arrangement, nozzles, faster export). They were scanned for confidential content when committed; scan again before pushing.
+1. **Check local commits before syncing.** Slice 2 is in `88d6d0f` and `d595388`; this handoff is newer than those commits. Confirm `git status --short` and compare `main` with `origin/main` before deciding whether to push or back up. Reference files remain ignored and must not be added.
 2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, outlet and inlet nozzles, casing hot roof, primary structure, **collecting plates**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
 3. **Reading reference drawings** (local only, outputs in `/tmp`, never committed): PDFs with `uv run --with pymupdf`
    (render, page text, parts lists); **DWG files too** (product owner, 6 Dec), converted to DXF with LibreDWG and read
@@ -65,13 +65,13 @@ One-page summary; the session sections below have the details.
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected: 205 tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+   Expected: 208 unit/domain/worker tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
 
 ### Completed: collecting system slice 2 (commit `88d6d0f`)
 
-Started 7 Dec; `git status` shows the changed files. Built and checked on synthetic data, not yet finished:
+Implemented 7 Dec; commits `88d6d0f` and `d595388`. Built and checked on synthetic and local reference data:
 
-- **Done (uncommitted):**
+- **Implemented:**
   - rules `esp.collecting-plates` 0.2.0: plate spans, hanger lines, beam and hanger levels, beams, outer beams, hinges, outer beam tubes, guides, and four constraints;
   - pattern elements `beams`, `outer_beams`, `beam_tubes`, `outer_tubes`, `hinges` (bent flat bar with two hooks), `guide_bars` and `guide_tubes`;
   - in the primary structure (rules and pattern 0.2.0): `suspension_pipes` along the roof girders;
@@ -88,9 +88,17 @@ Started 7 Dec; `git status` shows the changed files. Built and checked on synthe
   - arrangement overlaps were inspected. Hinge/beam joints and collecting supports at girder stiffeners are treated as connection overlaps; detailed cut-outs and welds remain open.
 - Integration tests passed; the tracked diff was reviewed for confidential dimensions, masses and drawing numbers. The local records and measurement note are git-ignored.
 
+### Tomorrow (2026-12-08): recommended first session
+
+1. **Resume cleanly:** check `git status --short` and `git log -2 --oneline`; start from commit `d595388`. Do not add or copy anything from `data/reference/` into tracked files.
+2. **Close or contain the two open checks:** if the engineering owner is available, review the beam-mass comparison and collecting-hinge/suspension-pipe level against the DWG and parts list. If not, leave both explicitly unconfirmed; do not tune catalogue values or geometry just to force a match.
+3. **Investigate girder-stiffener connections:** compare the already-inspected arrangement overlaps with the true-scale DWG geometry. For each, record locally whether it is an intentional weld/contact or needs a cut-out, hole, or revised position. Only implement detail supported by the drawing; keep uncertain geometry flagged.
+4. **Select the next collecting-system slice from the drawings:** inventory the remaining reference components and available evidence, then start with the first sufficiently defined item (stabilizers or bearing frame are candidates). Agree the slice boundary before changing rules/patterns; keep measured values in the ignored local records.
+5. **Validate the chosen change:** add a focused synthetic test, run the relevant ESP tests/build, and update ADR-0026 plus this handoff. Run the full CI/integration suite when the day's code changes warrant it.
+
 ### Next work (in order)
 
-1. **Collecting system:** slice 2 is implemented; confirm its beam-mass difference and hanger-level discrepancy with the engineering owner, then resolve the girder-stiffener connection details. Later slices: stabilizers, bearing frame, hinge guides, shock bars and washers, rapping, and cross-gas guides.
+1. **Collecting system:** follow the 8 Dec sequence above. Remaining slices include stabilizers, bearing frame, hinge guides, shock bars and washers, rapping, and cross-gas guides.
 2. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
 3. **Drawings** (ADR-0001 finding 22), when the 3D model is done: confirm the FreeCAD defect with a minimal case, then lighter drawings for repeated parts or a page export without the GUI.
 4. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.
