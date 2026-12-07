@@ -1,0 +1,67 @@
+# EKM record (ADR-0025): ESP primary structure. SYNTHETIC example (Appendix C.1): invented sizes, following the form of
+# the reference primary structure: a braced portal inside the casing at every column line, with a roof girder under
+# the roof. No structure code: pattern esp.primary-structure on general capabilities. Frame: x along the gas flow,
+# y across, z = 0 at the casing's bottom (the hopper break line), centred in plan.
+#
+#   uv run iaiep-build domains/esp/examples/primary_structure_synthetic.toml --out out/primary-structure-synthetic
+schema_version = 2
+uuid = "7aef6dd2-709c-4d97-987a-e18a6b1a49ce"
+id = "primary-structure-synthetic"
+designations = { product = "-PS1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+pattern = "esp.primary-structure"
+
+[parameters]
+# Inside an ESP the field layout drives the column lines and the casing its inside width and height (ADR-0020).
+column_lines_mm = { value = [-3995, 0, 3995], unit = "mm", status = "specified", source = "synthetic: two fields, a column line at each field boundary" }
+casing_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
+casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing bottom to the underside of the roof" }
+
+# Rolled sections (synthetic catalogue values, not checked).
+[sections.HEB180]
+kind = "h_section"
+designation = "HEB 180"
+standard = "EN 10365"
+material = "S355JR EN 10025-2"
+depth_mm = 180
+width_mm = 180
+web_thickness_mm = 8.5
+flange_thickness_mm = 14
+mass_per_m_kg = 51.2
+source = "synthetic: typical catalogue values, not checked"
+
+[sections.CHS114]
+kind = "tube"
+designation = "CHS 114.3x5"
+standard = "EN 10210-2"
+material = "S355J2H EN 10210-1"
+depth_mm = 114.3
+width_mm = 114.3
+web_thickness_mm = 5
+flange_thickness_mm = 5
+mass_per_m_kg = 13.5
+source = "synthetic: typical catalogue values, not checked"
+
+[sections.CHS89]
+kind = "tube"
+designation = "CHS 88.9x4"
+standard = "EN 10210-2"
+material = "S355J2H EN 10210-1"
+depth_mm = 88.9
+width_mm = 88.9
+web_thickness_mm = 4
+flange_thickness_mm = 4
+mass_per_m_kg = 8.38
+source = "synthetic: typical catalogue values, not checked"
+
+[drawing]
+title = "ESP PRIMARY STRUCTURE"
+supplementary_title_1 = "Synthetic example"
+drawing_number = "P0000-PST-0001"
+revision_index = "A"
+date_of_issue = "2026-12-07"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"

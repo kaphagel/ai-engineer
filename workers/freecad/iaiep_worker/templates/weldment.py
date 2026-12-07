@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.13.0"
+VERSION = "0.13.1"
 
 V = App.Vector
 
@@ -252,16 +252,18 @@ def _add_identities(bom, specs):
 
 
 def _plate_bom(plates):
-    """One BOM item per distinct flat pattern (mirror-identical plates share an item)."""
+    """One BOM item per distinct flat pattern, thickness and material (mirror-identical plates share an item)."""
     groups = {}
     for pl in plates:
         contour, holes = _model_flat_contours(pl)
         width, height = flat.flat_size(contour)
         hole_key = tuple(sorted((round(min(u for u, _ in h), 1), round(min(v for _, v in h), 1)) for h in holes))
+        s = pl["spec"]
         key = (round(width, 1), round(height, 1), round(flat.polygon_area(contour), -2), hole_key)
+        key += (s["thickness_mm"], s["material"])
         groups.setdefault(key, []).append((pl, contour, holes))
     items = []
-    for (width, height, _, _), members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
+    for (width, height, *_), members in sorted(groups.items(), key=lambda kv: tuple(kv[1][0][0]["spec"]["sort_key"])):
         first = members[0][0]["spec"]
         descriptions = {m[0]["spec"]["description"] for m in members}
         description = first["description"] if len(descriptions) == 1 else first["description_mixed"]

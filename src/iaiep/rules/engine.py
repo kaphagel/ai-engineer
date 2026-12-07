@@ -9,8 +9,9 @@ their bracket and report the number of iterations. Constraints are evaluated aft
 
 import ast
 import graphlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from iaiep.rules.expressions import Expression, ExpressionError, Value, evaluate, parse
 from iaiep.rules.model import Rule, RulePackage
@@ -59,7 +60,13 @@ class Evaluation:
         return [c for c in self.constraints if not c.passed]
 
 
-def evaluate_rules(packages: Iterable[RulePackage], given: Mapping[str, Value]) -> Evaluation:
+Functions = Mapping[str, Callable[..., Any]] | None
+
+
+def evaluate_rules(
+    packages: Iterable[RulePackage], given: Mapping[str, Value], functions: Functions = None
+) -> Evaluation:
+    """``functions``: the host functions the caller provides (``HOST_FUNCTIONS``, for example a record's sections)."""
     owned: dict[str, tuple[Rule, RulePackage]] = {}
     constraints: list[tuple[Rule, RulePackage]] = []
     for package in packages:
@@ -92,13 +99,13 @@ def evaluate_rules(packages: Iterable[RulePackage], given: Mapping[str, Value]) 
             # Not an error here: the design may not need this value. Whatever uses it later fails clearly.
             result.unavailable.append((rule.ref, missing))
             continue
-        if rule.applies_if is not None and not _run(rule, rule.applies_if, result.values):
+        if rule.applies_if is not None and not _run(rule, rule.applies_if, result.values, functions):
             result.skipped.append(rule.ref)
             continue
         try:
-            value, iterations = _derive(rule, result.values)
+            value, iterations = _derive(rule, result.values, functions)
         except RuleError as exc:
-            broken = _broken_by_given(constraints, given)
+            broken = _broken_by_given(constraints, given, functions)
             if broken:
                 raise RuleError(f"{exc}; the given values break: {'; '.join(broken)}") from exc
             raise
@@ -112,11 +119,11 @@ def evaluate_rules(packages: Iterable[RulePackage], given: Mapping[str, Value]) 
         if missing:
             result.unavailable.append((rule.ref, missing))
             continue
-        if rule.applies_if is not None and not _run(rule, rule.applies_if, result.values):
+        if rule.applies_if is not None and not _run(rule, rule.applies_if, result.values, functions):
             result.skipped.append(rule.ref)
             continue
         assert rule.expression is not None
-        passed = bool(_run(rule, rule.expression, result.values))
+        passed = bool(_run(rule, rule.expression, result.values, functions))
         expr = parse(rule.expression)
         shown = ", ".join(f"{n} = {_show(result.values[n])}" for n in sorted(expr.names) if n in result.values)
         result.constraints.append(
@@ -144,16 +151,18 @@ def inputs(rule: Rule) -> set[str]:
     return names
 
 
-def _broken_by_given(constraints: Iterable[tuple[Rule, RulePackage]], given: Mapping[str, Value]) -> list[str]:
+def _broken_by_given(
+    constraints: Iterable[tuple[Rule, RulePackage]], given: Mapping[str, Value], functions: Functions = None
+) -> list[str]:
     """Constraints that the given values alone already break: the likely reason a derivation failed."""
     broken = []
     for rule, _ in constraints:
         if rule.expression is None or not inputs(rule) <= set(given):
             continue
         try:
-            if rule.applies_if is not None and not evaluate(rule.applies_if, given):
+            if rule.applies_if is not None and not evaluate(rule.applies_if, given, functions):
                 continue
-            if not evaluate(rule.expression, given):
+            if not evaluate(rule.expression, given, functions):
                 broken.append(f"{rule.ref} ({rule.description})")
         except ExpressionError:
             continue
@@ -179,17 +188,18 @@ def run_tests(package: RulePackage) -> list[str]:
     return failures
 
 
-def _derive(rule: Rule, values: Mapping[str, Value]) -> tuple[Value, int | None]:
+def _derive(rule: Rule, values: Mapping[str, Value], functions: Functions = None) -> tuple[Value, int | None]:
     if rule.type == "equation":
         assert rule.expression is not None
-        return _run(rule, rule.expression, values), None
+        return _run(rule, rule.expression, values, functions), None
     assert rule.equation is not None and rule.bracket is not None
     lhs, rhs = _sides(rule)
-    lo, hi = (float(_number(rule, _run(rule, b, values))) for b in rule.bracket)
+    lo, hi = (float(_number(rule, _run(rule, b, values, functions))) for b in rule.bracket)
 
     def residual(x: float) -> float:
         env = {**values, SOLVE_UNKNOWN: x}
-        return float(_number(rule, _run(rule, lhs, env))) - float(_number(rule, _run(rule, rhs, env)))
+        a, b = (_run(rule, side, env, functions) for side in (lhs, rhs))
+        return float(_number(rule, a)) - float(_number(rule, b))
 
     f_lo, f_hi = residual(lo), residual(hi)
     if f_lo == 0:
@@ -218,9 +228,9 @@ def _sides(rule: Rule) -> tuple[Expression, Expression]:
     return parse(ast.unparse(tree.left)), parse(ast.unparse(tree.comparators[0]))
 
 
-def _run(rule: Rule, expression: Expression | str, values: Mapping[str, Value]) -> Value:
+def _run(rule: Rule, expression: Expression | str, values: Mapping[str, Value], functions: Functions = None) -> Value:
     try:
-        return evaluate(expression, values)
+        return evaluate(expression, values, functions)
     except ExpressionError as exc:
         raise RuleError(f"{rule.ref}: {exc}") from exc
 

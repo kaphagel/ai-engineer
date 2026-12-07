@@ -51,13 +51,14 @@ def test_the_esp_drives_its_subsystems_and_the_interface_holds() -> None:
         ("hopper", "casing"),
         ("inlet", "casing"),
         ("casing", "roof"),
+        ("casing", "structure"),
         ("casing", "outlet"),
     ]
 
 
 def test_resizing_the_esp_resizes_both_subsystems(tmp_path: Path) -> None:
     def longer(data: dict[str, Any]) -> None:
-        data["parameters"]["field_length_mm"]["value"] = 8490
+        data["parameters"]["field_lengths_mm"]["value"] = [4245, 4245]
 
     result = resolve_system(variant(tmp_path, longer))
     assert result.subsystems["hopper"].ekm.parameters["top_length_outside_mm"].value == 8500
@@ -67,7 +68,7 @@ def test_resizing_the_esp_resizes_both_subsystems(tmp_path: Path) -> None:
 
 def test_the_interface_catches_a_subsystem_that_does_not_follow_the_esp(tmp_path: Path) -> None:
     def hopper_not_driven(data: dict[str, Any]) -> None:
-        data["parameters"]["field_length_mm"]["value"] = 8490
+        data["parameters"]["field_lengths_mm"]["value"] = [4245, 4245]
         data["subsystems"][0]["drives"] = {}
 
     result = resolve_system(variant(tmp_path, hopper_not_driven))
@@ -147,6 +148,7 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
         "inlet": "P0000-INZ-0001",
         "outlet": "P0000-ONZ-0001",
         "roof": "P0000-ROF-0001",
+        "structure": "P0000-PST-0001",
     }
     assert all(p.assembly for p in plan.parts if p.op != "bought_in")
     height = float(result.subsystems["hopper"].ekm.parameters["height_mm"].value)  # type: ignore[arg-type]
@@ -290,3 +292,24 @@ def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_frames_and_d
     assert min(b[1] for b in channels) == pytest.approx(-1900 + 60 + 60)
     assert max(b[4] for b in channels) == pytest.approx(-1900 + 1080 - 60 - 60)
     assert (cover[0] + cover[3]) / 2 == pytest.approx(-2000) and (cover[1] + cover[4]) / 2 == pytest.approx(-1360)
+
+
+def test_the_primary_structure_is_a_portal_inside_the_casing_at_every_column_line() -> None:
+    """ADR-0025: the ESP's fields give the column lines; a portal at each, inside the casing: columns against the side
+    walls' inner faces from the casing's bottom to the roof, the end portals inside the casing's ends, a roof girder
+    under the roof, a stay at every inner bracing level and a V of diagonals in every bay, the V's legs apart."""
+    result = resolve_system(ESP)
+    structure = result.subsystems["structure"].ekm
+    assert structure.parameters["column_lines_mm"].value == [-3995, 0, 3995]
+    _, plan = plan_for(structure, result.subsystems["structure"].content)
+    columns = [box(p) for p in plan.parts if p.role == "column"]
+    assert len(columns) == 6
+    assert min(b[1] for b in columns) == pytest.approx(-1895) and max(b[4] for b in columns) == pytest.approx(1895)
+    assert {b[5] for b in columns} == {6000} and {b[2] for b in columns} == {20}  # on the foot plates, up to the roof
+    xs = sorted({round((b[0] + b[3]) / 2) for b in columns})
+    assert xs == [-3995 + 110, 0, 3995 - 110]  # the end portals by half a portal's width inside the ends
+    girders = [box(p) for p in plan.parts if p.role == "girder flange"]
+    assert max(b[5] for b in girders) == 6000 and min(b[0] for b in girders) == pytest.approx(-3995)
+    assert len([p for p in plan.parts if p.role == "stay"]) == 3  # two bays: one inner level per portal
+    diagonals = [box(p) for p in plan.parts if p.role == "diagonal"]
+    assert len(diagonals) == 12 and min(max(abs(b[1]), abs(b[4])) for b in diagonals) > 120  # the V's legs apart

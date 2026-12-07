@@ -1,0 +1,88 @@
+# Rule package: primary structure (ADR-0025): portals inside the casing, one at every column line. Each portal has two
+# columns against the side walls' inner faces, a roof girder (web plate, flange plates, web stiffeners) under the roof
+# between them, horizontal stays at the bay levels and a V of two diagonals in every bay. Record frame: x along the gas
+# flow, y across, z = 0 at the casing's bottom (the hopper break line), centred in plan.
+# Prototype draft rules following the form of the reference primary structure, not approved.
+schema_version = 1
+id = "esp.primary-structure"
+version = "0.1.0"
+sub_assembly = "Primary structure"
+description = "Portal positions, bracing bays, stays, diagonals and roof girders of the ESP's primary structure."
+source = "prototype draft rule (ADR-0025), following the reference primary structure's form; company rules open (E-02)"
+approved = false
+
+[[rules]]
+id = "portal-half-width"
+type = "equation"
+description = "Half the width of a portal along the gas flow: its widest member (column, girder flanges, stays, diagonals)."
+output = "structure_portal_half_width_mm"
+unit = "mm"
+expression = "max(section(structure_column_section, 'width_mm'), structure_girder_flanges_mm[0][0], structure_girder_flanges_mm[1][0], section(structure_stay_section, 'depth_mm'), section(structure_diagonal_section, 'depth_mm')) / 2"
+
+[[rules]]
+id = "portals"
+type = "equation"
+description = "Every portal: [x of its plane, name]. The end portals stand inside the casing ends by half a portal's width, so the nozzles keep the end planes."
+output = "structure_portals_mm"
+unit = ""
+expression = "[[x + (structure_portal_half_width_mm if i == 0 else (-structure_portal_half_width_mm if i == len(column_lines_mm) - 1 else 0)), 'Portal-' + str(i + 1)] for i, x in zip(range(len(column_lines_mm)), column_lines_mm)]"
+
+[[rules]]
+id = "clear-half-width"
+type = "equation"
+description = "Half the clear width between a portal's columns (the columns' outer flanges against the side walls' inner faces)."
+output = "structure_clear_half_width_mm"
+unit = "mm"
+expression = "casing_width_mm / 2 - section(structure_column_section, 'depth_mm')"
+
+[[rules]]
+id = "girder-bottom"
+type = "equation"
+description = "Level of the roof girders' underside: the girder under the roof (the casing's top)."
+output = "structure_girder_bottom_mm"
+unit = "mm"
+expression = "casing_height_mm - structure_girder_depth_mm"
+
+[[rules]]
+id = "levels"
+type = "equation"
+description = "Bracing levels from the column feet to the girder's underside: the fewest equal bays not higher than the largest bay."
+output = "structure_levels_mm"
+unit = "mm"
+expression = "linspace(structure_foot_plate_thickness_mm, structure_girder_bottom_mm, ceil((structure_girder_bottom_mm - structure_foot_plate_thickness_mm) / structure_bay_max_mm) + 1)"
+
+[[rules]]
+id = "stays"
+type = "equation"
+description = "A horizontal stay between the columns at every inner level of every portal: [x, z, portal]."
+output = "structure_stays_mm"
+unit = ""
+expression = "[[g[0][0], g[1], g[0][1]] for g in grid(structure_portals_mm, structure_levels_mm[1:-1])]"
+
+[[rules]]
+id = "diagonals"
+type = "equation"
+description = "A V in every bay of every portal: two diagonals from the columns below the bay's top to the middle above its bottom, kept the brace gap clear: [x, y0, z0, y1, z1, portal]."
+output = "structure_diagonals_mm"
+unit = ""
+expression = "[[g[0][0][0], g[1] * (structure_clear_half_width_mm - structure_brace_gap_mm), structure_levels_mm[g[0][1] + 1] - structure_brace_gap_mm, g[1] * structure_brace_gap_mm, structure_levels_mm[g[0][1]] + structure_brace_gap_mm, g[0][0][1]] for g in grid(grid(structure_portals_mm, range(len(structure_levels_mm) - 1)), [-1, 1])]"
+
+[[rules]]
+id = "girder-stiffeners"
+type = "equation"
+description = "Web stiffener positions across a girder (from its middle): the fewest equal bays not wider than the largest spacing."
+output = "structure_girder_stiffener_y_mm"
+unit = "mm"
+expression = "linspace(-structure_clear_half_width_mm, structure_clear_half_width_mm, ceil(2 * structure_clear_half_width_mm / structure_girder_stiffeners_mm[0]) + 1)[1:-1]"
+
+[[rules]]
+id = "two-portals"
+type = "constraint"
+description = "At least two column lines, inlet first, increasing along the gas flow."
+expression = "len(column_lines_mm) >= 2 and all([b > a for a, b in zip(column_lines_mm[:-1], column_lines_mm[1:])])"
+
+[[rules]]
+id = "braces-fit"
+type = "constraint"
+description = "The diagonals clear the stays and the columns: the brace gap at least the stay's and the diagonal's radii, every bay higher than two gaps."
+expression = "structure_brace_gap_mm >= (section(structure_stay_section, 'depth_mm') + section(structure_diagonal_section, 'depth_mm')) / 2 and min([b - a for a, b in zip(structure_levels_mm[:-1], structure_levels_mm[1:])]) > 2 * structure_brace_gap_mm"

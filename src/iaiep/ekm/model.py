@@ -32,7 +32,6 @@ from iaiep.rules.model import NAME, VERSION, RulePackage
 
 EKM_SCHEMA_VERSION = 2
 EXPRESSION_PREFIX = "="
-ELEMENT_FUNCTIONS = frozenset({"section"})  # see EkmRecord.functions
 SECTION_FIELDS = ("depth_mm", "width_mm", "web_thickness_mm", "flange_thickness_mm")
 
 
@@ -364,7 +363,7 @@ class EkmRecord(_Model):
             if c.placement.element not in elements
         ]
         for e in self.elements:
-            _check_args(e.args, errors, f"element {e.id}", ELEMENT_FUNCTIONS)
+            _check_args(e.args, errors, f"element {e.id}")
             if e.when is not None:
                 _check_args(EXPRESSION_PREFIX + e.when, errors, f"element {e.id}")
         for c in self.components:
@@ -399,8 +398,9 @@ class EkmRecord(_Model):
         return {n: p.value for n, p in self.parameters.items() if p.value is not None}
 
     def functions(self) -> dict[str, Callable[..., Value]]:
-        """Functions an element's arguments may call (``ELEMENT_FUNCTIONS``): ``section(name, field)`` gives a
-        dimension of a catalogue section, for example ``section(frame_section, "depth_mm")``."""
+        """The host functions (``iaiep.rules.expressions.HOST_FUNCTIONS``) the record gives its rules and element
+        arguments: ``section(name, field)``, a dimension of a catalogue section, for example
+        ``section(frame_section, "depth_mm")``."""
 
         def section(name: str, field: str) -> Value:
             if name not in self.sections:
@@ -530,7 +530,7 @@ def derive(ekm: EkmRecord, packages: dict[str, RulePackage]) -> tuple[EkmRecord,
     missing = [p for p in ekm.rule_packages if p not in packages]
     if missing:
         raise ValueError(f"rule packages not found: {', '.join(missing)}")
-    evaluation = evaluate_rules([packages[p] for p in ekm.rule_packages], ekm.values())
+    evaluation = evaluate_rules([packages[p] for p in ekm.rule_packages], ekm.values(), ekm.functions())
     params = dict(ekm.parameters)
     for name, d in evaluation.derived.items():
         params[name] = Parameter(

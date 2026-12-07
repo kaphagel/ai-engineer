@@ -1,21 +1,39 @@
 # Rule package: ESP arrangement (ADR-0020): sizes the subsystems share, derived from the ESP's own values. Prototype
-# draft rules, SYNTHETIC, not approved: one chamber, one field, one hopper under the field.
+# draft rules, SYNTHETIC, not approved: one chamber, fields one after the other, one hopper under the casing.
 schema_version = 1
 id = "esp.arrangement"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "ESP arrangement"
-description = "Sizes the ESP passes to its subsystems: the hopper top from the field size and the casing walls."
+description = "Sizes the ESP passes to its subsystems: the casing length and the column lines from the fields, the hopper top from the casing."
 source = "prototype draft rule (ADR-0020), synthetic; company arrangement rules open (E-02)"
 approved = false
 
 [[rules]]
+id = "casing-inside-length"
+type = "equation"
+description = "The casing's inside length along the gas flow: the fields one after the other."
+output = "casing_inside_length_mm"
+unit = "mm"
+expression = "sum(field_lengths_mm)"
+tests = [{ given = { field_lengths_mm = [3995, 3995] }, expect = 7990 }]
+
+[[rules]]
+id = "column-lines"
+type = "equation"
+description = "The column lines along the gas flow (ADR-0025): the casing's inside ends and every field boundary, inlet first, centred."
+output = "column_lines_mm"
+unit = "mm"
+expression = "[-casing_inside_length_mm / 2 + sum(field_lengths_mm[:i]) for i in range(len(field_lengths_mm) + 1)]"
+tests = [{ given = { field_lengths_mm = [3995, 3995], casing_inside_length_mm = 7990 }, expect = [-3995, 0, 3995] }]
+
+[[rules]]
 id = "hopper-top-length"
 type = "equation"
-description = "The hopper's outer top length meets the casing's outer faces: field length plus two casing plates."
+description = "The hopper's outer top length meets the casing's outer faces: inside length plus two casing plates."
 output = "hopper_top_length_outside_mm"
 unit = "mm"
-expression = "field_length_mm + 2 * casing_plate_thickness_mm"
-tests = [{ given = { field_length_mm = 7990, casing_plate_thickness_mm = 5 }, expect = 8000 }]
+expression = "casing_inside_length_mm + 2 * casing_plate_thickness_mm"
+tests = [{ given = { casing_inside_length_mm = 7990, casing_plate_thickness_mm = 5 }, expect = 8000 }]
 
 [[rules]]
 id = "hopper-top-width"

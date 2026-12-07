@@ -93,6 +93,8 @@ uv run iaiep-build domains/esp/examples/outlet_nozzle_synthetic.toml --out out/o
 uv run iaiep-build domains/esp/examples/inlet_nozzle_synthetic.toml --out out/inlet-nozzle-synthetic
 # Casing hot roof: stiffened plate panels in strips, welded suspension support frames, roof doors (ADR-0024)
 uv run iaiep-build domains/esp/examples/casing_roof_synthetic.toml --out out/casing-roof-synthetic
+# Primary structure: braced portals with roof girders inside the casing at the column lines (ADR-0025)
+uv run iaiep-build domains/esp/examples/primary_structure_synthetic.toml --out out/primary-structure-synthetic
 # Inlet screen field: screen plates hung by hooks through a slotted suspension plate, with baffles, flaps and a
 # notched guide bar (flat plates from an outline, catalogue members with notches)
 uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic

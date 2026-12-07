@@ -378,3 +378,52 @@ value = 25
 description = "Diameter of the opening for a high-voltage suspension through the roof and its support plate"
 unit = "mm"
 value = 350
+
+# --- Primary structure (ADR-0025): portals inside the casing at the column lines, following the form of the reference
+
+[values.structure_column_section]
+description = "Section of the portal columns (H section, flanges along the casing wall)"
+value = "HEB180"
+
+[values.structure_stay_section]
+description = "Section of the portals' horizontal stays"
+value = "CHS114"
+
+[values.structure_diagonal_section]
+description = "Section of the portals' diagonal stays"
+value = "CHS89"
+
+[values.structure_bay_max_mm]
+description = "Largest height of a bracing bay between the column feet and the roof girder"
+unit = "mm"
+value = 3000
+
+[values.structure_brace_gap_mm]
+description = "Gap at each end of a diagonal: from a column, a stay or the girder, and between the two diagonals of a V"
+unit = "mm"
+value = 120
+
+[values.structure_girder_depth_mm]
+description = "Overall depth of a portal's roof girder (top flange to bottom flange) under the roof"
+unit = "mm"
+value = 1400
+
+[values.structure_girder_web_thickness_mm]
+description = "Web plate thickness of a roof girder"
+unit = "mm"
+value = 6
+
+[values.structure_girder_flanges_mm]
+description = "Roof girder flange plates: [[top width, thickness], [bottom width, thickness]]"
+unit = "mm"
+value = [[220, 12], [200, 12]]
+
+[values.structure_girder_stiffeners_mm]
+description = "Roof girder web stiffeners on both sides: [largest spacing, thickness]"
+unit = "mm"
+value = [900, 10]
+
+[values.structure_foot_plate_thickness_mm]
+description = "Thickness of a column's foot plate (the column's footprint, on the casing's bottom level)"
+unit = "mm"
+value = 20

@@ -150,6 +150,9 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "str": _str,
 }
 CONSTANTS: dict[str, float] = {"pi": math.pi}
+# Functions an expression may name that its caller provides (``evaluate(..., functions)``): an EKM record gives
+# ``section(name, field)``, a catalogue section's dimension (``EkmRecord.functions``).
+HOST_FUNCTIONS = frozenset({"section"})
 
 _BINARY: dict[type[ast.operator], Callable[[Any, Any], Any]] = {
     ast.Add: operator.add,
@@ -250,7 +253,7 @@ def _check(node: ast.expr, names: set[str], text: str, functions: frozenset[str]
             for v in (test, body, orelse):
                 _check(v, names, text, functions)
         case ast.Call(func=ast.Name(id=func), args=args, keywords=[]):
-            if func not in FUNCTIONS and func not in functions:
+            if func not in FUNCTIONS and func not in functions and func not in HOST_FUNCTIONS:
                 raise bad(f"function {func!r}")
             for v in args:
                 if isinstance(v, ast.Starred):
@@ -338,7 +341,9 @@ def _eval(node: ast.expr, values: Mapping[str, Value], extra: Mapping[str, Calla
         case ast.IfExp(test=test, body=body, orelse=orelse):
             return _eval(body, values, extra) if _eval(test, values, extra) else _eval(orelse, values, extra)
         case ast.Call(func=ast.Name(id=func), args=args):
-            fn = FUNCTIONS.get(func) or extra[func]
+            fn = FUNCTIONS.get(func) or extra.get(func)
+            if fn is None:
+                raise ExpressionError(f"{func}() is not available here")
             return fn(*[_eval(a, values, extra) for a in args])
         case ast.List(elts=elts) | ast.Tuple(elts=elts):
             return [_eval(v, values, extra) for v in elts]

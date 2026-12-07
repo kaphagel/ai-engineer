@@ -1,5 +1,6 @@
-# System record (ADR-0020): a small ESP of the synthetic hopper, casing walls, hot roof and inlet and outlet nozzles.
-# SYNTHETIC example (Appendix C.1): one chamber, one field, one hopper under the field; invented sizes. The ESP holds
+# System record (ADR-0020): a small ESP of the synthetic hopper, casing walls, hot roof, inlet and outlet nozzles and
+# primary structure. SYNTHETIC example (Appendix C.1): one chamber, two fields, one hopper under the casing (a hopper
+# per field: later); invented sizes. The ESP holds
 # the sizes its subsystems share and drives them into the subsystem records; the interfaces check that they meet on
 # the subsystems' final values.
 #
@@ -18,7 +19,7 @@ rule_packages = ["esp.arrangement"]
 
 [parameters]
 # In a real project from the ESP code in the TSD (field length and width) and the ESP sizing.
-field_length_mm = { value = 7990, unit = "mm", status = "specified", source = "synthetic: casing inside length along the gas flow" }
+field_lengths_mm = { value = [3995, 3995], unit = "mm", status = "specified", source = "synthetic: two fields along the gas flow; the casing's inside length and the column lines follow (ADR-0025)" }
 field_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
 casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing wall height above the hopper" }
 casing_plate_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic" }
@@ -35,7 +36,7 @@ placement = { origin_mm = [0, 0, 0] }  # the ESP's frame is the hopper's: centre
 [[subsystems]]
 id = "casing"
 record = "casing_wall_synthetic.toml"
-drives = { casing_length_mm = "=field_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa", casing_closed_ends = false }
+drives = { casing_length_mm = "=casing_inside_length_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm", plate_thickness_mm = "=casing_plate_thickness_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa", casing_closed_ends = false }
 placement = { origin_mm = "=[0, 0, hopper.height_mm]" }  # the casing walls stand on the hopper top
 
 [[subsystems]]
@@ -43,22 +44,29 @@ id = "inlet"
 record = "inlet_nozzle_synthetic.toml"
 drives = { opening_width_mm = "=field_width_mm", opening_height_mm = "=casing_height_mm" }
 # On the casing's inlet end (its outer end plane), its opening's bottom on the casing walls' bottom (ADR-0023).
-placement = { origin_mm = "=[-(field_length_mm / 2 + casing_plate_thickness_mm), 0, hopper.height_mm]" }
+placement = { origin_mm = "=[-(casing_inside_length_mm / 2 + casing_plate_thickness_mm), 0, hopper.height_mm]" }
 
 [[subsystems]]
 id = "outlet"
 record = "outlet_nozzle_synthetic.toml"
 drives = { opening_width_mm = "=field_width_mm", opening_height_mm = "=casing_height_mm", design_pressure_kpa = "=design_pressure_kpa", design_vacuum_kpa = "=design_vacuum_kpa" }
 # On the casing's outlet end (its outer end plane), centred on the casing's walls (ADR-0023).
-placement = { origin_mm = "=[field_length_mm / 2 + casing_plate_thickness_mm, 0, hopper.height_mm + casing_height_mm / 2]" }
+placement = { origin_mm = "=[casing_inside_length_mm / 2 + casing_plate_thickness_mm, 0, hopper.height_mm + casing_height_mm / 2]" }
 
 [[subsystems]]
 id = "roof"
 record = "casing_roof_synthetic.toml"
 # The ESP splits the roof at a column line and keeps its side strips (with the suspensions): the casing's outer size
 # with 20 mm gaps between the panels. On the casing walls' top (ADR-0024).
-drives = { roof_section_lengths_mm = "=[field_length_mm + 2 * casing_plate_thickness_mm - 2700, 2680]", roof_strip_widths_mm = "=[1080, field_width_mm + 2 * casing_plate_thickness_mm - 2200, 1080]" }
+drives = { roof_section_lengths_mm = "=[casing_inside_length_mm + 2 * casing_plate_thickness_mm - 2700, 2680]", roof_strip_widths_mm = "=[1080, field_width_mm + 2 * casing_plate_thickness_mm - 2200, 1080]" }
 placement = { origin_mm = "=[0, 0, hopper.height_mm + casing_height_mm]" }
+
+[[subsystems]]
+id = "structure"
+record = "primary_structure_synthetic.toml"
+# Portals inside the casing at the column lines the fields give (ADR-0025), from the casing's bottom to the roof.
+drives = { column_lines_mm = "=column_lines_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm" }
+placement = { origin_mm = "=[0, 0, hopper.height_mm]" }
 
 # The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
 # constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.
@@ -94,6 +102,19 @@ constraints = [
   "abs(roof.roof_width_mm - (casing.casing_width_mm + 2 * casing.plate_thickness_mm)) <= interface_tolerance_mm",
 ]
 source = "following the reference: the roof panels bear on the casing walls (ADR-0024); synthetic sizes, the company's detail is open (E-02)"
+
+# The portals stand inside the casing (ADR-0025): the columns against the side walls' inner faces, from the casing's
+# bottom to the roof, the end portals at the casing's inside ends.
+[[interfaces]]
+id = "casing-structure"
+between = ["casing", "structure"]
+description = "Casing to primary structure: the portals fill the casing's inside width and height, column lines at its inside ends."
+constraints = [
+  "abs(structure.casing_width_mm - casing.casing_width_mm) <= interface_tolerance_mm",
+  "abs(structure.casing_height_mm - casing.casing_height_mm) <= interface_tolerance_mm",
+  "abs(structure.column_lines_mm[-1] - structure.column_lines_mm[0] - casing.casing_length_mm) <= interface_tolerance_mm",
+]
+source = "following the reference: the columns stand inside the casing, the wall plates welded to them (ADR-0025); synthetic sizes"
 
 # The outlet nozzle's opening is the casing's open outlet end (ADR-0023): inside width and height alike.
 [[interfaces]]
@@ -135,8 +156,8 @@ row = 0
 name = "outlet_nozzle_depth"
 kind = "DistanceX"
 view = "top"
-a = "[field_length_mm / 2 + casing_plate_thickness_mm, -field_width_mm / 2, hopper.height_mm]"
-b = "[field_length_mm / 2 + casing_plate_thickness_mm + outlet.nozzle_depth_mm, -outlet.outlet_width_mm / 2, hopper.height_mm + casing_height_mm / 2 - outlet.outlet_height_mm / 2]"
+a = "[casing_inside_length_mm / 2 + casing_plate_thickness_mm, -field_width_mm / 2, hopper.height_mm]"
+b = "[casing_inside_length_mm / 2 + casing_plate_thickness_mm + outlet.nozzle_depth_mm, -outlet.outlet_width_mm / 2, hopper.height_mm + casing_height_mm / 2 - outlet.outlet_height_mm / 2]"
 expected = "outlet.nozzle_depth_mm"
 row = 0
 side = -1
@@ -145,8 +166,8 @@ side = -1
 name = "inlet_nozzle_depth"
 kind = "DistanceX"
 view = "top"
-a = "[-(field_length_mm / 2 + casing_plate_thickness_mm) - inlet.nozzle_depth_mm, -inlet.chamber_width_mm / 2, hopper.height_mm + inlet.box_level_mm]"
-b = "[-(field_length_mm / 2 + casing_plate_thickness_mm), -field_width_mm / 2, hopper.height_mm]"
+a = "[-(casing_inside_length_mm / 2 + casing_plate_thickness_mm) - inlet.nozzle_depth_mm, -inlet.chamber_width_mm / 2, hopper.height_mm + inlet.box_level_mm]"
+b = "[-(casing_inside_length_mm / 2 + casing_plate_thickness_mm), -field_width_mm / 2, hopper.height_mm]"
 expected = "inlet.nozzle_depth_mm"
 row = 0
 side = -1

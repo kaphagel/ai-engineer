@@ -649,7 +649,7 @@ def rule_checks(
     used = [packages[p] for p in ekm.rule_packages]
     checks = [_constraint(c, ekm, used, "rule", "") for c in evaluation.constraints]
     if measured:
-        again = evaluate_rules(used, {**ekm.values(), **measured})
+        again = evaluate_rules(used, {**ekm.values(), **measured}, ekm.functions())
         for c in again.constraints:
             rule = _rule(used, c.rule)
             if rule is not None and inputs(rule) & set(measured):

@@ -42,7 +42,7 @@ from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
 BUILDER_VERSION = "0.13.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.13.0"}
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.13.1"}
 JOB_SCHEMA_VERSION = 2
 
 

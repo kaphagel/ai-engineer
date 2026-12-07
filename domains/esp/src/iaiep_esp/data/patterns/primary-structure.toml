@@ -1,0 +1,173 @@
+# Design pattern (ADR-0025): ESP primary structure, following the form of the reference. A portal inside the casing at
+# every column line: two H-section columns with their outer flanges against the side walls' inner faces, standing on
+# foot plates on the casing's bottom level; a roof girder under the roof between them (web plate, top and bottom flange
+# plates, web stiffeners on both sides); horizontal stays at the bay levels and a V of two diagonals in every bay. Each
+# portal is one sub-assembly. Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred.
+id = "esp.primary-structure"
+version = "0.1.0"
+description = "ESP primary structure: braced portals with roof girders inside the casing"
+rule_packages = ["esp.primary-structure"]
+
+[[elements]]
+id = "foot_plates"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "grid(structure_portals_mm, [-1, 1])"
+
+[elements.args]
+name = "Foot-{i}"
+zone = "=item[0][1]"
+role = "foot plate"
+origin = "=[item[0][0] - section(structure_column_section, 'width_mm') / 2, item[1] * (casing_width_mm / 2 - section(structure_column_section, 'depth_mm') / 2) - section(structure_column_section, 'depth_mm') / 2, 0]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+outline_mm = "=[[0, 0], [section(structure_column_section, 'width_mm'), 0], [section(structure_column_section, 'width_mm'), section(structure_column_section, 'depth_mm')], [0, section(structure_column_section, 'depth_mm')]]"
+thickness_mm = "=structure_foot_plate_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Column foot plate"
+
+[[elements]]
+id = "columns"
+designations = { product = "-CO1" }
+capability = "member"
+assembly = "{zone}"
+assembly_description = "Portal"
+each = "grid(structure_portals_mm, [-1, 1])"
+sequence = 2
+
+[elements.args]
+section = "=structure_column_section"
+name = "Column-{i}"
+zone = "=item[0][1]"
+role = "column"
+mark_prefix = "C"
+description = "Portal column"
+orientation = "centred"
+origin = "=[item[0][0], item[1] * (casing_width_mm / 2 - section(structure_column_section, 'depth_mm') / 2), structure_foot_plate_thickness_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=casing_height_mm - structure_foot_plate_thickness_mm"
+
+[[elements]]
+id = "girder_webs"
+designations = { product = "-GI1" }
+capability = "flat_plate"
+assembly = "{zone}"
+each = "structure_portals_mm"
+
+[elements.args]
+name = "GirderWeb-{i}"
+zone = "=item[1]"
+role = "girder web"
+origin = "=[item[0] - structure_girder_web_thickness_mm / 2, -structure_clear_half_width_mm, structure_girder_bottom_mm + structure_girder_flanges_mm[1][1]]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+outline_mm = "=[[0, 0], [2 * structure_clear_half_width_mm, 0], [2 * structure_clear_half_width_mm, structure_girder_depth_mm - structure_girder_flanges_mm[0][1] - structure_girder_flanges_mm[1][1]], [0, structure_girder_depth_mm - structure_girder_flanges_mm[0][1] - structure_girder_flanges_mm[1][1]]]"
+thickness_mm = "=structure_girder_web_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Roof girder web"
+
+[[elements]]
+id = "girder_flanges"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "grid(structure_portals_mm, [0, 1])"
+
+[elements.args]
+name = "GirderFlange-{i}"
+zone = "=item[0][1]"
+role = "girder flange"
+origin = "=[item[0][0] - structure_girder_flanges_mm[item[1]][0] / 2, -structure_clear_half_width_mm, (casing_height_mm - structure_girder_flanges_mm[0][1]) if item[1] == 0 else structure_girder_bottom_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+outline_mm = "=[[0, 0], [structure_girder_flanges_mm[item[1]][0], 0], [structure_girder_flanges_mm[item[1]][0], 2 * structure_clear_half_width_mm], [0, 2 * structure_clear_half_width_mm]]"
+thickness_mm = "=structure_girder_flanges_mm[item[1]][1]"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Roof girder flange"
+
+# Web stiffeners on both sides of the web, between the flanges, as wide as the narrower flange allows.
+[[elements]]
+id = "girder_stiffeners"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "grid(grid(structure_portals_mm, structure_girder_stiffener_y_mm), [-1, 1])"
+
+[elements.args]
+name = "GirderStiff-{i}"
+zone = "=item[0][0][1]"
+role = "stiffener"
+origin = "=[item[0][0][0] + (structure_girder_web_thickness_mm / 2 if item[1] > 0 else -(min(structure_girder_flanges_mm[0][0], structure_girder_flanges_mm[1][0]) / 2)), item[0][1] + structure_girder_stiffeners_mm[1] / 2, structure_girder_bottom_mm + structure_girder_flanges_mm[1][1]]"
+x_axis = [1, 0, 0]
+y_axis = [0, 0, 1]
+outline_mm = "=[[0, 0], [(min(structure_girder_flanges_mm[0][0], structure_girder_flanges_mm[1][0]) - structure_girder_web_thickness_mm) / 2, 0], [(min(structure_girder_flanges_mm[0][0], structure_girder_flanges_mm[1][0]) - structure_girder_web_thickness_mm) / 2, structure_girder_depth_mm - structure_girder_flanges_mm[0][1] - structure_girder_flanges_mm[1][1]], [0, structure_girder_depth_mm - structure_girder_flanges_mm[0][1] - structure_girder_flanges_mm[1][1]]]"
+thickness_mm = "=structure_girder_stiffeners_mm[1]"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Roof girder stiffener"
+
+[[elements]]
+id = "stays"
+designations = { product = "-BC1" }
+capability = "member"
+assembly = "{zone}"
+each = "structure_stays_mm"
+sequence = 3
+
+[elements.args]
+section = "=structure_stay_section"
+name = "Stay-{i}"
+zone = "=item[2]"
+role = "stay"
+mark_prefix = "S"
+description = "Horizontal stay"
+origin = "=[item[0], -structure_clear_half_width_mm, item[1]]"
+x_axis = [0, 0, 1]
+y_axis = [1, 0, 0]
+length_mm = "=2 * structure_clear_half_width_mm"
+
+# Diagonals in the portal's plane: the member runs along x_axis x y_axis = (0, dy, dz) / length.
+[[elements]]
+id = "diagonals"
+capability = "member"
+assembly = "{zone}"
+each = "structure_diagonals_mm"
+sequence = 4
+
+[elements.args]
+section = "=structure_diagonal_section"
+name = "Diagonal-{i}"
+zone = "=item[5]"
+role = "diagonal"
+mark_prefix = "D"
+description = "Diagonal stay"
+origin = "=[item[0], item[1], item[2]]"
+x_axis = "=[0, -(item[4] - item[2]) / hypot(item[3] - item[1], item[4] - item[2]), (item[3] - item[1]) / hypot(item[3] - item[1], item[4] - item[2])]"
+y_axis = [1, 0, 0]
+length_mm = "=hypot(item[3] - item[1], item[4] - item[2])"
+
+[drawing_layout]
+document_type = "Weldment drawing"
+
+[[drawing_layout.dimensions]]
+name = "portal_pitch"
+kind = "DistanceX"
+view = "top"
+a = "[column_lines_mm[0], -casing_width_mm / 2, casing_height_mm]"
+b = "[column_lines_mm[-1], -casing_width_mm / 2, casing_height_mm]"
+expected = "column_lines_mm[-1] - column_lines_mm[0]"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "structure_height"
+kind = "DistanceY"
+view = "front"
+a = "[structure_portals_mm[0][0], -casing_width_mm / 2, 0]"
+b = "[structure_portals_mm[0][0], -casing_width_mm / 2, casing_height_mm]"
+expected = "casing_height_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. PORTALS INSIDE THE CASING AT THE COLUMN LINES; COLUMNS {structure_column_section}, STAYS {structure_stay_section}, DIAGONALS {structure_diagonal_section}."

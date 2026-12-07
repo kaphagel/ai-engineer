@@ -33,6 +33,10 @@ TR = "transition"
 FR = "flange frame"
 RF = "casing roof"
 PN = "roof panel"
+PS = "primary structure"
+PO = "portal"
+CO = "column"
+GI = "girder"
 
 [codes.function]
 
