@@ -61,11 +61,11 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
             CheckResult(
                 id="drawings",
                 status=CheckStatus.NOT_RUN,
-                detail="built without drawings (iaiep-build --drawings): no drawing, PDF, register or GUI-file checks",
+                detail="built without drawings (iaiep-build --drawings): no drawing, PDF or register checks",
                 source="worker",
             )
         )
-        return checks + native_checks(plan, out_dir / result["files"]["model"], saved_from_gui=False)
+        return checks + native_checks(plan, out_dir / result["files"]["model"])
     checks += [
         CheckResult(id=f"worker.{c['id']}", status=CheckStatus(c["status"]), detail=c["detail"], source="worker")
         for c in result["drawing"]["checks"]
@@ -585,19 +585,17 @@ def pdf_checks(plan: Plan, pdfs: Sequence[tuple[Path, int]], main_scale: str | N
     return checks
 
 
-def native_checks(
-    plan: Plan, path: Path, pages: Mapping[str, tuple[str, set[str]]] | None = None, saved_from_gui: bool = True
-) -> list[CheckResult]:
+def native_checks(plan: Plan, path: Path, pages: Mapping[str, tuple[str, set[str]]] | None = None) -> list[CheckResult]:
     """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera, and each drawing page
     (``pages``: page name to its drawing number and the drawing numbers its parts list must show) carries its number
     in the title block and those numbers in its parts list. (The PDF cannot show that: TechDraw exports the title
-    block and the text of SVG symbols, such as the parts list, as outlines; ADR-0001 finding 17.) A model not saved
-    from the GUI (a build without drawings) has no GUI document: only its part identities are checked."""
+    block and the text of SVG symbols, such as the parts list, as outlines; ADR-0001 finding 17.) A build without
+    drawings is saved from the GUI too (findings 12, 22), so the same checks apply without pages."""
     src = "native model"
     try:
         with zipfile.ZipFile(path) as fcstd:
             document = fcstd.read("Document.xml").decode("utf-8")
-            gui = fcstd.read("GuiDocument.xml").decode("utf-8") if saved_from_gui else ""
+            gui = fcstd.read("GuiDocument.xml").decode("utf-8")
     except (OSError, KeyError, zipfile.BadZipFile) as exc:
         return [_check("native.gui_document", False, f"{path.name} has no readable GUI document: {exc}", src)]
     stored = set(re.findall(r'name="IaiepUuid"[^>]*>\s*<String value="([0-9a-f-]+)"', document))
@@ -608,8 +606,6 @@ def native_checks(
         f"no UUID stored: {unstored[:6]}" if unstored else f"all {len(plan.parts)} part UUIDs stored",
         src,
     )
-    if not saved_from_gui:
-        return [identities]
     hidden = []
     for part in plan.parts:
         start = gui.find(f'<ViewProvider name="{part.name.replace("-", "_")}"')

@@ -1,5 +1,6 @@
 """Second worker phase: export every sheet (drawing page) of the saved model as its own PDF (ADR-0016 D-1, D-15);
-the platform merges the sheets of a drawing into one PDF.
+the platform merges the sheets of a drawing into one PDF. Without drawings (ADR-0001 finding 22) it only saves the
+model again from the GUI, so that the native file opens showing the model (finding 12).
 
 Runs in the FreeCAD GUI binary with QT_QPA_PLATFORM=offscreen, because PDF export exists only in
 TechDrawGui (ADR-0001). Adds the export check to $IAIEP_JOB_DIR/out/result.json and saves the model
@@ -64,6 +65,10 @@ def _start():
         with open(RESULT_PATH, encoding="utf-8") as fh:
             result = json.load(fh)
         doc = App.openDocument(os.path.join(OUT_DIR, result["files"]["model"]))
+        if not result.get("drawings_made", True):
+            _save_from_gui(doc)
+            _log("model saved from the GUI (no drawings)")
+            os._exit(0)
         dw.use_millimetres(doc)  # dimension text is rendered at export
         pages = [
             (doc.getObject(s["page"]), os.path.join(OUT_DIR, s["pdf"])) for d in result["drawings"] for s in d["sheets"]
@@ -170,9 +175,7 @@ def _export():
         # Save again from the GUI, so that the file also contains the GUI document, like a file saved
         # by a user: it opens on the 3D model in an isometric view that fits the model, and the drawing
         # opens on double-click. (Saved by freecadcmd alone, the 3D camera showed a 4 mm field of view.)
-        _show_model(_state["doc"])
-        _set_isometric_camera(_state["doc"])
-        _state["doc"].save()
+        _save_from_gui(_state["doc"])
         bad = [
             f"{name} ({size} bytes, views ready: {ok})"
             for name, size, ok in _state["exported"]
@@ -182,6 +185,12 @@ def _export():
         _finish({"id": "export.pdf", "status": "fail" if bad else "pass", "detail": detail})
     except Exception as exc:
         _fail(exc)
+
+
+def _save_from_gui(doc):
+    _show_model(doc)
+    _set_isometric_camera(doc)
+    doc.save()
 
 
 def _show_model(doc):

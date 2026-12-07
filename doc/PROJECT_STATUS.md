@@ -139,7 +139,8 @@ Synthetic 108 plates, reference 216 plates (as the parts list), each about 2 % l
 
 **Drawings off by default ([ADR-0001](adr/0001-freecad-headless-execution.md) finding 22):** the slow part was the
 GUI's drawing scene (`QGIView::customChildrenBoundingRect` sorting a view's items), not the views' geometry;
-`--drawings` for `iaiep-build` and `iaiep-system`; worker template 0.14.0 skips the drawing pages and the GUI phase;
+`--drawings` for `iaiep-build` and `iaiep-system`; worker template 0.14.0 skips the drawing pages; the GUI phase
+then only re-saves the native file with the solids shown and a fitted camera (without it the file opened "empty");
 `not_run` check status. Collecting plates 7 min → 5 s, ESP 9.5 min → 49 s. Integration tests: two with drawings,
 one without.
 
