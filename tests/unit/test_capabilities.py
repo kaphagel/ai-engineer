@@ -99,6 +99,15 @@ def test_a_door_is_an_opening_an_envelope_outside_and_a_clearance_zone() -> None
     assert [s[0][1] for s in region.sections] == [-105, -605]
 
 
+def test_a_roof_door_hangs_through_its_opening_into_the_vessel() -> None:
+    hanging = DOOR.model_copy(update={"envelope": DOOR.envelope.model_copy(update={"inner_depth_mm": 120})})
+    placed = place_wall_opening("door", hanging, WALL, u=1000, v=900)
+    assert {p[1] for p in placed.bought_in[0].outline} == {-5}  # the envelope stays outside
+    inside = {r.id: r for r in placed.regions}["door-inside"]  # the hanging part: a keep-out zone through the opening
+    assert [sorted({p[1] for p in s}) for s in inside.sections] == [[120], [0]]
+    assert sorted({p[0] for p in inside.sections[0]}) == [700, 1300]
+
+
 def test_a_door_that_does_not_fit_on_its_plate_is_refused() -> None:
     with pytest.raises(ValueError, match="outside the plate"):
         place_wall_opening("door", DOOR, WALL, u=200, v=900)

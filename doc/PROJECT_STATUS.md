@@ -1,6 +1,6 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-07, hot roof support frames (ADR-0024 slice B); before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-07, hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 203 unit/domain/worker tests and 3 integration tests.
 
@@ -21,7 +21,7 @@ One-page summary; the session sections below have the details.
   - inlet screen (Sub1008-1, ADR-0017): bent plates, holes and slots, baffles, flaps, guide bar;
   - outlet nozzle (Sub1014-2, ADR-0023): truncated pyramid of stiffened panels with a flange frame and hip angles, built in a local frame along the gas flow;
   - inlet nozzle (Sub1014-1, ADR-0023): chamber with a profiled outer wall, flares, roof and box seat, stiffener rings, corner posts, door; round-to-rectangle transition of two developed (folded) plates with a bolted ring flange;
-  - **casing hot roof** (Sub1002-2, ADR-0024): plate panels in strips and sections, edge beams, cross channels, welded suspension support frames (channels, cover plate, support plate, lugs) over cut-outs, roof doors.
+  - **casing hot roof** (Sub1002-2, ADR-0024): plate panels in strips and sections, edge beams, cross channels, welded suspension support frames (channels, cover plate, support plate, lugs) over cut-outs, roof doors hanging through their openings.
 - **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
 - **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing, both nozzles and the hot roof, checks the interfaces `hopper-casing`, `inlet-casing`, `casing-roof` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
   `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 8.5 minutes; 119 system checks, 0 failed).
@@ -66,7 +66,7 @@ One-page summary; the session sections below have the details.
 
 ### Next work (in order)
 
-1. **Hot roof follow-ups** (ADR-0024 "Not yet"): a roof door library item (the wall door stands in); the frames nested in their panels; then the insulator housings on the frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063).
+1. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
 2. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
 3. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
 4. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
@@ -130,7 +130,14 @@ from existing capabilities: two channels standing between the edge beams, two be
 four lugs; the panel cut out inside the channels. Edge beams placed per strip edge (`roof_strip_edge_insets_mm`).
 General additions: `section(name, field)` in element arguments, `str()` in rule expressions, channels "standing".
 Synthetic roof 67 checks, ESP 119 system checks, 0 failed. Confidential reference roof (beam positions measured from
-the DWGs): 71 checks, 0 failed, within 1 % of the issued mass (was 18 % lighter).
+the DWGs): 71 checks, 0 failed, about 2 % lighter than issued (was 18 %).
+
+**Roof door:** its own library item (`esp.roof-door-synthetic`; the company door in the confidential library). Its frame
+hangs through the opening: the envelope's `inner_depth_mm` becomes a keep-out zone of the opening's size inside (a box
+through the plate failed the interference check, rightly).
+
+**Blender (spike, [spikes/blender/README.md](../spikes/blender/README.md)):** the assistant drives Blender on the Windows
+host through `mcp-for-blender`; the ESP arrangement exported as glTF from FreeCAD and shown per subsystem. Viewer only.
 
 ## Where we left off (session 2026-12-06, late): casing hot roof slice A, DWG files readable
 

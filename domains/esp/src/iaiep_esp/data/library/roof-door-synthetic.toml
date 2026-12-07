@@ -1,0 +1,18 @@
+# Library item: SYNTHETIC roof inspection door (invented sizes; real company doors live in the git-ignored reference
+# data). A standard product in a roof plate: a cover on top, its frame hanging through the opening into the casing
+# (envelope inner depth), free space above it to open it.
+schema_version = 2
+uuid = "43335b57-f378-4137-a0a3-c6535a2cb29d"
+id = "esp.roof-door-synthetic"
+revision = "A"
+kind = "standard_product"
+description = "Roof inspection door (synthetic standard)"
+designation = "SYN-ROOFDOOR-600x800"
+mass_kg = 75
+data_classification = "public"
+source = "synthetic example item"
+approved = false
+mounting = "wall_opening"
+opening = { width_mm = 640, height_mm = 840 }
+envelope = { width_mm = 860, height_mm = 1060, depth_mm = 70, inner_depth_mm = 100 }
+clearance = { width_mm = 860, height_mm = 1060, depth_mm = 1000 }

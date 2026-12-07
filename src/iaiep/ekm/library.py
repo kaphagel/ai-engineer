@@ -72,12 +72,19 @@ class _Item(_Model):
         return out
 
 
+class Envelope(Box):
+    """The product's bounding box outwards from the host's outer face (``depth_mm``); ``inner_depth_mm``: how far
+    a part of the opening's size hangs through it into the vessel (a roof door's frame), kept free of other parts."""
+
+    inner_depth_mm: float = Field(default=0, ge=0)
+
+
 class WallOpeningItem(_Item):
     kind: Literal["standard_product"] = "standard_product"
     mounting: Literal["wall_opening"]
     mass_kg: float = Field(gt=0)
     opening: Rectangle
-    envelope: Box
+    envelope: Envelope
     clearance: Box | None = None  # free space in front of the envelope (access, maintenance)
 
     @model_validator(mode="after")

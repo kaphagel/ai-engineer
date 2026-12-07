@@ -5,7 +5,8 @@ plate, origin at the lower-left corner of the plate outline (inner face). Each m
 operations; no knowledge of the equipment or of the item:
 
 - ``wall_opening``: a prism cut through the plate, the item's envelope on the outer face and, if it has one, a
-  clearance zone in front of the envelope that no part may enter.
+  clearance zone in front of the envelope that no part may enter; a part hanging through the opening into the vessel
+  (``inner_depth_mm``) is a keep-out zone of the opening's size inside.
 - ``nozzle``: a cylindrical hole on an axis tilted below the horizontal, pointing into the vessel, at the
   placement point on the outer face; a pipe from the inner face outwards, a flange on its outer end, the
   instrument's envelope on the flange and a withdrawal zone beyond it; optionally a shield of two flat legs
@@ -131,12 +132,20 @@ def place_wall_opening(
     )
     if item.clearance is not None:
         c = item.clearance
-        start = t + env.depth_mm
+        front = t + env.depth_mm
         placed.regions.append(
             Region(
                 id=f"{name}-clearance",
                 purpose="keep_out",
-                sections=[rect(c.width_mm, c.height_mm, start), rect(c.width_mm, c.height_mm, start + c.depth_mm)],
+                sections=[rect(c.width_mm, c.height_mm, front), rect(c.width_mm, c.height_mm, front + c.depth_mm)],
+            )
+        )
+    if env.inner_depth_mm > 0:  # the part hanging through the opening: a space claim inside the vessel
+        placed.regions.append(
+            Region(
+                id=f"{name}-inside",
+                purpose="keep_out",
+                sections=[rect(op.width_mm, op.height_mm, -env.inner_depth_mm), rect(op.width_mm, op.height_mm, 0)],
             )
         )
     placed.zone = Zone(host.name, name, tuple(rect(env.width_mm, env.height_mm, t)))

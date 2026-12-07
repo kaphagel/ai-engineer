@@ -63,11 +63,11 @@ flange_thickness_mm = 8.5
 mass_per_m_kg = 10.6
 source = "synthetic"
 
-# Roof doors (the synthetic standard door), one per middle panel at its centre.
+# Roof doors (the synthetic roof door), one per middle panel at its centre.
 [[components]]
 id = "door_a"
 designations = { product = "-DR1" }
-item = "esp.inspection-door-synthetic"
+item = "esp.roof-door-synthetic"
 revision = "A"
 assembly = "RoofMiddleA"
 status = "selected"
@@ -77,7 +77,7 @@ placement = { element = "panels", part = "RoofMiddleA", u_mm = "=host.width_mm /
 [[components]]
 id = "door_b"
 designations = { product = "-DR2" }
-item = "esp.inspection-door-synthetic"
+item = "esp.roof-door-synthetic"
 revision = "A"
 assembly = "RoofMiddleB"
 status = "selected"
