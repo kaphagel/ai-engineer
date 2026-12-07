@@ -30,7 +30,7 @@ def _worker_image_available() -> bool:
 @pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
 def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     out = tmp_path / "hopper"
-    assert main([str(EXAMPLE), "--out", str(out)]) == 0
+    assert main([str(EXAMPLE), "--out", str(out), "--drawings"]) == 0
     report = json.loads((out / "report.json").read_text())
     assert not [c for c in report["checks"] if c["status"] == "fail"]
     ids = {c["id"] for c in report["checks"]}
@@ -48,7 +48,8 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
 @pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
 def test_end_wall_bending_inside_a_tier_end_to_end(tmp_path: Path) -> None:
     # The mitred plates at the bend must not overlap; dimensions must still be exact. Without the accessories: they
-    # are placed on named panels, and EndOutlet-T2 becomes two plates when the end wall bends inside tier 2.
+    # are placed on named panels, and EndOutlet-T2 becomes two plates when the end wall bends inside tier 2. Built
+    # without drawings (the default): no PDF, and the drawing checks are reported as not run, not as passed.
     with EXAMPLE.open("rb") as fh:
         data = tomllib.load(fh)
     data["parameters"]["end_wall_vertical_height_mm"]["value"] = 1800
@@ -58,6 +59,9 @@ def test_end_wall_bending_inside_a_tier_end_to_end(tmp_path: Path) -> None:
     out = tmp_path / "hopper"
     assert main([str(record), "--out", str(out)]) == 0
     assert "EndOutlet-T2-upper" in json.loads((out / "result.json").read_text())["measurements"]["panels"]
+    checks = {c["id"]: c["status"] for c in json.loads((out / "report.json").read_text())["checks"]}
+    assert checks["drawings"] == "not_run" and checks["native.identities"] == "pass"
+    assert not list(out.glob("*.pdf")) and (out / "hopper.step").is_file()
     ekm = json.loads((out / "ekm.json").read_text())
     assert ekm["parameters"]["end_wall_vertical_height_mm"]["value"] == 1800
 
@@ -73,7 +77,7 @@ def test_synthetic_screen_field_end_to_end(tmp_path: Path) -> None:
     suspension plate's slots, the guide bar's notches clear the plates and the flap hooks clear the bar, each flat
     pattern has its holes, slots and bend lines, and identical sub-assemblies share one drawing."""
     out = tmp_path / "screen"
-    assert main([str(SCREEN), "--out", str(out)]) == 0
+    assert main([str(SCREEN), "--out", str(out), "--drawings"]) == 0
     checks = {c["id"]: c for c in json.loads((out / "report.json").read_text())["checks"]}
     roles = ("screen_plate", "hook", "suspension_plate", "baffle_support", "flap_hook", "flap_bar", "guide_bar")
     assert all(checks[f"model.{r}"]["status"] == "pass" for r in roles)

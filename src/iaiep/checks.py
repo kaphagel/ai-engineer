@@ -10,6 +10,8 @@ class CheckStatus(StrEnum):
     FAIL = "fail"
     # Passed, but against a criterion that is not yet approved (for example a placeholder value).
     PASS_UNAPPROVED = "pass_unapproved_criterion"
+    # Not performed, for example the drawing checks of a build without drawings; never counted as passed.
+    NOT_RUN = "not_run"
 
 
 class CheckResult(BaseModel):

@@ -52,6 +52,7 @@ def test_the_esp_drives_its_subsystems_and_the_interface_holds() -> None:
         ("inlet", "casing"),
         ("casing", "roof"),
         ("casing", "structure"),
+        ("structure", "collecting"),
         ("casing", "outlet"),
     ]
 
@@ -149,6 +150,7 @@ def test_the_esp_arrangement_places_the_casing_on_the_hopper_and_lists_the_subsy
         "outlet": "P0000-ONZ-0001",
         "roof": "P0000-ROF-0001",
         "structure": "P0000-PST-0001",
+        "collecting": "P0000-CLP-0001",
     }
     assert all(p.assembly for p in plan.parts if p.op != "bought_in")
     height = float(result.subsystems["hopper"].ekm.parameters["height_mm"].value)  # type: ignore[arg-type]

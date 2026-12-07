@@ -52,16 +52,26 @@ def run_checks(plan: Plan, result: dict[str, Any], out_dir: Path) -> list[CheckR
     if not result.get("ok"):
         return [_check("worker.ran", False, f"worker failed: {result.get('error')}", "worker")]
     checks = [_check("worker.ran", True, "worker completed", "worker")]
+    checks += model_checks(plan, result["measurements"], result.get("geometry_signature", {}).get("plates", []))
+    checks += bom_checks(plan, result["bom"])
+    checks += assembly_checks(plan, result["bom"], result["assemblies"])
+    checks += dxf_checks(plan, result["bom"], result["flat_patterns"], out_dir)
+    if not result.get("drawings_made", True):
+        checks.append(
+            CheckResult(
+                id="drawings",
+                status=CheckStatus.NOT_RUN,
+                detail="built without drawings (iaiep-build --drawings): no drawing, PDF, register or GUI-file checks",
+                source="worker",
+            )
+        )
+        return checks + native_checks(plan, out_dir / result["files"]["model"], saved_from_gui=False)
     checks += [
         CheckResult(id=f"worker.{c['id']}", status=CheckStatus(c["status"]), detail=c["detail"], source="worker")
         for c in result["drawing"]["checks"]
     ]
-    checks += model_checks(plan, result["measurements"], result.get("geometry_signature", {}).get("plates", []))
-    checks += bom_checks(plan, result["bom"])
-    checks += assembly_checks(plan, result["bom"], result["assemblies"])
     drawings = result.get("drawings", [])
     checks += register_checks(plan, result["assemblies"], drawings, out_dir)
-    checks += dxf_checks(plan, result["bom"], result["flat_patterns"], out_dir)
     main_scale = drawings[0].get("scale") if drawings else None
     checks += pdf_checks(plan, [(out_dir / d["pdf"], len(d.get("sheets", [])) or 1) for d in drawings], main_scale)
     children = expected_children(plan, result["assemblies"])
@@ -575,20 +585,31 @@ def pdf_checks(plan: Plan, pdfs: Sequence[tuple[Path, int]], main_scale: str | N
     return checks
 
 
-def native_checks(plan: Plan, path: Path, pages: Mapping[str, tuple[str, set[str]]] | None = None) -> list[CheckResult]:
+def native_checks(
+    plan: Plan, path: Path, pages: Mapping[str, tuple[str, set[str]]] | None = None, saved_from_gui: bool = True
+) -> list[CheckResult]:
     """The native model opens in FreeCAD showing every part (not hidden) with a fitted camera, and each drawing page
     (``pages``: page name to its drawing number and the drawing numbers its parts list must show) carries its number
     in the title block and those numbers in its parts list. (The PDF cannot show that: TechDraw exports the title
-    block and the text of SVG symbols, such as the parts list, as outlines; ADR-0001 finding 17.)"""
+    block and the text of SVG symbols, such as the parts list, as outlines; ADR-0001 finding 17.) A model not saved
+    from the GUI (a build without drawings) has no GUI document: only its part identities are checked."""
     src = "native model"
     try:
         with zipfile.ZipFile(path) as fcstd:
-            gui = fcstd.read("GuiDocument.xml").decode("utf-8")
             document = fcstd.read("Document.xml").decode("utf-8")
+            gui = fcstd.read("GuiDocument.xml").decode("utf-8") if saved_from_gui else ""
     except (OSError, KeyError, zipfile.BadZipFile) as exc:
         return [_check("native.gui_document", False, f"{path.name} has no readable GUI document: {exc}", src)]
     stored = set(re.findall(r'name="IaiepUuid"[^>]*>\s*<String value="([0-9a-f-]+)"', document))
     unstored = [p.name for p in plan.parts if str(p.uuid) not in stored]
+    identities = _check(
+        "native.identities",
+        not unstored,
+        f"no UUID stored: {unstored[:6]}" if unstored else f"all {len(plan.parts)} part UUIDs stored",
+        src,
+    )
+    if not saved_from_gui:
+        return [identities]
     hidden = []
     for part in plan.parts:
         start = gui.find(f'<ViewProvider name="{part.name.replace("-", "_")}"')
@@ -619,12 +640,7 @@ def native_checks(plan: Plan, path: Path, pages: Mapping[str, tuple[str, set[str
         *(numbers if pages else []),
         _check("native.parts_visible", not hidden, f"hidden: {hidden[:6]}" if hidden else "all parts visible", src),
         _check("native.camera_fitted", fitted, f"camera height {camera.group(1) if camera else '?'} mm", src),
-        _check(
-            "native.identities",
-            not unstored,
-            f"no UUID stored: {unstored[:6]}" if unstored else f"all {len(plan.parts)} part UUIDs stored",
-            src,
-        ),
+        identities,
     ]
 
 

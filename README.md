@@ -62,13 +62,18 @@ C=skills/engineering/requirement-analysis/tests/cases/tsd-synthetic-1
 uv run iaiep-tsd-extract $C/case.json --out out/demo/extract \
     --replay tests/evaluation/requirement-analysis/tsd-synthetic-1/run-2026-11-23.record.json
 uv run iaiep-hopper-size out/demo/extract --sizing domains/esp/examples/hopper_sizing_synthetic.toml --out out/demo/case
-uv run iaiep-build out/demo/case/ekm_record.json --out out/demo/hopper
+uv run iaiep-build out/demo/case/ekm_record.json --out out/demo/hopper --drawings
 ```
 
 Results: `out/demo/case/sizing.md` (where every input value comes from, open issues), `out/demo/hopper/report.md`
 (checks) and `out/demo/hopper/register.md` (drawing register and delivery list: the general arrangement and one PDF
 per sub-assembly, ADR-0016). The drawing set can use several sheets: sections and details are generated on additional
 A4-to-A0 sheets and the platform merges those sheets into one PDF per drawing scope.
+
+**Drawings are off by default** while the 3D model is the focus ([ADR-0001](doc/adr/0001-freecad-headless-execution.md)
+finding 22): FreeCAD's GUI, which exports the PDFs, takes minutes for drawings with many repeated parts. Without
+`--drawings`, `iaiep-build` and `iaiep-system --build` make the model, STEP, flat patterns, BOM and every model check in
+seconds; the drawing, PDF and register checks are reported as `not_run`, never as passed.
 
 Every design is an EKM record built by the generic `iaiep-build` (ADR-0007, ADR-0008); there is no equipment-specific
 build code. The record's `domain` selects the content its domain package registered: for ESP, rule files per
@@ -95,6 +100,8 @@ uv run iaiep-build domains/esp/examples/inlet_nozzle_synthetic.toml --out out/in
 uv run iaiep-build domains/esp/examples/casing_roof_synthetic.toml --out out/casing-roof-synthetic
 # Primary structure: braced portals with roof girders inside the casing at the column lines (ADR-0025)
 uv run iaiep-build domains/esp/examples/primary_structure_synthetic.toml --out out/primary-structure-synthetic
+# Collecting plates: rows of profiled (bent) plates at the duct spacing, field by field (ADR-0026)
+uv run iaiep-build domains/esp/examples/collecting_plates_synthetic.toml --out out/collecting-plates-synthetic
 # Inlet screen field: screen plates hung by hooks through a slotted suspension plate, with baffles, flaps and a
 # notched guide bar (flat plates from an outline, catalogue members with notches)
 uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
@@ -121,7 +128,7 @@ the ESP with its general arrangement drawing, whose parts list refers to the sub
 (`arrangement/`):
 
 ```bash
-uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
+uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build [--drawings]
 ```
 
 **Structural check** ([ADR-0021](doc/adr/0021-calculation-services.md)): every build checks the wall stiffeners on

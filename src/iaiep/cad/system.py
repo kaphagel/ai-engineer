@@ -1,8 +1,8 @@
 """Systems of records (ADR-0020): a system record connects subsystem records through the values it drives into them
 and the interfaces it checks between them. No equipment knowledge.
 
-    iaiep-system SYSTEM.toml --out DIR [--build] [--library DIR] [--rules DIR] [--policies DIR] [--patterns DIR]
-                 [--design-basis DIR]
+    iaiep-system SYSTEM.toml --out DIR [--build [--drawings]] [--library DIR] [--rules DIR] [--policies DIR]
+                 [--patterns DIR] [--design-basis DIR]
 
 The system record is an EKM record with ``subsystems`` and ``interfaces``; its own values come from its parameters,
 the design basis and its rule packages. For each subsystem the driven values replace the subsystem record's own
@@ -211,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("system", type=Path, help="system record (TOML or JSON)")
     parser.add_argument("--out", type=Path, required=True, help="output directory")
     parser.add_argument("--build", action="store_true", help="build every subsystem with iaiep-build (FreeCAD)")
+    parser.add_argument("--drawings", action="store_true", help="with --build: also make the drawings and their PDFs")
     for kind in ("rules", "library", "policies", "patterns", "design-basis"):
         parser.add_argument(f"--{kind}", type=Path, action="append", default=[], help=f"extra directory ({kind})")
     args = parser.parse_args(argv)
@@ -250,13 +251,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.build:
         passthrough = [f"--{k}={d}" for k in ("rules", "library", "policies", "patterns") for d in getattr(args, k)]
         passthrough += [f"--design-basis={d}" for d in args.design_basis]
+        passthrough += ["--drawings"] if args.drawings else []
         for sid in result.subsystems:
             print(f"Building {sid} ...")
             builds[sid] = build_cli.main([str(records / f"{sid}.json"), "--out", str(args.out / sid), *passthrough])
         if arrangement is not None:
             print("Building the arrangement ...")
             try:
-                result.checks += build_arrangement(*arrangement, arrangement_dir)
+                result.checks += build_arrangement(*arrangement, arrangement_dir, args.drawings)
             except WorkerError as exc:
                 print(f"CAD worker error (arrangement): {exc}", file=sys.stderr)
                 builds["arrangement"] = 2
@@ -274,14 +276,9 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failed or any(code != 0 for code in builds.values()) else 0
 
 
-def build_arrangement(record: EkmRecord, plan: Plan, out: Path) -> list[CheckResult]:
+def build_arrangement(record: EkmRecord, plan: Plan, out: Path, drawings: bool = False) -> list[CheckResult]:
     """Build the arrangement plan with the worker; the generic model checks, prefixed ``arrangement.``."""
-    job = {
-        "schema_version": build_cli.JOB_SCHEMA_VERSION,
-        "template": build_cli.WORKER_TEMPLATE,
-        "plan": plan.model_dump(mode="json"),
-    }
-    run = run_job(job, out, WorkerSettings.from_env())
+    run = run_job(build_cli.worker_job(plan, drawings), out, WorkerSettings.from_env())
     checks = run_checks(plan, run.result, out)
     (out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
     register = drawing_register(record, plan, run.result, run.files_sha256)

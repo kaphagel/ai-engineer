@@ -1,0 +1,71 @@
+# Rule package: collecting plates (ADR-0026): rows of profiled plates across the casing at the duct spacing, and in
+# every field (between two column lines) as many plates along the gas flow as fit at the plate pitch between the
+# inlet and outlet gaps. Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred in plan.
+# Prototype draft rules following the form of the reference collecting system, not approved.
+schema_version = 1
+id = "esp.collecting-plates"
+version = "0.1.0"
+sub_assembly = "Collecting system"
+description = "Rows, fields and positions of the collecting plates."
+source = "prototype draft rule (ADR-0026), following the reference collecting system's form; company rules open (E-02)"
+approved = false
+
+[[rules]]
+id = "row-count"
+type = "equation"
+description = "As many rows at the duct spacing as fit between the wall gaps."
+output = "collecting_row_count"
+unit = ""
+expression = "floor((casing_width_mm - 2 * collecting_wall_gap_mm) / collecting_duct_spacing_mm + 1e-9) + 1"
+
+[[rules]]
+id = "rows"
+type = "equation"
+description = "The rows' centre planes across the casing, centred."
+output = "collecting_rows_y_mm"
+unit = "mm"
+expression = "[(k - (collecting_row_count - 1) / 2) * collecting_duct_spacing_mm for k in range(collecting_row_count)]"
+
+[[rules]]
+id = "plates-per-field"
+type = "equation"
+description = "In every field: as many plates as fit at the pitch between the inlet and the outlet gap."
+output = "collecting_plates_per_field"
+unit = ""
+expression = "[floor((b - a - collecting_inlet_gap_mm - collecting_outlet_gap_mm) / collecting_plate_pitch_mm + 1e-9) for a, b in zip(column_lines_mm[:-1], column_lines_mm[1:])]"
+
+[[rules]]
+id = "plate-positions"
+type = "equation"
+description = "Every plate position along the gas flow: [x of its centre, field]."
+output = "collecting_plate_x_mm"
+unit = ""
+expression = "[[column_lines_mm[f] + collecting_inlet_gap_mm + (k + 0.5) * collecting_plate_pitch_mm, 'Field-' + str(f + 1)] for k, f in grid(range(50), range(len(column_lines_mm) - 1)) if k < collecting_plates_per_field[f]]"
+
+[[rules]]
+id = "plates"
+type = "equation"
+description = "Every plate: [x, y of its row, field]."
+output = "collecting_plates_mm"
+unit = ""
+expression = "[[g[0][0], g[1], g[0][1]] for g in grid(collecting_plate_x_mm, collecting_rows_y_mm)]"
+
+[[rules]]
+id = "plate-length"
+type = "equation"
+description = "Plate length: from the bottom level up to the top gap under the roof."
+output = "collecting_plate_length_mm"
+unit = "mm"
+expression = "casing_height_mm - collecting_top_gap_mm - collecting_bottom_mm"
+
+[[rules]]
+id = "plates-fit-the-pitch"
+type = "constraint"
+description = "A plate's face is narrower than the pitch, its edges shallower than half the duct spacing."
+expression = "collecting_plate_legs_mm[3] < collecting_plate_pitch_mm and max(collecting_plate_legs_mm[2], collecting_plate_legs_mm[4]) < collecting_duct_spacing_mm / 2"
+
+[[rules]]
+id = "every-field-has-plates"
+type = "constraint"
+description = "Every field holds at least one plate, and there are at least two rows."
+expression = "min(collecting_plates_per_field) >= 1 and collecting_row_count >= 2"

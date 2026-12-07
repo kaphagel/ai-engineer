@@ -1,0 +1,64 @@
+# Design pattern (ADR-0026): ESP collecting plates, following the form of the reference collecting system. Rows of
+# profiled plates across the casing at the duct spacing; in every field the plates of a row stand side by side along
+# the gas flow, each a sheet bent to its profile (a face with a stiffening edge on both sides), hanging from the top
+# level under the roof down to the bottom level. Each field is one sub-assembly. Record frame: x along the gas flow,
+# y across, z = 0 at the casing's bottom, centred in plan.
+id = "esp.collecting-plates"
+version = "0.1.0"
+description = "ESP collecting plates: profiled plates in rows at the duct spacing, field by field"
+rule_packages = ["esp.collecting-plates"]
+
+# The profile is walked from the first inner leg; the section frame turns its face along +x (the gas flow) with the
+# edges on the -y side, and the plate runs up along +z from the bottom level.
+[[elements]]
+id = "plates"
+designations = { product = "-CP1" }
+capability = "bent_plate"
+assembly = "{zone}"
+assembly_description = "Collecting plates of a field"
+each = "collecting_plates_mm"
+
+[elements.args]
+name = "Plate-{i}"
+zone = "=item[2]"
+role = "collecting plate"
+description = "Collecting plate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=collecting_plate_thickness_mm"
+inner_radius_mm = "=collecting_plate_bend_radius_mm"
+k_factor = "=lookup(bend_k_factors, material, collecting_plate_thickness_mm, collecting_plate_bend_radius_mm)"
+length_mm = "=collecting_plate_length_mm"
+legs_mm = "=collecting_plate_legs_mm"
+bends_deg = "=collecting_plate_bends_deg"
+legs_measured = "mould"
+x_axis = [0, -1, 0]
+y_axis = [1, 0, 0]
+anchor = { leg = 3, at = "=[item[0], item[1], collecting_bottom_mm]" }
+
+[drawing_layout]
+document_type = "Assembly drawing"
+
+[[drawing_layout.dimensions]]
+name = "duct_spacing"
+kind = "DistanceY"
+view = "top"
+a = "[collecting_plate_x_mm[0][0], collecting_rows_y_mm[0], collecting_bottom_mm + collecting_plate_length_mm]"
+b = "[collecting_plate_x_mm[0][0], collecting_rows_y_mm[1], collecting_bottom_mm + collecting_plate_length_mm]"
+expected = "collecting_duct_spacing_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "plate_length"
+kind = "DistanceY"
+view = "front"
+a = "[collecting_plate_x_mm[0][0], collecting_rows_y_mm[0], collecting_bottom_mm]"
+b = "[collecting_plate_x_mm[0][0], collecting_rows_y_mm[0], collecting_bottom_mm + collecting_plate_length_mm]"
+expected = "collecting_plate_length_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. COLLECTING PLATES T={collecting_plate_thickness_mm:g} {material}, {collecting_row_count} ROWS AT {collecting_duct_spacing_mm:g} mm DUCT SPACING, PITCH {collecting_plate_pitch_mm:g} mm ALONG THE GAS FLOW."
+
+[[drawing_layout.notes]]
+text = "{bend_rule_note}"

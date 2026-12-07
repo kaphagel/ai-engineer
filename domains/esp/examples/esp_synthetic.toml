@@ -1,5 +1,5 @@
 # System record (ADR-0020): a small ESP of the synthetic hopper, casing walls, hot roof, inlet and outlet nozzles and
-# primary structure. SYNTHETIC example (Appendix C.1): one chamber, two fields, one hopper under the casing (a hopper
+# primary structure, collecting plates. SYNTHETIC example (Appendix C.1): one chamber, two fields, one hopper under the casing (a hopper
 # per field: later); invented sizes. The ESP holds
 # the sizes its subsystems share and drives them into the subsystem records; the interfaces check that they meet on
 # the subsystems' final values.
@@ -68,6 +68,14 @@ record = "primary_structure_synthetic.toml"
 drives = { column_lines_mm = "=column_lines_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm" }
 placement = { origin_mm = "=[0, 0, hopper.height_mm]" }
 
+[[subsystems]]
+id = "collecting"
+record = "collecting_plates_synthetic.toml"
+# Rows of collecting plates in every field between the column lines (ADR-0026); in a project the ESP code gives the
+# duct spacing.
+drives = { column_lines_mm = "=column_lines_mm", casing_width_mm = "=field_width_mm", casing_height_mm = "=casing_height_mm" }
+placement = { origin_mm = "=[0, 0, hopper.height_mm]" }
+
 # The hopper top meets the casing bottom: the hopper's outer top edge lies on the casing's outer wall faces. The
 # constraints use the subsystems' final values, so they also catch a subsystem that does not follow the ESP.
 [[interfaces]]
@@ -115,6 +123,19 @@ constraints = [
   "abs(structure.column_lines_mm[-1] - structure.column_lines_mm[0] - casing.casing_length_mm) <= interface_tolerance_mm",
 ]
 source = "following the reference: the columns stand inside the casing, the wall plates welded to them (ADR-0025); synthetic sizes"
+
+# The plates hang in the fields between the portals (ADR-0026): the same column lines, and the inlet and outlet gaps
+# wider than a portal (the end portals stand inside the casing's ends).
+[[interfaces]]
+id = "structure-collecting"
+between = ["structure", "collecting"]
+description = "Primary structure to collecting plates: the plates keep clear of the portals at every column line."
+constraints = [
+  "structure.column_lines_mm == collecting.column_lines_mm",
+  "collecting.collecting_inlet_gap_mm > 2 * structure.structure_portal_half_width_mm",
+  "collecting.collecting_outlet_gap_mm > 2 * structure.structure_portal_half_width_mm",
+]
+source = "following the reference: the plates hang between the roof girders (ADR-0026); synthetic sizes"
 
 # The outlet nozzle's opening is the casing's open outlet end (ADR-0023): inside width and height alike.
 [[interfaces]]

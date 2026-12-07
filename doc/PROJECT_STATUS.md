@@ -1,12 +1,12 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-07, primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-07, collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
 **State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 203 unit/domain/worker tests and 3 integration tests.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, `doc/adr/0024-casing-hot-roof.md` and `doc/adr/0025-primary-structure-portals.md`, then continue with "Next work" below.
+> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, `doc/adr/0024-casing-hot-roof.md`, `doc/adr/0025-primary-structure-portals.md` and `doc/adr/0026-collecting-plates.md`, then continue with "Next work" below.
 
 ## Resume here (2026-12-07)
 
@@ -22,10 +22,12 @@ One-page summary; the session sections below have the details.
   - outlet nozzle (Sub1014-2, ADR-0023): truncated pyramid of stiffened panels with a flange frame and hip angles, built in a local frame along the gas flow;
   - inlet nozzle (Sub1014-1, ADR-0023): chamber with a profiled outer wall, flares, roof and box seat, stiffener rings, corner posts, door; round-to-rectangle transition of two developed (folded) plates with a bolted ring flange;
   - **casing hot roof** (Sub1002-2, ADR-0024): plate panels in strips and sections, edge beams, cross channels, welded suspension support frames (channels, cover plate, support plate, lugs) over cut-outs, roof doors hanging through their openings;
-  - **primary structure** (Sub1002-4, ADR-0025): a braced portal inside the casing at every column line (columns against the side walls, roof girder under the roof, stays, V diagonals); the column lines come from the ESP's fields.
+  - **primary structure** (Sub1002-4, ADR-0025): a braced portal inside the casing at every column line (columns against the side walls, roof girder under the roof, stays, V diagonals); the column lines come from the ESP's fields;
+  - **collecting plates** (Sub1019, ADR-0026): rows of profiled (bent) plates at the duct spacing in every field between the portals.
+- **Drawings off by default** (product owner, 7 Dec; ADR-0001 finding 22): FreeCAD's GUI takes minutes for drawings of many repeated parts (a TechDraw GUI scaling limit, very likely a FreeCAD defect). Builds make the model, STEP, flat patterns, BOM and all model checks in seconds; `--drawings` makes the drawings; their checks are `not_run` otherwise.
 - **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
-- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing, both nozzles, the hot roof and the primary structure (fields give the column lines), checks the interfaces `hopper-casing`, `inlet-casing`, `casing-roof`, `casing-structure` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
-  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (about 9.5 minutes; 130 system checks, 0 failed).
+- **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing, both nozzles, the hot roof, the primary structure and the collecting plates (fields give the column lines), checks the interfaces `hopper-casing`, `inlet-casing`, `casing-roof`, `casing-structure`, `structure-collecting` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
+  `uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build` (49 s without drawings, 104 system checks, 0 failed; with `--drawings` add the drawing checks and many minutes).
 - **Drawing export** (ADR-0001 finding 21): the export reuses the views FreeCAD computes when it opens the model, checked against signatures from the headless phase; about 40 % faster, PDFs unchanged.
 - **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
 - **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
@@ -33,7 +35,7 @@ One-page summary; the session sections below have the details.
 ### Before you start again
 
 1. **Push or back up.** `main` is several commits ahead of `origin/main` (from `d25cc21`: ESP general arrangement, nozzles, faster export). They were scanned for confidential content when committed; scan again before pushing.
-2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, outlet and inlet nozzles, casing hot roof, **primary structure**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
+2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, outlet and inlet nozzles, casing hot roof, primary structure, **collecting plates**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
 3. **Reading reference drawings** (local only, outputs in `/tmp`, never committed): PDFs with `uv run --with pymupdf`
    (render, page text, parts lists); **DWG files too** (product owner, 6 Dec), converted to DXF with LibreDWG and read
    with ezdxf. The main views are at true scale in mm, so positions, hole centres and outlines are measured instead of
@@ -67,13 +69,15 @@ One-page summary; the session sections below have the details.
 
 ### Next work (in order)
 
-1. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
-2. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.
-3. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
-4. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
-5. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
-6. **Structure:** dust load on hopper walls, a plate method, sizing (ADR-0021 "Not yet").
-7. Earlier open items: the detail views remain the slowest part of a drawing (ADR-0001 finding 21); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
+1. **Collecting system** (ADR-0026 "Not yet"): slice 2, the suspension beams on the roof girders, hinges, bottom guides and shock bars, stabilizers; later rapping and cross gas guides.
+2. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
+3. **Drawings** (ADR-0001 finding 22), when the 3D model is done: confirm the FreeCAD defect with a minimal case, then lighter drawings for repeated parts or a page export without the GUI.
+4. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.
+5. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
+6. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
+7. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
+8. **Structure:** dust load on hopper walls, a plate method, sizing (ADR-0021 "Not yet").
+9. Earlier open items: the detail views remain the slowest part of a drawing (ADR-0001 finding 21); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
 
 ### Decisions and inputs waiting for people
 
@@ -121,6 +125,23 @@ One-page summary; the session sections below have the details.
   - check results in the Problems panel;
   - requirements with sources, provenance and audit, a classification indicator.
 - **Copilot with the MCP server:** works today on stock VS Code. Confidential data needs a company-approved model route, and the server must enforce classification first.
+
+## Where we left off (session 2026-12-07, evening): collecting plates, drawings off by default
+
+**Product owner (7 Dec):** collecting plates next (they are in the collecting system's assembly drawing), measured
+from the DWG; then, after the drawings of 108 plates took 7 minutes: "disabling the pdf rendering for now and take
+care of it when we have finished the 3d part", drawings off by default.
+
+**Collecting plates ([ADR-0026](adr/0026-collecting-plates.md)):** the plate profile (U edges, beads) and the
+arrangement measured from the DWG (the plate's own drawing is not delivered); pattern and rules
+`esp.collecting-plates` on the bent-plate capability; subsystem `collecting`, interface `structure-collecting`.
+Synthetic 108 plates, reference 216 plates (as the parts list), each about 2 % lighter.
+
+**Drawings off by default ([ADR-0001](adr/0001-freecad-headless-execution.md) finding 22):** the slow part was the
+GUI's drawing scene (`QGIView::customChildrenBoundingRect` sorting a view's items), not the views' geometry;
+`--drawings` for `iaiep-build` and `iaiep-system`; worker template 0.14.0 skips the drawing pages and the GUI phase;
+`not_run` check status. Collecting plates 7 min → 5 s, ESP 9.5 min → 49 s. Integration tests: two with drawings,
+one without.
 
 ## Where we left off (session 2026-12-07, later): primary structure portals
 

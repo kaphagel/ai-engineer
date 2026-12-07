@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.13.1"
+VERSION = "0.14.0"
 
 V = App.Vector
 
@@ -56,7 +56,9 @@ def run(job, out_dir):
     assemblies = _assemblies(plan, bom, title_block["drawing_number"])
     flat_patterns = _write_flat_patterns(plate_bom, title_block["drawing_number"], out_dir)
     dw.log("model, measurements and flat patterns done")
-    drawings = _make_drawings(doc, parts, plan, bom, assemblies, measurements)
+    # Drawings are optional (product owner, 7 Dec 2026): without them there is no GUI phase (run_job.sh).
+    with_drawings = job.get("drawings", True)
+    drawings = _make_drawings(doc, parts, plan, bom, assemblies, measurements) if with_drawings else []
 
     name = plan["name"]
     step_path = os.path.join(out_dir, f"{name}.step")
@@ -72,7 +74,8 @@ def run(job, out_dir):
         "bom": bom,
         "assemblies": assemblies,
         "flat_patterns": flat_patterns,
-        "drawing": drawings[0]["result"],
+        "drawings_made": with_drawings,
+        "drawing": drawings[0]["result"] if drawings else None,
         "drawings": [{k: v for k, v in d.items() if k != "result"} for d in drawings],
         "files": {
             "model": f"{name}.FCStd",

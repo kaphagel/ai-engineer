@@ -427,3 +427,60 @@ value = [900, 10]
 description = "Thickness of a column's foot plate (the column's footprint, on the casing's bottom level)"
 unit = "mm"
 value = 20
+
+# --- Collecting plates (ADR-0026): rows of profiled plates in every field, following the form of the reference
+
+[values.collecting_duct_spacing_mm]
+description = "Duct spacing: centre distance of the collecting plate rows across the casing (from the ESP code in a project)"
+unit = "mm"
+value = 400
+
+[values.collecting_wall_gap_mm]
+description = "Smallest distance of the outer plate rows' centre planes from the side walls' inner faces"
+unit = "mm"
+value = 150
+
+[values.collecting_plate_pitch_mm]
+description = "Pitch of the collecting plates along the gas flow in a row"
+unit = "mm"
+value = 480
+
+[values.collecting_plate_legs_mm]
+description = "Collecting plate profile, walked across the plate: leg lengths to the virtual sharp corners (inner leg, edge bottom, outer leg, face, outer leg, edge bottom, inner leg)"
+unit = "mm"
+value = [10, 22, 22, 470, 22, 22, 10]
+
+[values.collecting_plate_bends_deg]
+description = "Collecting plate profile: the bends between the legs (signed)"
+unit = "deg"
+value = [-90, -90, -90, -90, -90, -90]
+
+[values.collecting_plate_thickness_mm]
+description = "Sheet thickness of the collecting plates"
+unit = "mm"
+value = 1.5
+
+[values.collecting_plate_bend_radius_mm]
+description = "Inner bend radius of the collecting plate profile"
+unit = "mm"
+value = 4
+
+[values.collecting_inlet_gap_mm]
+description = "From a field's inlet column line to its first plate's edge"
+unit = "mm"
+value = 450
+
+[values.collecting_outlet_gap_mm]
+description = "From a field's last plate's edge to its outlet column line"
+unit = "mm"
+value = 250
+
+[values.collecting_bottom_mm]
+description = "Level of the plates' bottom edge above the casing's bottom (the hopper break line)"
+unit = "mm"
+value = 500
+
+[values.collecting_top_gap_mm]
+description = "From the plates' top edge up to the roof's underside (room for the suspension beams)"
+unit = "mm"
+value = 1000

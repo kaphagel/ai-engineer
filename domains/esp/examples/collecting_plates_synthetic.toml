@@ -1,0 +1,30 @@
+# EKM record (ADR-0026): ESP collecting plates. SYNTHETIC example (Appendix C.1): invented sizes and profile, following
+# the form of the reference collecting system: rows of profiled plates at the duct spacing, field by field between the
+# column lines. No collecting-system code: pattern esp.collecting-plates on general capabilities. Frame: x along the
+# gas flow, y across, z = 0 at the casing's bottom (the hopper break line), centred in plan.
+#
+#   uv run iaiep-build domains/esp/examples/collecting_plates_synthetic.toml --out out/collecting-plates-synthetic
+schema_version = 2
+uuid = "99e9270b-1ee4-4c13-951b-3d5e949b4508"
+id = "collecting-plates-synthetic"
+designations = { product = "-CL1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+pattern = "esp.collecting-plates"
+
+[parameters]
+# Inside an ESP the fields drive the column lines, the casing its inside width and height, the ESP code the duct spacing.
+column_lines_mm = { value = [-3995, 0, 3995], unit = "mm", status = "specified", source = "synthetic: two fields" }
+casing_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
+casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing bottom to the underside of the roof" }
+
+[drawing]
+title = "ESP COLLECTING PLATES"
+supplementary_title_1 = "Synthetic example"
+drawing_number = "P0000-CLP-0001"
+revision_index = "A"
+date_of_issue = "2026-12-07"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"

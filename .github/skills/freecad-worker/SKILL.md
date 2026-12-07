@@ -56,8 +56,9 @@ uv sync --locked && uv run ruff check && uv run ruff format --check && uv run my
 docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad
 uv run pytest -m integration
 
-# End-to-end hopper run (synthetic; the reference case needs the confidential files)
-uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic
+# End-to-end hopper run (synthetic; the reference case needs the confidential files). Drawings are off by default
+# (ADR-0001 finding 22): add --drawings to make the drawing pages and PDFs (slow GUI phase).
+uv run iaiep-build domains/esp/examples/hopper_synthetic.toml --out out/hopper-synthetic [--drawings]
 ```
 
 `spikes/` is excluded from Ruff and mypy; spike outputs in `out/` are git-ignored.

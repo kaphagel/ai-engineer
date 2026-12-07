@@ -42,7 +42,7 @@ from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
 BUILDER_VERSION = "0.13.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.13.1"}
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.14.0"}
 JOB_SCHEMA_VERSION = 2
 
 
@@ -78,6 +78,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--reference", type=Path, help="issued reference design to compare with (domain verifier)")
     parser.add_argument("--out", type=Path, required=True, help="output directory (replaced)")
+    parser.add_argument(
+        "--drawings",
+        action="store_true",
+        help="also make the drawings and their PDFs (off by default while the 3D model is the focus; slow, ADR-0001)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -103,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     started = datetime.now(UTC)
-    job = {"schema_version": JOB_SCHEMA_VERSION, "template": WORKER_TEMPLATE, "plan": plan.model_dump(mode="json")}
+    job = worker_job(plan, args.drawings)
     try:
         run = run_job(job, args.out, WorkerSettings.from_env())
     except WorkerError as exc:
@@ -156,9 +161,21 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(checks)} checks: {len(failed)} failed, {len(unapproved)} against unapproved rules. "
         f"Report: {args.out / 'report.md'}"
     )
+    if not args.drawings:
+        print("  Drawings not made (add --drawings): drawing and PDF checks not run.")
     for c in failed:
         print(f"  FAIL {c.id}: {c.detail}")
     return 1 if failed else 0
+
+
+def worker_job(plan: Plan, drawings: bool) -> dict[str, Any]:
+    """The worker's job: the plan, and whether to make the drawings (the slow GUI phase, ADR-0001 finding 22)."""
+    return {
+        "schema_version": JOB_SCHEMA_VERSION,
+        "template": WORKER_TEMPLATE,
+        "plan": plan.model_dump(mode="json"),
+        "drawings": drawings,
+    }
 
 
 def _markdown(

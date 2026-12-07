@@ -37,6 +37,8 @@ PS = "primary structure"
 PO = "portal"
 CO = "column"
 GI = "girder"
+CP = "collecting plate"
+CL = "collecting system"
 
 [codes.function]
 

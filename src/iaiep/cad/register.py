@@ -121,6 +121,7 @@ def register_markdown(register: Mapping[str, Any]) -> str:
         "",
         "## Drawings",
         "",
+        *(["Not made in this build (iaiep-build --drawings makes them).", ""] if not register["drawings"] else []),
         "| Drawing | Rev | Kind | Title | Scope | Sheet | Sheets | Scale | Sections, details | Parts | File |",
         "|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|",
         *[
