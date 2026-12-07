@@ -1,10 +1,13 @@
 # Design pattern (ADR-0026): ESP collecting plates, following the form of the reference collecting system. Rows of
 # profiled plates across the casing at the duct spacing; in every field the plates of a row stand side by side along
 # the gas flow, each a sheet bent to its profile (a face with a stiffening edge on both sides), hanging from the top
-# level under the roof down to the bottom level. Each field is one sub-assembly. Record frame: x along the gas flow,
-# y across, z = 0 at the casing's bottom, centred in plan.
+# level under the roof down to the bottom level. Slice 2: the plates of a row and field are bolted to a suspension
+# beam (a channel along the gas flow, its web against the plates' faces); the inner rows' beams hang on hinges (flat
+# bars bent to two hooks) from the suspension pipes in the roof girders, the outer rows' beams have vertical end
+# tubes; a horizontal guide (a flat bar on a tube) holds the plates' bottom edges. Each field is one sub-assembly.
+# Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred in plan.
 id = "esp.collecting-plates"
-version = "0.1.0"
+version = "0.2.0"
 description = "ESP collecting plates: profiled plates in rows at the duct spacing, field by field"
 rule_packages = ["esp.collecting-plates"]
 
@@ -35,6 +38,155 @@ legs_measured = "mould"
 x_axis = [0, -1, 0]
 y_axis = [1, 0, 0]
 anchor = { leg = 3, at = "=[item[0], item[1], collecting_bottom_mm]" }
+
+# Suspension beams: the channel's web against the plates' faces (y = row + plate thickness), flanges towards +y; the
+# section frame (x down, y across) runs the member along +x from the beam's inlet end.
+[[elements]]
+id = "beams"
+designations = { product = "-CB1" }
+capability = "member"
+assembly = "{zone}"
+each = "collecting_beams_mm"
+sequence = 2
+
+[elements.args]
+section = "=collecting_beam_section"
+name = "Beam-{i}"
+zone = "=item[3]"
+role = "suspension beam"
+mark_prefix = "B"
+description = "Suspension beam"
+orientation = "leg_on_plate"
+origin = "=[item[0], item[2] + collecting_plate_thickness_mm, collecting_beam_bottom_mm + section(collecting_beam_section, 'depth_mm')]"
+x_axis = [0, 0, -1]
+y_axis = [0, 1, 0]
+length_mm = "=item[1]"
+
+[[elements]]
+id = "outer_beams"
+capability = "member"
+assembly = "{zone}"
+each = "collecting_outer_beams_mm"
+sequence = 2
+
+[elements.args]
+section = "=collecting_beam_section"
+name = "OuterBeam-{i}"
+zone = "=item[3]"
+role = "suspension beam"
+mark_prefix = "O"
+description = "Suspension beam, outer row"
+orientation = "leg_on_plate"
+origin = "=[item[0], item[2] + collecting_plate_thickness_mm, collecting_beam_bottom_mm + section(collecting_beam_section, 'depth_mm')]"
+x_axis = [0, 0, -1]
+y_axis = [0, 1, 0]
+length_mm = "=item[1]"
+
+# The tube through an inner beam's end (across the row, centred on the web) that a hinge's lower hook takes.
+[[elements]]
+id = "beam_tubes"
+capability = "member"
+assembly = "{zone}"
+each = "collecting_hinges_mm"
+sequence = 3
+
+[elements.args]
+section = "=collecting_beam_tube_section"
+name = "BeamTube-{i}"
+zone = "=item[3]"
+role = "beam end tube"
+mark_prefix = "T"
+description = "Suspension beam end tube"
+origin = "=[item[0], item[1] + collecting_plate_thickness_mm + section(collecting_beam_section, 'web_thickness_mm') / 2 - collecting_beam_tube_length_mm / 2, collecting_beam_tube_z_mm]"
+x_axis = [0, 0, 1]
+y_axis = [1, 0, 0]
+length_mm = "=collecting_beam_tube_length_mm"
+
+[[elements]]
+id = "outer_tubes"
+capability = "member"
+assembly = "{zone}"
+each = "collecting_outer_tubes_mm"
+sequence = 3
+
+[elements.args]
+section = "=collecting_outer_tube_section"
+name = "OuterTube-{i}"
+zone = "=item[2]"
+role = "beam end tube"
+mark_prefix = "V"
+description = "Outer beam end tube"
+origin = "=[item[0], item[1] + collecting_plate_thickness_mm + section(collecting_beam_section, 'web_thickness_mm') / 2, collecting_beam_bottom_mm + section(collecting_beam_section, 'depth_mm') - collecting_outer_tube_length_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=collecting_outer_tube_length_mm"
+
+# A hinge: a flat bar bent to two hooks (tip, bend, spine, bend, tip), the lower hook round the beam tube, the upper
+# round the suspension pipe, the spine on the portal's side. The section frame turns the spine (heading the bend
+# angle in the walk) up, the hooks' centres towards the field (item[2]); the bar runs across the row from at.
+[[elements]]
+id = "hinges"
+designations = { product = "-CH1" }
+capability = "bent_plate"
+assembly = "{zone}"
+each = "collecting_hinges_mm"
+
+[elements.args]
+name = "Hinge-{i}"
+zone = "=item[3]"
+role = "hinge"
+description = "Hinge"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=collecting_hinge_bar_mm[1]"
+inner_radius_mm = "=collecting_hinge_inner_radius_mm"
+k_factor = "=lookup(bend_k_factors, material, collecting_hinge_bar_mm[1], collecting_hinge_inner_radius_mm)"
+length_mm = "=collecting_hinge_bar_mm[0]"
+legs_mm = "=[collecting_hinge_tip_mm, collecting_hinge_centres_mm, collecting_hinge_tip_mm]"
+bends_deg = "=[collecting_hinge_bend_deg, collecting_hinge_bend_deg]"
+x_axis = "=[-item[2] * sin(radians(collecting_hinge_bend_deg)), 0, cos(radians(collecting_hinge_bend_deg))]"
+y_axis = "=[item[2] * cos(radians(collecting_hinge_bend_deg)), 0, sin(radians(collecting_hinge_bend_deg))]"
+anchor = { leg = 1, at = "=[item[0] - item[2] * (collecting_hinge_inner_radius_mm + collecting_hinge_bar_mm[1]), item[1] + collecting_plate_thickness_mm + section(collecting_beam_section, 'web_thickness_mm') / 2 - item[2] * collecting_hinge_bar_mm[0] / 2, (collecting_beam_tube_z_mm + collecting_hanger_z_mm) / 2]" }
+
+# Horizontal guides: a flat bar against the plates' faces over their bottom edges, on a tube along the row.
+[[elements]]
+id = "guide_bars"
+designations = { product = "-GB1" }
+capability = "member"
+assembly = "{zone}"
+each = "collecting_guides_mm"
+sequence = 4
+
+[elements.args]
+section = "=collecting_guide_bar_section"
+name = "GuideBar-{i}"
+zone = "=item[3]"
+role = "guide bar"
+mark_prefix = "G"
+description = "Horizontal guide flat bar"
+origin = "=[item[0] + collecting_guide_bar_inset_mm, item[2] + collecting_plate_thickness_mm + section(collecting_guide_bar_section, 'width_mm') / 2, collecting_guide_bar_bottom_mm]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+length_mm = "=item[1] - item[0] - 2 * collecting_guide_bar_inset_mm"
+
+[[elements]]
+id = "guide_tubes"
+capability = "member"
+assembly = "{zone}"
+each = "collecting_guides_mm"
+sequence = 4
+
+[elements.args]
+section = "=collecting_guide_tube_section"
+name = "GuideTube-{i}"
+zone = "=item[3]"
+role = "guide tube"
+mark_prefix = "U"
+description = "Horizontal guide tube"
+origin = "=[item[0] - collecting_guide_tube_overhang_mm, item[2] + collecting_plate_thickness_mm + section(collecting_guide_bar_section, 'width_mm') / 2, collecting_guide_bar_bottom_mm + section(collecting_guide_bar_section, 'depth_mm') - collecting_guide_bar_top_above_tube_top_mm - section(collecting_guide_tube_section, 'depth_mm') / 2]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+length_mm = "=item[1] - item[0] + 2 * collecting_guide_tube_overhang_mm"
 
 [drawing_layout]
 document_type = "Assembly drawing"

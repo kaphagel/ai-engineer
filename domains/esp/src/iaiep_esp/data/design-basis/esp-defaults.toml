@@ -421,7 +421,26 @@ value = [[220, 12], [200, 12]]
 [values.structure_girder_stiffeners_mm]
 description = "Roof girder web stiffeners on both sides: [largest spacing, thickness]"
 unit = "mm"
-value = [900, 10]
+value = [700, 10]
+
+[values.structure_suspension_pipe_section]
+description = "Section of the suspension pipes along the roof girders that the collecting system's hinges hang from (ADR-0026 slice 2)"
+value = "CHS42x3"
+
+[values.structure_suspension_pipe_offset_mm]
+description = "Centre of a suspension pipe from its portal's plane (through the web stiffeners' outer edges)"
+unit = "mm"
+value = 100
+
+[values.structure_suspension_pipe_height_mm]
+description = "Centre of the suspension pipes above the roof girders' underside"
+unit = "mm"
+value = 650
+
+[values.structure_suspension_pipe_end_gap_mm]
+description = "Gap between a suspension pipe's ends and the portal's columns"
+unit = "mm"
+value = 15
 
 [values.structure_foot_plate_thickness_mm]
 description = "Thickness of a column's foot plate (the column's footprint, on the casing's bottom level)"
@@ -484,3 +503,110 @@ value = 500
 description = "From the plates' top edge up to the roof's underside (room for the suspension beams)"
 unit = "mm"
 value = 1000
+
+# --- Collecting system suspension and bottom guides (ADR-0026 slice 2), following the form of the reference
+
+[values.collecting_end_inset_mm]
+description = "Inset of the end portals from the casing's ends (the primary structure's half portal width; checked by the interface)"
+unit = "mm"
+value = 110
+
+[values.collecting_hanger_offset_mm]
+description = "Hanger line (the suspension pipe the hinges hook) from its portal's plane, into the field"
+unit = "mm"
+value = 100
+
+[values.collecting_beam_section]
+description = "Section of the suspension beams (a channel along the gas flow, the plates bolted to its web)"
+value = "UPN160"
+
+[values.collecting_beam_overlap_mm]
+description = "Overlap of the plates' top edges with the suspension beams' webs (beam underside below the plates' top)"
+unit = "mm"
+value = 70
+
+[values.collecting_beam_tube_section]
+description = "Section of the tubes through the inner rows' beam ends that the hinges' lower hooks take"
+value = "CHS42x4"
+
+[values.collecting_beam_tube_length_mm]
+description = "Length of a beam end tube (across the row, through the beam's web)"
+unit = "mm"
+value = 100
+
+[values.collecting_beam_tube_height_mm]
+description = "Centre of the beam end tubes above the beams' underside"
+unit = "mm"
+value = 90
+
+[values.collecting_beam_tube_inset_mm]
+description = "Centre of a beam end tube from the beam's end"
+unit = "mm"
+value = 10
+
+[values.collecting_outer_beam_end_gap_mm]
+description = "From a hanger line to the end of an outer row's beam (the outer beams hang on their own end tubes)"
+unit = "mm"
+value = 120
+
+[values.collecting_outer_tube_section]
+description = "Section of the vertical tubes at the outer beams' ends"
+value = "CHS44x8"
+
+[values.collecting_outer_tube_length_mm]
+description = "Length of an outer beam's vertical end tube, down from the beam's top"
+unit = "mm"
+value = 60
+
+[values.collecting_hinge_bar_mm]
+description = "Hinge flat bar: [width, thickness]"
+unit = "mm"
+value = [70, 8]
+
+[values.collecting_hinge_inner_radius_mm]
+description = "Inner radius of a hinge's hooks (larger than the tube and the pipe they take)"
+unit = "mm"
+value = 24
+
+[values.collecting_hinge_centres_mm]
+description = "Centre distance of a hinge's hooks (beam end tube to suspension pipe)"
+unit = "mm"
+value = 230
+
+[values.collecting_hinge_tip_mm]
+description = "Straight tip of a hinge's hook after its bend"
+unit = "mm"
+value = 28
+
+[values.collecting_hinge_bend_deg]
+description = "Bend of a hinge's hooks"
+unit = "deg"
+value = 160
+
+[values.collecting_guide_tube_section]
+description = "Section of the horizontal guides' tubes under the plates"
+value = "CHS42x3"
+
+[values.collecting_guide_bar_section]
+description = "Section of the horizontal guides' flat bars, bolted to the plates' bottom edges"
+value = "FL80x6"
+
+[values.collecting_guide_overlap_mm]
+description = "Height the guide bar top extends above the plates' bottom edge (zero means flush)"
+unit = "mm"
+value = 60
+
+[values.collecting_guide_bar_top_above_tube_top_mm]
+description = "Vertical distance from a guide's tube top to the flat bar's top"
+unit = "mm"
+value = 80
+
+[values.collecting_guide_bar_inset_mm]
+description = "A guide's flat bar ends this far inside its plates' span"
+unit = "mm"
+value = 60
+
+[values.collecting_guide_tube_overhang_mm]
+description = "A guide's tube reaches this far beyond its plates' span"
+unit = "mm"
+value = 60

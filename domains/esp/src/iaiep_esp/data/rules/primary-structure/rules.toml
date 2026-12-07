@@ -5,7 +5,7 @@
 # Prototype draft rules following the form of the reference primary structure, not approved.
 schema_version = 1
 id = "esp.primary-structure"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Primary structure"
 description = "Portal positions, bracing bays, stays, diagonals and roof girders of the ESP's primary structure."
 source = "prototype draft rule (ADR-0025), following the reference primary structure's form; company rules open (E-02)"
@@ -74,6 +74,36 @@ description = "Web stiffener positions across a girder (from its middle): the fe
 output = "structure_girder_stiffener_y_mm"
 unit = "mm"
 expression = "linspace(-structure_clear_half_width_mm, structure_clear_half_width_mm, ceil(2 * structure_clear_half_width_mm / structure_girder_stiffeners_mm[0]) + 1)[1:-1]"
+
+[[rules]]
+id = "suspension-pipes"
+type = "equation"
+description = "Suspension pipes along the roof girders for the collecting system's hinges (ADR-0026 slice 2): on both sides of an inner girder, on the inner side of an end girder: [x, portal]."
+output = "structure_suspension_pipes_mm"
+unit = ""
+expression = "[[g[0][0] + g[1] * structure_suspension_pipe_offset_mm, g[0][1]] for g in grid(structure_portals_mm, [-1, 1]) if not (g[0] == structure_portals_mm[0] and g[1] < 0) and not (g[0] == structure_portals_mm[-1] and g[1] > 0)]"
+
+[[rules]]
+id = "suspension-level"
+type = "equation"
+description = "Centre of the suspension pipes above the casing's bottom."
+output = "structure_suspension_z_mm"
+unit = "mm"
+expression = "structure_girder_bottom_mm + structure_suspension_pipe_height_mm"
+
+[[rules]]
+id = "suspension-pipe-radius"
+type = "equation"
+description = "Outer radius of the suspension pipes (for the hinges hooking them)."
+output = "structure_suspension_pipe_radius_mm"
+unit = "mm"
+expression = "section(structure_suspension_pipe_section, 'depth_mm') / 2"
+
+[[rules]]
+id = "suspension-pipes-in-the-girder"
+type = "constraint"
+description = "The suspension pipes lie between the girder's flanges."
+expression = "structure_suspension_pipe_height_mm - structure_suspension_pipe_radius_mm > structure_girder_flanges_mm[1][1] and structure_suspension_pipe_height_mm + structure_suspension_pipe_radius_mm < structure_girder_depth_mm - structure_girder_flanges_mm[0][1]"
 
 [[rules]]
 id = "two-portals"

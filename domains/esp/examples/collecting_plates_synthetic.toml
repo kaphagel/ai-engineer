@@ -19,6 +19,67 @@ column_lines_mm = { value = [-3995, 0, 3995], unit = "mm", status = "specified",
 casing_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
 casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing bottom to the underside of the roof" }
 
+# Sections of the suspension and the bottom guides (synthetic catalogue values, not checked).
+[sections.UPN160]
+kind = "channel"
+designation = "UPN 160"
+standard = "EN 10279"
+material = "S235JR EN 10025-2"
+depth_mm = 160
+width_mm = 65
+web_thickness_mm = 7.5
+flange_thickness_mm = 10.5
+mass_per_m_kg = 18.8
+source = "synthetic: typical catalogue values, not checked"
+
+[sections.CHS42x4]
+kind = "tube"
+designation = "CHS 42.4x4"
+standard = "EN 10219-2"
+material = "S235JRH EN 10219-1"
+depth_mm = 42.4
+width_mm = 42.4
+web_thickness_mm = 4
+flange_thickness_mm = 4
+mass_per_m_kg = 3.79
+source = "synthetic: typical catalogue values, not checked"
+
+[sections.CHS44x8]
+kind = "tube"
+designation = "CHS 44.5x8"
+standard = "EN 10216-1"
+material = "P235TR1 EN 10216-1"
+depth_mm = 44.5
+width_mm = 44.5
+web_thickness_mm = 8
+flange_thickness_mm = 8
+mass_per_m_kg = 7.2
+source = "synthetic: typical catalogue values, not checked"
+
+[sections.CHS42x3]
+kind = "tube"
+designation = "CHS 42.4x3"
+standard = "EN 10219-2"
+material = "S235JRH EN 10219-1"
+depth_mm = 42.4
+width_mm = 42.4
+web_thickness_mm = 3
+flange_thickness_mm = 3
+mass_per_m_kg = 2.91
+source = "synthetic: typical catalogue values, not checked"
+
+[sections.FL80x6]
+kind = "flat_bar"
+designation = "FL 80x6"
+standard = "EN 10058"
+material = "S235JR EN 10025-2"
+depth_mm = 80
+width_mm = 6
+web_thickness_mm = 6
+flange_thickness_mm = 6
+mass_per_m_kg = 3.77
+source = "synthetic: typical catalogue values, not checked"
+
 [drawing]
 title = "ESP COLLECTING PLATES"
 supplementary_title_1 = "Synthetic example"

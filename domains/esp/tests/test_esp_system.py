@@ -315,3 +315,61 @@ def test_the_primary_structure_is_a_portal_inside_the_casing_at_every_column_lin
     assert len([p for p in plan.parts if p.role == "stay"]) == 3  # two bays: one inner level per portal
     diagonals = [box(p) for p in plan.parts if p.role == "diagonal"]
     assert len(diagonals) == 12 and min(max(abs(b[1]), abs(b[4])) for b in diagonals) > 120  # the V's legs apart
+
+
+def test_collecting_hinges_span_the_beam_tube_and_suspension_pipe_centres() -> None:
+    result = resolve_system(ESP)
+    collecting = result.subsystems["collecting"]
+    values = collecting.ekm.parameters
+    _, plan = plan_for(collecting.ekm, collecting.content)
+    specifications = values["collecting_hinges_mm"].value
+    hanger_values = values["collecting_hangers_mm"].value
+    row_values = values["collecting_rows_y_mm"].value
+    hinges = [part for part in plan.parts if part.role == "hinge"]
+    beam_tube_z = values["collecting_beam_tube_z_mm"].value
+    hanger_z = values["collecting_hanger_z_mm"].value
+
+    assert isinstance(specifications, list)
+    assert isinstance(hanger_values, list)
+    assert isinstance(row_values, list)
+    assert isinstance(beam_tube_z, (int, float))
+    assert isinstance(hanger_z, (int, float))
+    hanger_lines = {field: (start, end) for start, end, field in hanger_values}
+
+    assert len(hinges) == len(specifications) == (len(row_values[1:-1]) * len(hanger_lines) * 2)
+    for specification, hinge in zip(specifications, hinges, strict=True):
+        x, y, direction, field = specification
+        x0, y0, z0, x1, y1, z1 = box(hinge)
+        assert x0 <= x <= x1 and y0 <= y <= y1
+        assert x in hanger_lines[field]
+        assert direction in (-1, 1)
+        assert z0 < beam_tube_z < z1 and z0 < hanger_z < z1
+
+
+def test_the_structure_collecting_interface_rejects_a_different_hanger_level(tmp_path: Path) -> None:
+    def raise_suspension_pipe(data: dict[str, Any]) -> None:
+        structure = next(s for s in data["subsystems"] if s["id"] == "structure")
+        structure["drives"]["structure_suspension_pipe_height_mm"] = 660
+
+    result = resolve_system(variant(tmp_path, raise_suspension_pipe))
+    failures = [c for c in result.checks if c.failed and c.id.startswith("interface.structure-collecting.")]
+
+    assert len(failures) == 1
+    assert "collecting_hanger_z_mm" in failures[0].detail
+    assert "structure_suspension_z_mm" in failures[0].detail
+
+
+def test_the_collecting_guide_tube_offset_follows_the_reference_dimensions(tmp_path: Path) -> None:
+    def reference_guide(data: dict[str, Any]) -> None:
+        collecting = next(s for s in data["subsystems"] if s["id"] == "collecting")
+        collecting["drives"]["collecting_guide_overlap_mm"] = 0
+        collecting["drives"]["collecting_guide_bar_top_above_tube_top_mm"] = 55
+
+    result = resolve_system(variant(tmp_path, reference_guide))
+    collecting = result.subsystems["collecting"]
+    _, plan = plan_for(collecting.ekm, collecting.content)
+    bar = next(part for part in plan.parts if part.name == "GuideBar-1")
+    tube = next(part for part in plan.parts if part.name == "GuideTube-1")
+
+    assert box(bar)[5] == pytest.approx(collecting.ekm.parameters["collecting_bottom_mm"].value)
+    assert box(bar)[5] - box(tube)[5] == pytest.approx(55)

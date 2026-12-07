@@ -1,8 +1,8 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-07 (end of day), collecting system slice 2 **in progress, uncommitted** (see "Work in progress"); native file saved from the GUI also without drawings (fix `9757fbf`); collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-07, collecting system slice 2 implemented and validated; 208 unit/domain/worker tests and 3 integration tests pass. The tracked diff was reviewed for confidential reference values; local reference records remain ignored. The native file is saved from the GUI without drawings (fix `9757fbf`); collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All tests pass: 205 unit/domain/worker tests and 3 integration tests.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All CI checks pass: 208 unit/domain/worker tests and 3 integration tests.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
@@ -67,7 +67,7 @@ One-page summary; the session sections below have the details.
 
    Expected: 205 tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
 
-### Work in progress: collecting system slice 2 (uncommitted in the working tree)
+### Work in progress: collecting system slice 2 (implemented; validated, uncommitted)
 
 Started 7 Dec; `git status` shows the changed files. Built and checked on synthetic data, not yet finished:
 
@@ -80,22 +80,17 @@ Started 7 Dec; `git status` shows the changed files. Built and checked on synthe
   - synthetic sections in `collecting_plates_synthetic.toml` and `primary_structure_synthetic.toml`;
   - four more constraints in the `structure-collecting` interface of `esp_synthetic.toml`: end inset, hanger offset, hanger level, and hook radius larger than the pipe.
 - **Verified:**
-  - synthetic collecting system: 34 checks, 0 failed, about 12 s; the hinges' hooks sit on the beam tubes' and suspension pipes' centres;
-  - synthetic ESP: 117 system checks, 0 failed;
-  - 205 unit tests pass.
-
-  The only overlaps are reported as connection overlaps: hinge with beam and beam tube with beam (the real beam has a cut-out and a hole there). The full arrangement's connection overlaps were not yet inspected.
-- **To do, then commit:**
-  1. Reference values: measured from the DWG into the local, git-ignored record. The measurements and the list of names are in `data/reference/notes/collecting-slice2.md`, also git-ignored. Some values are marked "check".
-  2. Compare the masses per field with the parts list.
-  3. Inspect the arrangement's overlaps (hinges and pipes against the girder stiffeners).
-  4. Unit tests in `domains/esp/tests/test_esp_system.py`: hinge positions, and the interface failing when a hanger level differs.
-  5. ADR-0026: slice 2 decision, evidence and "Not yet" (hinge guides, shock bars and washers, stabilizers, bearing frame, rapping).
-  6. Run the integration tests, scan for confidential content, commit.
+  - synthetic collecting system: 34 checks, 0 failed; hinge hooks align with beam-tube and suspension-pipe centres;
+  - synthetic ESP: 117 system checks, 0 failed; no unclassified interference;
+  - local DWG-derived collecting reference: 34 checks, 0 failed; corrected primary-structure reference: 33 checks, 0 failed;
+  - 208 unit/domain/worker tests; Ruff, formatting and strict mypy pass;
+  - slice-2 mass comparison is recorded as percentages in ADR-0026 and the ignored local measurement note. Beam masses and the hanger level remain unconfirmed;
+  - arrangement overlaps were inspected. Hinge/beam joints and collecting supports at girder stiffeners are treated as connection overlaps; detailed cut-outs and welds remain open.
+- **Remaining before commit:** none. Integration tests passed; the tracked diff was reviewed for confidential dimensions, masses and drawing numbers. The local records and measurement note are git-ignored.
 
 ### Next work (in order)
 
-1. **Collecting system:** finish slice 2 (above). Later slices: stabilizers, bearing frame, hinge guides, shock bars, rapping and cross gas guides.
+1. **Collecting system:** slice 2 is implemented; confirm its beam-mass difference and hanger-level discrepancy with the engineering owner, then resolve the girder-stiffener connection details. Later slices: stabilizers, bearing frame, hinge guides, shock bars and washers, rapping, and cross-gas guides.
 2. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
 3. **Drawings** (ADR-0001 finding 22), when the 3D model is done: confirm the FreeCAD defect with a minimal case, then lighter drawings for repeated parts or a page export without the GUI.
 4. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.

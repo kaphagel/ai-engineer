@@ -56,6 +56,18 @@ flange_thickness_mm = 4
 mass_per_m_kg = 8.38
 source = "synthetic: typical catalogue values, not checked"
 
+[sections.CHS42x3]
+kind = "tube"
+designation = "CHS 42.4x3"
+standard = "EN 10219-2"
+material = "S235JRH EN 10219-1"
+depth_mm = 42.4
+width_mm = 42.4
+web_thickness_mm = 3
+flange_thickness_mm = 3
+mass_per_m_kg = 2.91
+source = "synthetic: typical catalogue values, not checked"
+
 [drawing]
 title = "ESP PRIMARY STRUCTURE"
 supplementary_title_1 = "Synthetic example"

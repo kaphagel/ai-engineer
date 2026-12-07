@@ -4,7 +4,7 @@
 # plates, web stiffeners on both sides); horizontal stays at the bay levels and a V of two diagonals in every bay. Each
 # portal is one sub-assembly. Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred.
 id = "esp.primary-structure"
-version = "0.1.0"
+version = "0.2.0"
 description = "ESP primary structure: braced portals with roof girders inside the casing"
 rule_packages = ["esp.primary-structure"]
 
@@ -107,6 +107,26 @@ thickness_mm = "=structure_girder_stiffeners_mm[1]"
 material = "=material"
 density_kg_m3 = "=material_density_kg_m3"
 description = "Roof girder stiffener"
+
+# Suspension pipes for the collecting system's hinges (ADR-0026 slice 2), along the girder through the stiffeners.
+[[elements]]
+id = "suspension_pipes"
+capability = "member"
+assembly = "{zone}"
+each = "structure_suspension_pipes_mm"
+sequence = 3
+
+[elements.args]
+section = "=structure_suspension_pipe_section"
+name = "SuspPipe-{i}"
+zone = "=item[1]"
+role = "suspension pipe"
+mark_prefix = "R"
+description = "Suspension pipe"
+origin = "=[item[0], -structure_clear_half_width_mm + structure_suspension_pipe_end_gap_mm, structure_suspension_z_mm]"
+x_axis = [0, 0, 1]
+y_axis = [1, 0, 0]
+length_mm = "=2 * (structure_clear_half_width_mm - structure_suspension_pipe_end_gap_mm)"
 
 [[elements]]
 id = "stays"

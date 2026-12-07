@@ -1,12 +1,15 @@
 # Rule package: collecting plates (ADR-0026): rows of profiled plates across the casing at the duct spacing, and in
 # every field (between two column lines) as many plates along the gas flow as fit at the plate pitch between the
-# inlet and outlet gaps. Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred in plan.
+# inlet and outlet gaps. Slice 2: the plates of a row and field hang from a suspension beam (a channel along the gas
+# flow, the plates bolted to its web), the inner rows' beams on hinges from the suspension pipes in the roof girders,
+# and are held at the bottom by a horizontal guide (a tube with a flat bar). Record frame: x along the gas flow, y
+# across, z = 0 at the casing's bottom, centred in plan; a plate's face lies on the +y side of its row's plane.
 # Prototype draft rules following the form of the reference collecting system, not approved.
 schema_version = 1
 id = "esp.collecting-plates"
-version = "0.1.0"
+version = "0.2.0"
 sub_assembly = "Collecting system"
-description = "Rows, fields and positions of the collecting plates."
+description = "Rows, fields and positions of the collecting plates, their suspension beams, hinges and bottom guides."
 source = "prototype draft rule (ADR-0026), following the reference collecting system's form; company rules open (E-02)"
 approved = false
 
@@ -69,3 +72,117 @@ id = "every-field-has-plates"
 type = "constraint"
 description = "Every field holds at least one plate, and there are at least two rows."
 expression = "min(collecting_plates_per_field) >= 1 and collecting_row_count >= 2"
+
+# --- Slice 2: suspension and bottom guides
+
+[[rules]]
+id = "plate-spans"
+type = "equation"
+description = "In every field the span of its plates along the gas flow: [first plate's inlet edge, last plate's outlet edge, field]."
+output = "collecting_plate_spans_mm"
+unit = ""
+expression = "[[column_lines_mm[f] + collecting_inlet_gap_mm, column_lines_mm[f] + collecting_inlet_gap_mm + collecting_plates_per_field[f] * collecting_plate_pitch_mm, 'Field-' + str(f + 1)] for f in range(len(column_lines_mm) - 1)]"
+
+[[rules]]
+id = "hanger-lines"
+type = "equation"
+description = "In every field the two hanger lines (the suspension pipes the hinges hook): the hanger offset inside the portal planes; the end portals stand the end inset inside the casing's ends: [inlet x, outlet x, field]."
+output = "collecting_hangers_mm"
+unit = ""
+expression = "[[column_lines_mm[f] + (collecting_end_inset_mm if f == 0 else 0) + collecting_hanger_offset_mm, column_lines_mm[f + 1] - (collecting_end_inset_mm if f == len(column_lines_mm) - 2 else 0) - collecting_hanger_offset_mm, 'Field-' + str(f + 1)] for f in range(len(column_lines_mm) - 1)]"
+
+[[rules]]
+id = "beam-bottom"
+type = "equation"
+description = "Underside of the suspension beams: the plates' top edges overlap the beams' webs by the beam overlap."
+output = "collecting_beam_bottom_mm"
+unit = "mm"
+expression = "collecting_bottom_mm + collecting_plate_length_mm - collecting_beam_overlap_mm"
+
+[[rules]]
+id = "beam-tube-level"
+type = "equation"
+description = "Centre of the tubes through the inner rows' beam ends (the hinges' lower hooks)."
+output = "collecting_beam_tube_z_mm"
+unit = "mm"
+expression = "collecting_beam_bottom_mm + collecting_beam_tube_height_mm"
+
+[[rules]]
+id = "hanger-level"
+type = "equation"
+description = "Centre of the suspension pipes the hinges hang from: a hinge's centre distance above the beam tubes."
+output = "collecting_hanger_z_mm"
+unit = "mm"
+expression = "collecting_beam_tube_z_mm + collecting_hinge_centres_mm"
+
+[[rules]]
+id = "beams"
+type = "equation"
+description = "A suspension beam for every inner row in every field, its end tubes on the hanger lines: [x of its inlet end, length, y of the row, field]."
+output = "collecting_beams_mm"
+unit = ""
+expression = "[[g[0][0] - collecting_beam_tube_inset_mm, g[0][1] - g[0][0] + 2 * collecting_beam_tube_inset_mm, g[1], g[0][2]] for g in grid(collecting_hangers_mm, collecting_rows_y_mm[1:-1])]"
+
+[[rules]]
+id = "outer-beams"
+type = "equation"
+description = "A suspension beam for both outer rows in every field, its ends the outer beam gap inside the hanger lines: [x of its inlet end, length, y of the row, field]."
+output = "collecting_outer_beams_mm"
+unit = ""
+expression = "[[g[0][0] + collecting_outer_beam_end_gap_mm, g[0][1] - g[0][0] - 2 * collecting_outer_beam_end_gap_mm, g[1], g[0][2]] for g in grid(collecting_hangers_mm, [collecting_rows_y_mm[0], collecting_rows_y_mm[-1]])]"
+
+[[rules]]
+id = "hinges"
+type = "equation"
+description = "A hinge at both ends of every inner row's beam, on the hanger line, its hooks opening into the field: [x, y of the row, +1 at the inlet end or -1 at the outlet end, field]."
+output = "collecting_hinges_mm"
+unit = ""
+expression = "[[g[0][0][g[1]], g[0][1], 1 - 2 * g[1], g[0][0][2]] for g in grid(grid(collecting_hangers_mm, collecting_rows_y_mm[1:-1]), [0, 1])]"
+
+[[rules]]
+id = "outer-beam-tubes"
+type = "equation"
+description = "A vertical tube at both ends of every outer beam, outside its channel: [x of the tube's centre, y of the row, field]."
+output = "collecting_outer_tubes_mm"
+unit = ""
+expression = "[[g[0][0] - section(collecting_outer_tube_section, 'depth_mm') / 2 if g[1] == 0 else g[0][0] + g[0][1] + section(collecting_outer_tube_section, 'depth_mm') / 2, g[0][2], g[0][3]] for g in grid(collecting_outer_beams_mm, [0, 1])]"
+
+[[rules]]
+id = "guides"
+type = "equation"
+description = "A horizontal guide under every row in every field, along its plates' span: [inlet edge, outlet edge, y of the row, field]."
+output = "collecting_guides_mm"
+unit = ""
+expression = "[[g[0][0], g[0][1], g[1], g[0][2]] for g in grid(collecting_plate_spans_mm, collecting_rows_y_mm)]"
+
+[[rules]]
+id = "guide-bar-bottom"
+type = "equation"
+description = "Underside of the guides' flat bars: their top edge the guide overlap above the plates' bottom edge."
+output = "collecting_guide_bar_bottom_mm"
+unit = "mm"
+expression = "collecting_bottom_mm + collecting_guide_overlap_mm - section(collecting_guide_bar_section, 'depth_mm')"
+
+[[rules]]
+id = "hinges-clear"
+type = "constraint"
+description = "A hinge's hooks clear the tube and the pipe it hooks, and its open side stays clear of the field's plates."
+expression = "collecting_hinge_inner_radius_mm > section(collecting_beam_tube_section, 'depth_mm') / 2 and min([s[0] - h[0] for s, h in zip(collecting_plate_spans_mm, collecting_hangers_mm)] + [h[1] - s[1] for s, h in zip(collecting_plate_spans_mm, collecting_hangers_mm)]) > collecting_hinge_inner_radius_mm + collecting_hinge_bar_mm[1]"
+
+[[rules]]
+id = "beam-tubes-in-the-web"
+type = "constraint"
+description = "The beam tubes pass through the beams' webs between the flanges."
+expression = "collecting_beam_tube_height_mm - section(collecting_beam_tube_section, 'depth_mm') / 2 > section(collecting_beam_section, 'flange_thickness_mm') and collecting_beam_tube_height_mm + section(collecting_beam_tube_section, 'depth_mm') / 2 < section(collecting_beam_section, 'depth_mm') - section(collecting_beam_section, 'flange_thickness_mm')"
+
+[[rules]]
+id = "plates-overlap-the-beams"
+type = "constraint"
+description = "The plates' top edges reach into the beams' webs; guide bars may be flush with the plate bottoms and sit above their tubes."
+expression = "collecting_beam_overlap_mm > 0 and collecting_beam_overlap_mm < section(collecting_beam_section, 'depth_mm') and collecting_guide_overlap_mm >= 0 and collecting_guide_overlap_mm < section(collecting_guide_bar_section, 'depth_mm')"
+
+[[rules]]
+id = "outer-beams-fit"
+type = "constraint"
+description = "The outer beams are longer than the plates' span they carry."
+expression = "min([b[1] for b in collecting_outer_beams_mm]) > max([s[1] - s[0] for s in collecting_plate_spans_mm])"
