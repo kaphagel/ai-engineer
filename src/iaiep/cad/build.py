@@ -13,7 +13,7 @@ from fnmatch import fnmatchcase
 from typing import Any, cast
 from uuid import UUID
 
-from iaiep.cad import folded, members, sheet
+from iaiep.cad import arguments, folded, members, sheet
 from iaiep.cad.placement import face_frame, place
 from iaiep.cad.plan import Assembly, BentPlate, BoughtIn, Cut, FoldedPlate, Hole, Plate, Profile, Region, Tube, Vec3
 from iaiep.cad.shell import Shell, Wall, inset_sections, rectangles, reflex_mitres, shell_from_sections
@@ -81,8 +81,13 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             if i is not None:
                 args = _numbered(args, i)
                 designation, assembly = _renumbered(designation, i), assembly.replace("{i}", str(i))
+            arguments.check(element.id, element.capability, args)
             try:
                 CAPABILITIES[element.capability](element, args, built, ctx)
+            except KeyError as exc:
+                raise ValueError(
+                    f"element {element.id}: capability {element.capability} needs the argument {exc.args[0]!r}"
+                ) from exc
             except ValueError as exc:
                 if str(exc).startswith(element.id):
                     raise

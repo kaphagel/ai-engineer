@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "Aspect": {
+      "enum": [
+        "function",
+        "product",
+        "location",
+        "type"
+      ],
+      "title": "Aspect",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Letter codes allowed per aspect, with their meaning.",
+  "properties": {
+    "codes": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Aspect"
+      },
+      "title": "Codes",
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$",
+      "title": "Id",
+      "type": "string"
+    },
+    "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "status",
+    "source",
+    "codes"
+  ],
+  "title": "Designation policy",
+  "type": "object"
+}

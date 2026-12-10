@@ -507,3 +507,33 @@ def test_a_record_replaces_a_pattern_joint_by_its_id_and_cannot_name_an_unknown_
     assert [j.kind for j in ekm.joints if j.id == "stiffeners"] == ["bolt"] and ekm.joints_complete
     with pytest.raises(ValueError, match="joint extra: no element or component 'nothing'"):
         content.compose({**data, "joints": [{**own, "id": "extra", "between": ["stiffeners", "nothing"]}]})
+
+
+def test_an_argument_a_capability_does_not_take_is_refused_with_the_nearest_one() -> None:
+    """ADR-0035: a key in the wrong place (here the pattern flag joints_complete under the bracing element's
+    arguments, as TOML puts a key after a table) or misspelt in a truss is refused, not ignored."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "hopper_synthetic.toml").read_text(encoding="utf-8"))
+    ekm, _ = derive(content.compose(data), content.packages)
+
+    def with_args(update: dict[str, Any]) -> Any:
+        return ekm.model_copy(
+            update={
+                "elements": [
+                    e.model_copy(update={"args": {**e.args, **update}}) if e.id == "bracing" else e
+                    for e in ekm.elements
+                ]
+            }
+        )
+
+    with pytest.raises(ValueError, match="capability spans takes no argument 'joints_complete'"):
+        build(with_args({"joints_complete": True}), content.library)
+    trusses = ekm.values()["bracing_trusses"]
+    assert isinstance(trusses, list)
+    truss = {**trusses[0], "end_plate_thicknes_mm": 10}
+    typo = r"trusses\[0\] takes no argument 'end_plate_thicknes_mm' \(did you mean 'end_plate_thickness_mm'"
+    with pytest.raises(ValueError, match=typo):
+        build(with_args({"trusses": [truss]}), content.library)
+    without = {k: v for k, v in trusses[0].items() if k != "depth_mm"}
+    with pytest.raises(ValueError, match="spans needs the argument 'depth_mm'"):
+        build(with_args({"trusses": [without]}), content.library)

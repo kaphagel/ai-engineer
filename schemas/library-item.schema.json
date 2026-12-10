@@ -1,0 +1,638 @@
+{
+  "$defs": {
+    "Box": {
+      "additionalProperties": false,
+      "properties": {
+        "depth_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Depth Mm",
+          "type": "number"
+        },
+        "height_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Height Mm",
+          "type": "number"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width_mm",
+        "height_mm",
+        "depth_mm"
+      ],
+      "title": "Box",
+      "type": "object"
+    },
+    "Envelope": {
+      "additionalProperties": false,
+      "description": "The product's bounding box outwards from the host's outer face (``depth_mm``); ``inner_depth_mm``: how far\na part of the opening's size hangs through it into the vessel (a roof door's frame), kept free of other parts.",
+      "properties": {
+        "depth_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Depth Mm",
+          "type": "number"
+        },
+        "height_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Height Mm",
+          "type": "number"
+        },
+        "inner_depth_mm": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inner Depth Mm",
+          "type": "number"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width_mm",
+        "height_mm",
+        "depth_mm"
+      ],
+      "title": "Envelope",
+      "type": "object"
+    },
+    "Flange": {
+      "additionalProperties": false,
+      "properties": {
+        "diameter_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Diameter Mm",
+          "type": "number"
+        },
+        "material": {
+          "minLength": 1,
+          "title": "Material",
+          "type": "string"
+        },
+        "thickness_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Thickness Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "diameter_mm",
+        "thickness_mm",
+        "material"
+      ],
+      "title": "Flange",
+      "type": "object"
+    },
+    "Instrument": {
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Connection"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "designation": {
+          "minLength": 1,
+          "title": "Designation",
+          "type": "string"
+        },
+        "diameter_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Diameter Mm",
+          "type": "number"
+        },
+        "housing_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Housing Diameter Mm"
+        },
+        "housing_length_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Housing Length Mm"
+        },
+        "length_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Length Mm",
+          "type": "number"
+        },
+        "mass_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Mass Kg",
+          "type": "number"
+        },
+        "rod_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rod Diameter Mm"
+        },
+        "rod_length_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rod Length Mm"
+        },
+        "rod_material": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rod Material"
+        },
+        "withdrawal_mm": {
+          "minimum": 0,
+          "title": "Withdrawal Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "description",
+        "designation",
+        "mass_kg",
+        "diameter_mm",
+        "length_mm",
+        "withdrawal_mm"
+      ],
+      "title": "Instrument",
+      "type": "object"
+    },
+    "NozzleItem": {
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "data_classification": {
+          "pattern": "^(public|internal|confidential|restricted)$",
+          "title": "Data Classification",
+          "type": "string"
+        },
+        "density_kg_m3": {
+          "exclusiveMinimum": 0,
+          "title": "Density Kg M3",
+          "type": "number"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "designation": {
+          "minLength": 1,
+          "title": "Designation",
+          "type": "string"
+        },
+        "flange": {
+          "$ref": "#/$defs/Flange"
+        },
+        "hole_clearance_mm": {
+          "minimum": 0,
+          "title": "Hole Clearance Mm",
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "instrument": {
+          "$ref": "#/$defs/Instrument"
+        },
+        "kind": {
+          "const": "nozzle_assembly",
+          "default": "nozzle_assembly",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mounting": {
+          "const": "nozzle",
+          "title": "Mounting",
+          "type": "string"
+        },
+        "pipe": {
+          "$ref": "#/$defs/Pipe"
+        },
+        "revision": {
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "shield": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shield"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "uuid": {
+          "format": "uuid",
+          "title": "Uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "uuid",
+        "id",
+        "revision",
+        "description",
+        "designation",
+        "data_classification",
+        "source",
+        "approved",
+        "mounting",
+        "density_kg_m3",
+        "hole_clearance_mm",
+        "pipe",
+        "flange",
+        "instrument"
+      ],
+      "title": "NozzleItem",
+      "type": "object"
+    },
+    "Pipe": {
+      "additionalProperties": false,
+      "properties": {
+        "designation": {
+          "minLength": 1,
+          "title": "Designation",
+          "type": "string"
+        },
+        "length_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Length Mm",
+          "type": "number"
+        },
+        "mass_per_m_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Mass Per M Kg",
+          "type": "number"
+        },
+        "material": {
+          "minLength": 1,
+          "title": "Material",
+          "type": "string"
+        },
+        "outer_diameter_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Outer Diameter Mm",
+          "type": "number"
+        },
+        "wall_thickness_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Wall Thickness Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "designation",
+        "material",
+        "outer_diameter_mm",
+        "wall_thickness_mm",
+        "length_mm",
+        "mass_per_m_kg"
+      ],
+      "title": "Pipe",
+      "type": "object"
+    },
+    "Rectangle": {
+      "additionalProperties": false,
+      "description": "Size on the host face: width along the face's horizontal axis, height up the face.",
+      "properties": {
+        "height_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Height Mm",
+          "type": "number"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width_mm",
+        "height_mm"
+      ],
+      "title": "Rectangle",
+      "type": "object"
+    },
+    "Shield": {
+      "additionalProperties": false,
+      "description": "Two flat legs meeting at a ridge parallel to the pipe axis, above it inside the vessel.",
+      "properties": {
+        "leg_width_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Leg Width Mm",
+          "type": "number"
+        },
+        "length_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Length Mm",
+          "type": "number"
+        },
+        "material": {
+          "minLength": 1,
+          "title": "Material",
+          "type": "string"
+        },
+        "opening_angle_deg": {
+          "exclusiveMaximum": 180,
+          "exclusiveMinimum": 0,
+          "title": "Opening Angle Deg",
+          "type": "number"
+        },
+        "ridge_above_axis_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Ridge Above Axis Mm",
+          "type": "number"
+        },
+        "thickness_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Thickness Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "ridge_above_axis_mm",
+        "leg_width_mm",
+        "length_mm",
+        "thickness_mm",
+        "opening_angle_deg",
+        "material"
+      ],
+      "title": "Shield",
+      "type": "object"
+    },
+    "SurfaceMountedItem": {
+      "additionalProperties": false,
+      "description": "A bought-in product shown as a rectangular envelope on a host face.",
+      "properties": {
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "data_classification": {
+          "pattern": "^(public|internal|confidential|restricted)$",
+          "title": "Data Classification",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "designation": {
+          "minLength": 1,
+          "title": "Designation",
+          "type": "string"
+        },
+        "envelope": {
+          "$ref": "#/$defs/Box"
+        },
+        "id": {
+          "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "standard_product",
+          "default": "standard_product",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mass_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Mass Kg",
+          "type": "number"
+        },
+        "mounting": {
+          "const": "surface",
+          "title": "Mounting",
+          "type": "string"
+        },
+        "revision": {
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "uuid": {
+          "format": "uuid",
+          "title": "Uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "uuid",
+        "id",
+        "revision",
+        "description",
+        "designation",
+        "data_classification",
+        "source",
+        "approved",
+        "mounting",
+        "mass_kg",
+        "envelope"
+      ],
+      "title": "SurfaceMountedItem",
+      "type": "object"
+    },
+    "WallOpeningItem": {
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "clearance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Box"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "data_classification": {
+          "pattern": "^(public|internal|confidential|restricted)$",
+          "title": "Data Classification",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "designation": {
+          "minLength": 1,
+          "title": "Designation",
+          "type": "string"
+        },
+        "envelope": {
+          "$ref": "#/$defs/Envelope"
+        },
+        "id": {
+          "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "standard_product",
+          "default": "standard_product",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mass_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Mass Kg",
+          "type": "number"
+        },
+        "mounting": {
+          "const": "wall_opening",
+          "title": "Mounting",
+          "type": "string"
+        },
+        "opening": {
+          "$ref": "#/$defs/Rectangle"
+        },
+        "revision": {
+          "minLength": 1,
+          "title": "Revision",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "uuid": {
+          "format": "uuid",
+          "title": "Uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "uuid",
+        "id",
+        "revision",
+        "description",
+        "designation",
+        "data_classification",
+        "source",
+        "approved",
+        "mounting",
+        "mass_kg",
+        "opening",
+        "envelope"
+      ],
+      "title": "WallOpeningItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "nozzle": "#/$defs/NozzleItem",
+      "surface": "#/$defs/SurfaceMountedItem",
+      "wall_opening": "#/$defs/WallOpeningItem"
+    },
+    "propertyName": "mounting"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SurfaceMountedItem"
+    },
+    {
+      "$ref": "#/$defs/WallOpeningItem"
+    },
+    {
+      "$ref": "#/$defs/NozzleItem"
+    }
+  ],
+  "title": "Component library item"
+}

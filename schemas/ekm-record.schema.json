@@ -1,0 +1,2169 @@
+{
+  "$defs": {
+    "AcceptanceSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputBinding"
+          },
+          "default": {},
+          "title": "Inputs",
+          "type": "object"
+        },
+        "rule_sets": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Rule Sets",
+          "type": "array"
+        },
+        "waivers": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Waiver"
+          },
+          "title": "Waivers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rule_sets"
+      ],
+      "title": "AcceptanceSpec",
+      "type": "object"
+    },
+    "Aspect": {
+      "enum": [
+        "function",
+        "product",
+        "location",
+        "type"
+      ],
+      "title": "Aspect",
+      "type": "string"
+    },
+    "AssemblySpec": {
+      "additionalProperties": false,
+      "description": "A sub-assembly made of other sub-assemblies (nesting, ADR-0015 amendment; ADR-0016 D-15). ``contains`` lists\npatterns (``*`` and ``?``, as for file names) matched against the IDs of the other sub-assemblies, including those\ndeclared before it; each match becomes its child. Elements may also name it in ``assembly`` to add parts of\ntheir own (for example connecting plates).",
+      "properties": {
+        "contains": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Contains",
+          "type": "array"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "contains"
+      ],
+      "title": "AssemblySpec",
+      "type": "object"
+    },
+    "BuildFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "x_axis": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "X Axis",
+          "type": "array"
+        },
+        "y_axis": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Y Axis",
+          "type": "array"
+        }
+      },
+      "required": [
+        "x_axis",
+        "y_axis"
+      ],
+      "title": "BuildFrame",
+      "type": "object"
+    },
+    "Component": {
+      "additionalProperties": false,
+      "description": "A library item placed in the design (v4 AD-10).",
+      "properties": {
+        "assembly": {
+          "description": "fabrication sub-assembly: a name, or {zone} for the plate the part stands on",
+          "minLength": 1,
+          "title": "Assembly",
+          "type": "string"
+        },
+        "designations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Aspect"
+          },
+          "title": "Designations",
+          "type": "object"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "item": {
+          "title": "Item",
+          "type": "string"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "selected",
+            "specified"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "uuid": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uuid"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When"
+        }
+      },
+      "required": [
+        "id",
+        "item",
+        "revision",
+        "assembly",
+        "placement",
+        "status",
+        "rationale"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "DetailSpec": {
+      "additionalProperties": false,
+      "description": "A detail view (ADR-0016 D-5): the circle of ``radius_mm`` around the model point ``centre`` (expression) of the\nmain view or section ``view`` (a section's ``id``), enlarged at ``scale`` (ISO 5455 denominator). ``each`` and\n``when`` as for dimensions.",
+      "properties": {
+        "centre": {
+          "title": "Centre",
+          "type": "string"
+        },
+        "each": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Each"
+        },
+        "radius_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Radius Mm",
+          "type": "number"
+        },
+        "scale": {
+          "title": "Scale",
+          "type": "integer"
+        },
+        "view": {
+          "minLength": 1,
+          "title": "View",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When"
+        }
+      },
+      "required": [
+        "view",
+        "centre",
+        "radius_mm",
+        "scale"
+      ],
+      "title": "DetailSpec",
+      "type": "object"
+    },
+    "DimensionSpec": {
+      "additionalProperties": false,
+      "description": "A dimension between two model points, written as expressions on the EKM values. With ``each`` (an\nexpression giving a list) it is repeated for every item; the variables ``i`` (from 1), ``item`` and\n``before`` (sum of the items before it) are then available, and ``name`` may contain ``{i}``.",
+      "properties": {
+        "a": {
+          "title": "A",
+          "type": "string"
+        },
+        "b": {
+          "title": "B",
+          "type": "string"
+        },
+        "each": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Each"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "DistanceX",
+            "DistanceY"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "row": {
+          "minimum": 0,
+          "title": "Row",
+          "type": "integer"
+        },
+        "side": {
+          "default": 1,
+          "enum": [
+            1,
+            -1
+          ],
+          "title": "Side",
+          "type": "integer"
+        },
+        "view": {
+          "enum": [
+            "front",
+            "top",
+            "side"
+          ],
+          "title": "View",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "view",
+        "a",
+        "b",
+        "expected",
+        "row"
+      ],
+      "title": "DimensionSpec",
+      "type": "object"
+    },
+    "DrawingLayout": {
+      "additionalProperties": false,
+      "description": "What the general arrangement shows (v4 \u00a79.1): views, critical dimensions, notes, sections and details, as\ndata.",
+      "properties": {
+        "details": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DetailSpec"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "dimensions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DimensionSpec"
+          },
+          "title": "Dimensions",
+          "type": "array"
+        },
+        "document_type": {
+          "default": "Weldment drawing",
+          "title": "Document Type",
+          "type": "string"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NoteSpec"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "sections": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SectionSpec"
+          },
+          "title": "Sections",
+          "type": "array"
+        },
+        "views": {
+          "default": [
+            {
+              "direction": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "name": "front",
+              "x_direction": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "direction": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "name": "top",
+              "x_direction": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "direction": [
+                -1.0,
+                0.0,
+                0.0
+              ],
+              "name": "side",
+              "x_direction": [
+                0.0,
+                -1.0,
+                0.0
+              ]
+            },
+            {
+              "direction": [
+                1.0,
+                -1.0,
+                1.0
+              ],
+              "name": "iso",
+              "x_direction": [
+                1.0,
+                1.0,
+                0.0
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/ViewSpec"
+          },
+          "title": "Views",
+          "type": "array"
+        }
+      },
+      "title": "DrawingLayout",
+      "type": "object"
+    },
+    "Element": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "bent_plate"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "anchor": {},
+                  "bends_deg": {},
+                  "density_kg_m3": {},
+                  "description": {},
+                  "holes": {},
+                  "inner_radius_mm": {},
+                  "k_factor": {},
+                  "legs_measured": {},
+                  "legs_mm": {},
+                  "length_mm": {},
+                  "material": {},
+                  "name": {},
+                  "origin": {},
+                  "role": {},
+                  "thickness_mm": {},
+                  "x_axis": {},
+                  "y_axis": {},
+                  "zone": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "column_stubs"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_description": {},
+                  "base_name": {},
+                  "base_plate_mm": {},
+                  "base_role": {},
+                  "cap_description": {},
+                  "cap_name": {},
+                  "cap_offset_mm": {},
+                  "cap_plate_mm": {},
+                  "cap_role": {},
+                  "density_kg_m3": {},
+                  "description": {},
+                  "grid_x": {},
+                  "grid_y": {},
+                  "host": {},
+                  "length_mm": {},
+                  "mark_prefix": {},
+                  "material": {},
+                  "name": {},
+                  "profile": {},
+                  "role": {},
+                  "top_level_mm": {},
+                  "zone_label": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "corner_members"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "corners": {},
+                  "description": {},
+                  "end_clearance_mm": {},
+                  "host": {},
+                  "mark_prefix": {},
+                  "name": {},
+                  "role": {},
+                  "section": {},
+                  "zone_label": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "edge_members"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {},
+                  "description": {},
+                  "extensions": {},
+                  "host": {},
+                  "mark_prefix": {},
+                  "name": {},
+                  "orientation": {},
+                  "profiles": {},
+                  "role": {},
+                  "splits": {},
+                  "zone_label": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "face_pattern"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {},
+                  "extend_over": {},
+                  "host": {},
+                  "interrupt_margin_mm": {},
+                  "layouts": {},
+                  "mark_prefix": {},
+                  "min_length_mm": {},
+                  "name": {},
+                  "role": {},
+                  "zone_label": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "flat_plate"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "density_kg_m3": {},
+                  "description": {},
+                  "material": {},
+                  "name": {},
+                  "origin": {},
+                  "outline_mm": {},
+                  "role": {},
+                  "thickness_mm": {},
+                  "x_axis": {},
+                  "y_axis": {},
+                  "zone": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "joint_strips"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "density_kg_m3": {},
+                  "description": {},
+                  "host": {},
+                  "lap_mm": {},
+                  "material": {},
+                  "name": {},
+                  "role": {},
+                  "thickness_mm": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "level_members"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "bend_profiles": {},
+                  "description": {},
+                  "end_clearance_mm": {},
+                  "host": {},
+                  "interrupt_margin_mm": {},
+                  "levels": {},
+                  "mark_prefix": {},
+                  "min_length_mm": {},
+                  "name": {},
+                  "profiles": {},
+                  "role": {},
+                  "zone_label": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "member"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {},
+                  "length_mm": {},
+                  "mark_prefix": {},
+                  "name": {},
+                  "notches": {},
+                  "orientation": {},
+                  "origin": {},
+                  "role": {},
+                  "section": {},
+                  "x_axis": {},
+                  "y_axis": {},
+                  "zone": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "openings"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "axis": {},
+                  "centre_mm": {},
+                  "diameter_mm": {},
+                  "length_axis": {},
+                  "segments": {},
+                  "size_mm": {},
+                  "targets": {},
+                  "through_mm": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "round_to_rectangle"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_centre_mm": {},
+                  "base_length_mm": {},
+                  "base_width_mm": {},
+                  "corner_members": {},
+                  "density_kg_m3": {},
+                  "description": {},
+                  "flange": {},
+                  "material": {},
+                  "name": {},
+                  "role": {},
+                  "seams": {},
+                  "seat": {},
+                  "segments_per_corner": {},
+                  "thickness_mm": {},
+                  "top_centre_mm": {},
+                  "top_diameter_mm": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "shell_from_sections"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "density_kg_m3": {},
+                  "description": {},
+                  "description_mixed": {},
+                  "divisions": {},
+                  "joint_gap_mm": {},
+                  "keep_out": {},
+                  "levels": {},
+                  "material": {},
+                  "mitre_with": {},
+                  "name_format": {},
+                  "role": {},
+                  "sections": {},
+                  "split_suffixes": {},
+                  "thickness_mm": {},
+                  "top_gap_mm": {},
+                  "walls": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "spans"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {},
+                  "density_kg_m3": {},
+                  "description": {},
+                  "direction": {},
+                  "end_labels": {},
+                  "end_plate_description": {},
+                  "end_plate_role": {},
+                  "host": {},
+                  "mark_prefix": {},
+                  "material": {},
+                  "plate_description": {},
+                  "plate_role": {},
+                  "role": {},
+                  "strut_name": {},
+                  "struts": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "division": {},
+                            "end_plate_mm": {},
+                            "level_offset_mm": {},
+                            "overhang_mm": {},
+                            "plate_projection_mm": {},
+                            "profile": {}
+                          },
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  },
+                  "truss_name": {},
+                  "trusses": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "depth_mm": {},
+                            "end_clearance_mm": {},
+                            "end_plate_below_mm": {},
+                            "end_plate_thickness_mm": {},
+                            "profile": {},
+                            "upper_below_top_mm": {},
+                            "web_end_inset_mm": {},
+                            "web_thickness_mm": {}
+                          },
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  },
+                  "zone": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "capability": {
+                "const": "wall_brackets"
+              }
+            },
+            "required": [
+              "capability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "additionalProperties": false,
+                "properties": {
+                  "columns": {},
+                  "density_kg_m3": {},
+                  "depth_mm": {},
+                  "description": {},
+                  "first_end": {},
+                  "half_width": {},
+                  "host": {},
+                  "keep_on_host": {},
+                  "layout": {},
+                  "material": {},
+                  "name": {},
+                  "plates": {},
+                  "role": {},
+                  "z_top_mm": {},
+                  "zone_roles": {}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "One part of the design built by a general capability (for example ``shell_from_sections``).",
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "title": "Args",
+          "type": "object"
+        },
+        "assembly": {
+          "description": "fabrication sub-assembly: a name, or {zone} for the plate the part stands on",
+          "minLength": 1,
+          "title": "Assembly",
+          "type": "string"
+        },
+        "assembly_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assembly Description"
+        },
+        "capability": {
+          "minLength": 1,
+          "title": "Capability",
+          "type": "string"
+        },
+        "designations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Aspect"
+          },
+          "title": "Designations",
+          "type": "object"
+        },
+        "each": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Each"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "sequence": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sequence"
+        },
+        "uuid": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uuid"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When"
+        }
+      },
+      "required": [
+        "id",
+        "capability",
+        "assembly",
+        "args"
+      ],
+      "title": "Element",
+      "type": "object"
+    },
+    "InputBinding": {
+      "additionalProperties": false,
+      "description": "Exactly one source: a geometry fact of a built part (``Part.fact``, for example ``Bracket.thickness_mm``), a\nrecord parameter, or a named simulation result.",
+      "properties": {
+        "geometry": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Geometry"
+        },
+        "parameter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameter"
+        },
+        "simulation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Simulation"
+        }
+      },
+      "title": "InputBinding",
+      "type": "object"
+    },
+    "Interface": {
+      "additionalProperties": false,
+      "description": "An interface between subsystems (ADR-0020): constraints on their values, written as expressions with the\nsubsystem ID as prefix (``hopper.top_length_outside_mm``) and the system's own values without one.",
+      "properties": {
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "between": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Between",
+          "type": "array"
+        },
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Constraints",
+          "type": "array"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "between",
+        "description",
+        "constraints",
+        "source"
+      ],
+      "title": "Interface",
+      "type": "object"
+    },
+    "JointSpec": {
+      "additionalProperties": false,
+      "description": "A declared joint (ADR-0034): every part of ``between[0]`` (an element or component, only its parts with role\n``roles[0]`` if given) is joined to a part of ``between[1]`` (role ``roles[1]``); both may name the same element.\n``host = \"zone\"``: the partner is the part the first part's zone names (a stiffener's own panel), not any part\nthat happens to touch. ``bears_on``: the first part rests on the second by gravity, not a rigid joint;\n``contact``: a deliberate contact that is not a joint (nothing is required of it). Shop or site welding follows\nfrom the sub-assemblies. ``source`` says where the joint is shown; the engineering owner approves it.",
+      "properties": {
+        "approved": {
+          "default": false,
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "between": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Between",
+          "type": "array"
+        },
+        "host": {
+          "default": "any",
+          "enum": [
+            "any",
+            "zone"
+          ],
+          "title": "Host",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "weld",
+            "bolt",
+            "bears_on",
+            "contact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "roles": {
+          "default": [
+            null,
+            null
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "title": "Roles",
+          "type": "array"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "between",
+        "kind",
+        "source"
+      ],
+      "title": "JointSpec",
+      "type": "object"
+    },
+    "NoteSpec": {
+      "additionalProperties": false,
+      "description": "A numbered note. ``text`` is a format string on the EKM values (for example ``{plate_thickness_mm:g}``);\n``each`` and ``when`` as for dimensions.",
+      "properties": {
+        "each": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Each"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "NoteSpec",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "package": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Package"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rationale"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "unit": {
+          "default": "",
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "Position of a component on a face of a part built by an element: (u, v) in the face's own coordinates\n(u horizontal, v up the face, origin at the lower-left corner of the plate outline, as in the flat\npattern) of the component's reference point. Expressions may use the plate's size, ``host.width_mm`` and\n``host.height_mm``, so that a position relative to the plate follows it when it is resized.",
+      "properties": {
+        "axis_tilt_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Axis Tilt Deg"
+        },
+        "element": {
+          "title": "Element",
+          "type": "string"
+        },
+        "face": {
+          "default": "outer",
+          "enum": [
+            "outer",
+            "inner"
+          ],
+          "title": "Face",
+          "type": "string"
+        },
+        "part": {
+          "title": "Part",
+          "type": "string"
+        },
+        "u_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "U Mm"
+        },
+        "v_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "V Mm"
+        }
+      },
+      "required": [
+        "element",
+        "part",
+        "u_mm",
+        "v_mm"
+      ],
+      "title": "Placement",
+      "type": "object"
+    },
+    "Relationship": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "kind": {
+          "enum": [
+            "derived_from",
+            "constrained_by",
+            "located_relative_to",
+            "interfaces_with",
+            "validated_by"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "source",
+        "target"
+      ],
+      "title": "Relationship",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": false,
+      "description": "A rolled section from a catalogue. The mass per metre is used for the BOM; the dimensions only shape the\n3D model (nominal, no root radii). A round bar is solid: its thicknesses are its radius, and may be left out. A\nflat bar stands on the plate: depth is its height, width its thickness (ADR-0023).",
+      "else": {
+        "required": [
+          "web_thickness_mm",
+          "flange_thickness_mm"
+        ]
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "round_bar"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "properties": {
+        "depth_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Depth Mm",
+          "type": "number"
+        },
+        "designation": {
+          "minLength": 1,
+          "title": "Designation",
+          "type": "string"
+        },
+        "flange_thickness_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Flange Thickness Mm",
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "channel",
+            "angle",
+            "h_section",
+            "tube",
+            "round_bar",
+            "flat_bar"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "mass_per_m_kg": {
+          "exclusiveMinimum": 0,
+          "title": "Mass Per M Kg",
+          "type": "number"
+        },
+        "material": {
+          "minLength": 1,
+          "title": "Material",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "standard": {
+          "minLength": 1,
+          "title": "Standard",
+          "type": "string"
+        },
+        "web_thickness_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Web Thickness Mm",
+          "type": "number"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Width Mm",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "designation",
+        "standard",
+        "material",
+        "depth_mm",
+        "width_mm",
+        "mass_per_m_kg",
+        "source"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "SectionSpec": {
+      "additionalProperties": false,
+      "description": "A section view (ADR-0016 D-5): the model cut by the plane through ``point`` (expression giving [x, y, z] in mm)\nwith the normal ``normal``, seen against the normal (the material on the side the normal points to is removed).\nThe cutting line is drawn on the main view ``view``, whose direction must be perpendicular to the normal. Its\nletter is given by the builder; ``scale`` is the ISO 5455 denominator (default: the main scale).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "normal": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Normal",
+          "type": "array"
+        },
+        "point": {
+          "title": "Point",
+          "type": "string"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scale"
+        },
+        "view": {
+          "enum": [
+            "front",
+            "top",
+            "side"
+          ],
+          "title": "View",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "When"
+        },
+        "x_direction": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "X Direction"
+        }
+      },
+      "required": [
+        "id",
+        "view",
+        "point",
+        "normal"
+      ],
+      "title": "SectionSpec",
+      "type": "object"
+    },
+    "Selection": {
+      "additionalProperties": false,
+      "description": "The record's values are one row of a catalogue: a design-basis table (ADR-0019, ADR-0031). Each named\nparameter must equal the row's value in its column, so a combination that is not in the catalogue is caught, and\na change can be suggested as another row.",
+      "properties": {
+        "columns": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "minProperties": 1,
+          "title": "Columns",
+          "type": "object"
+        },
+        "table": {
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+          "title": "Table",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "columns"
+      ],
+      "title": "Selection",
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "specified",
+        "derived",
+        "selected",
+        "assumed",
+        "unknown",
+        "not_applicable"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "Subsystem": {
+      "additionalProperties": false,
+      "description": "A subsystem of a system record (ADR-0020): another EKM record, named by its file relative to the system\nrecord. ``drives`` gives the values the system sets in it (a value, or ``=expression`` on the system's values);\nthey replace the subsystem record's own values of the same name. ``placement`` puts it into the system's frame\nfor the system's general arrangement (ADR-0022).",
+      "properties": {
+        "drives": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "Drives",
+          "type": "object"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "placement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubsystemPlacement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "record": {
+          "minLength": 1,
+          "title": "Record",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record"
+      ],
+      "title": "Subsystem",
+      "type": "object"
+    },
+    "SubsystemPlacement": {
+      "additionalProperties": false,
+      "description": "Where a subsystem's own frame lies in the system's frame (ADR-0022): its origin, and a rotation about the\nvertical axis. Values or ``=expressions`` on the system's values and the subsystems' final values\n(``hopper.height_mm``).",
+      "properties": {
+        "origin_mm": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "title": "Origin Mm"
+        },
+        "rotation_deg": {
+          "default": 0,
+          "title": "Rotation Deg"
+        }
+      },
+      "title": "SubsystemPlacement",
+      "type": "object"
+    },
+    "ViewSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Direction",
+          "type": "array"
+        },
+        "name": {
+          "enum": [
+            "front",
+            "top",
+            "side",
+            "iso"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "x_direction": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "X Direction",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "direction",
+        "x_direction"
+      ],
+      "title": "ViewSpec",
+      "type": "object"
+    },
+    "Waiver": {
+      "additionalProperties": false,
+      "description": "An approved departure from one rule (v4 \u00a711.2). It is recorded next to the verdict and never changes it.",
+      "properties": {
+        "approved_by": {
+          "minLength": 1,
+          "title": "Approved By",
+          "type": "string"
+        },
+        "design_revision": {
+          "minLength": 1,
+          "title": "Design Revision",
+          "type": "string"
+        },
+        "expires": {
+          "format": "date",
+          "title": "Expires",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "pattern": "^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "design_revision",
+        "approved_by",
+        "reason",
+        "expires"
+      ],
+      "title": "Waiver",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "acceptance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AcceptanceSpec"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "assemblies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AssemblySpec"
+      },
+      "title": "Assemblies",
+      "type": "array"
+    },
+    "based_on": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Based On"
+    },
+    "build_frame": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BuildFrame"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "components": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "title": "Components",
+      "type": "array"
+    },
+    "data_classification": {
+      "pattern": "^(public|internal|confidential|restricted)$",
+      "title": "Data Classification",
+      "type": "string"
+    },
+    "design_basis": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Design Basis",
+      "type": "array"
+    },
+    "designation_policy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Designation Policy"
+    },
+    "designations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "propertyNames": {
+        "$ref": "#/$defs/Aspect"
+      },
+      "title": "Designations",
+      "type": "object"
+    },
+    "domain": {
+      "title": "Domain",
+      "type": "string"
+    },
+    "drawing": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "title": "Drawing",
+      "type": "object"
+    },
+    "drawing_layout": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DrawingLayout"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "elements": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Element"
+      },
+      "title": "Elements",
+      "type": "array"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "interfaces": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Interface"
+      },
+      "title": "Interfaces",
+      "type": "array"
+    },
+    "joints": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/JointSpec"
+      },
+      "title": "Joints",
+      "type": "array"
+    },
+    "joints_complete": {
+      "default": false,
+      "title": "Joints Complete",
+      "type": "boolean"
+    },
+    "parameters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Parameter"
+      },
+      "title": "Parameters",
+      "type": "object"
+    },
+    "pattern": {
+      "description": "pattern ID the record is composed with",
+      "type": "string"
+    },
+    "project_basis": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Project Basis",
+      "type": "array"
+    },
+    "relationships": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Relationship"
+      },
+      "title": "Relationships",
+      "type": "array"
+    },
+    "rule_packages": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Rule Packages",
+      "type": "array"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "sections": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Section"
+      },
+      "default": {},
+      "title": "Sections",
+      "type": "object"
+    },
+    "selections": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Selection"
+      },
+      "title": "Selections",
+      "type": "array"
+    },
+    "subsystems": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Subsystem"
+      },
+      "title": "Subsystems",
+      "type": "array"
+    },
+    "uuid": {
+      "format": "uuid",
+      "title": "Uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "uuid",
+    "id",
+    "domain",
+    "data_classification",
+    "parameters"
+  ],
+  "title": "EKM record (a part, an assembly or a system; may name a pattern)",
+  "type": "object"
+}

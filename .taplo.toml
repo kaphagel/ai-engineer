@@ -1,0 +1,44 @@
+# Editor validation of the authored TOML files against their JSON Schemas (ADR-0035), for the VS Code extension
+# "Even Better TOML" (tamasfe.even-better-toml) and the taplo CLI. The schemas are generated:
+#   uv run python -m iaiep.schemas
+# The same globs are tested in tests/unit/test_schemas.py.
+
+[[rule]]
+include = ["domains/*/examples/*.toml"]
+exclude = ["domains/*/examples/hopper_sizing_synthetic.toml"]
+[rule.schema]
+path = "./schemas/ekm-record.schema.json"
+
+[[rule]]
+include = ["domains/*/src/*/data/patterns/*.toml"]
+[rule.schema]
+path = "./schemas/pattern.schema.json"
+
+[[rule]]
+include = ["domains/*/src/*/data/rules/*/rules.toml", "src/iaiep/data/rules/*/rules.toml"]
+[rule.schema]
+path = "./schemas/rule-package.schema.json"
+
+[[rule]]
+include = [
+  "domains/*/src/*/data/design-basis/*.toml",
+  "src/iaiep/data/design-basis/*.toml",
+  "domains/*/examples/design-basis/*.toml",
+]
+[rule.schema]
+path = "./schemas/design-basis.schema.json"
+
+[[rule]]
+include = ["domains/*/src/*/data/library/*.toml"]
+[rule.schema]
+path = "./schemas/library-item.schema.json"
+
+[[rule]]
+include = ["src/iaiep/data/acceptance/test-*.toml"]
+[rule.schema]
+path = "./schemas/acceptance-rule-set.schema.json"
+
+[[rule]]
+include = ["domains/*/src/*/data/designation-policies/*.toml"]
+[rule.schema]
+path = "./schemas/designation-policy.schema.json"

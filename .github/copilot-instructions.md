@@ -35,6 +35,12 @@ when it disagrees**, not one that only does what is asked.
 - No equipment-specific code: equipment is rules and data on general capabilities (ADR-0007).
 - A part of a system is changed only through its system; nothing approved is overwritten (ADR-0029 to ADR-0031).
 
+## Writing records, patterns and their files
+
+Follow `doc/authoring-standard.md` (ADR-0035): top-level keys before tables, every value named and sourced, only a
+capability's own arguments, joints with a source. Regenerate the schemas after changing a model or
+`src/iaiep/cad/arguments.py`: `uv run python -m iaiep.schemas`.
+
 ## Verify
 
 `uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; FreeCAD

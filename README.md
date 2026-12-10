@@ -146,6 +146,10 @@ uv run iaiep-change checkout 17b4236d-eaea-4904-b789-29081d293308 --out out/esp-
 uv run iaiep-system out/esp-checkout/system.json --out out/esp --build
 ```
 
+**Writing the files** ([ADR-0035](doc/adr/0035-authoring-standard.md)): records, patterns, rule packages and
+the other authored files follow [doc/authoring-standard.md](doc/authoring-standard.md); JSON Schemas in `schemas/`
+(editor validation with the *Even Better TOML* extension) and the build refuse arguments a capability does not take.
+
 **One body** ([ADR-0033](doc/adr/0033-connectivity-check.md)): every build checks that its parts are joined
 (`model.connected`); the system's arrangement fails a part that touches nothing (`arrangement.model.connected.*`),
 certain from the plan's convex hulls, exact from the CAD model. **Declared joints**

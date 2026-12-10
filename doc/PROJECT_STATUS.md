@@ -68,7 +68,7 @@ One-page summary; the session sections below have the details.
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected baseline: 292 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 89 checks without drawings, 0 failed, one body of 261 parts joined by declared joints (89 undeclared contacts, a warning), geometry signature `3c572b9d…` (was `355e7a2c…` before the joints of ADR-0033).
+   Expected baseline: 302 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 89 checks without drawings, 0 failed, one body of 261 parts joined by declared joints (89 undeclared contacts, a warning), geometry signature `3c572b9d…` (was `355e7a2c…` before the joints of ADR-0033).
 
 ### Completed: collecting system slice 2 (commit `88d6d0f`)
 
@@ -169,6 +169,12 @@ Evidence is local (`data/evaluation/hopper-dry-run-2026-12-10/`, never committed
   (`spans`, placements), checks `model.joint.*`, `model.joined`, `model.undeclared_contacts` (warning); worker
   template weldment 0.16.0 measures declared pairs in full. Hopper pattern 0.7.0: all joints pass in the CAD model,
   198 parts joined by declared joints; 33 contacts undeclared (questions in the markup template).
+
+### Session 2026-12-10: authoring standard (ADR-0035)
+
+- Capabilities declare their arguments; the build refuses unknown ones with the nearest name (the `joints_complete`
+  slip can no longer happen silently). JSON Schemas for the seven authored file kinds in `schemas/`, editor
+  validation via `.taplo.toml`, all 48 committed files valid. Guide: [authoring-standard.md](authoring-standard.md).
 
 ### Next work (in order)
 
