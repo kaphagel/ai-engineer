@@ -18,6 +18,7 @@ import re
 import tomllib
 import uuid
 from collections.abc import Callable, Mapping
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -317,6 +318,58 @@ class BuildFrame(_Model):
         return self
 
 
+# Acceptance against versioned rule sets (ADR-0028). The record pins the rule sets and binds every rule input to
+# where its value must come from; it never holds a value itself, so a measured input cannot be typed in.
+SOURCE_KINDS = ("geometry", "record", "simulation")
+type SourceKind = Literal["geometry", "record", "simulation"]
+
+
+class InputBinding(_Model):
+    """Exactly one source: a geometry fact of a built part (``Part.fact``, for example ``Bracket.thickness_mm``), a
+    record parameter, or a named simulation result."""
+
+    geometry: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]+\.[a-z0-9_]+$")
+    parameter: str | None = None
+    simulation: str | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> Self:
+        if sum(x is not None for x in (self.geometry, self.parameter, self.simulation)) != 1:
+            raise ValueError("an input binding names exactly one of geometry, parameter or simulation")
+        return self
+
+    @property
+    def kind(self) -> SourceKind:
+        if self.geometry is not None:
+            return "geometry"
+        return "record" if self.parameter is not None else "simulation"
+
+
+class Waiver(_Model):
+    """An approved departure from one rule (v4 §11.2). It is recorded next to the verdict and never changes it."""
+
+    rule: str = Field(pattern=r"^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")  # set@version/rule
+    design_revision: str = Field(min_length=1)  # until revisions exist: the design fingerprint it was approved for
+    approved_by: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    expires: date
+
+
+class Selection(_Model):
+    """The record's values are one row of a catalogue: a design-basis table (ADR-0019, ADR-0031). Each named
+    parameter must equal the row's value in its column, so a combination that is not in the catalogue is caught, and
+    a change can be suggested as another row."""
+
+    table: str = Field(pattern=NAME)
+    columns: dict[str, str] = Field(min_length=1)  # parameter -> column
+
+
+class AcceptanceSpec(_Model):
+    rule_sets: list[str] = Field(min_length=1)  # id@version (pinned) or id (its current version)
+    inputs: dict[str, InputBinding] = {}
+    waivers: list[Waiver] = []
+
+
 class EkmRecord(_Model):
     schema_version: int
     uuid: UUID  # persistent identity of the object (v4 §10.1)
@@ -343,6 +396,8 @@ class EkmRecord(_Model):
     # The elements are built in a local frame whose x and y axes (and origin) are given in the record's frame; the
     # built parts are turned into the record's frame (ADR-0023). For a shell whose axis is not vertical.
     build_frame: BuildFrame | None = None
+    acceptance: AcceptanceSpec | None = None  # rule sets the design is checked against (ADR-0028)
+    selections: list[Selection] = []  # catalogue rows the record's values are taken from (ADR-0031)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -456,8 +511,9 @@ class EkmRecord(_Model):
     def compose(cls, data: Mapping[str, Any], patterns: Mapping[str, "Pattern"] | None = None) -> "EkmRecord":
         """The record of ``data``. If it names a pattern, the pattern's elements, components, sub-assembly
         declarations and rule packages come before the record's own, its drawing layout applies unless the record has
-        one, and ``based_on`` records the pattern and its version. The composed record no longer names the pattern, so
-        it reloads without it."""
+        one, its parameters are the defaults of the record's (a record value of the same name wins), and ``based_on``
+        records the pattern and its version. The composed record no longer names the pattern, so it reloads without
+        it."""
         if PATTERN_KEY not in data:
             return cls.model_validate(data)
         name = data[PATTERN_KEY]
@@ -471,6 +527,11 @@ class EkmRecord(_Model):
         merged["components"] = [*p.components, *data.get("components", [])]
         merged["assemblies"] = [*p.assemblies, *data.get("assemblies", [])]
         merged["rule_packages"] = list(dict.fromkeys([*p.rule_packages, *data.get("rule_packages", [])]))
+        defaults = {
+            n: v.model_copy(update={"source": f"pattern {p.ref}: {v.source}"}) if v.source else v
+            for n, v in p.parameters.items()
+        }
+        merged["parameters"] = {**defaults, **data.get("parameters", {})}
         if merged.get("drawing_layout") is None:
             merged["drawing_layout"] = p.drawing_layout
         merged["based_on"] = p.ref
@@ -498,6 +559,9 @@ class Pattern(_Model):
     version: str = Field(pattern=VERSION)
     description: str = Field(min_length=1)
     rule_packages: list[str] = []
+    # Values of the pattern's own design (part geometry, construction allowances), named so that nothing is hidden in
+    # element arguments; a record that uses the pattern may give its own value of the same name (ADR-0032).
+    parameters: dict[str, Parameter] = {}
     elements: list[Element] = []
     components: list[Component] = []
     assemblies: list[AssemblySpec] = []

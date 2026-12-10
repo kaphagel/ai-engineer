@@ -1,0 +1,16 @@
+# EKM record (ADR-0008): the washers of the synthetic bracket joint (values only). SYNTHETIC: invented values.
+schema_version = 2
+uuid = "5a092538-73b3-4f2b-b5a7-23e0e456e5c8"
+id = "washers-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+inner_diameter_mm = { value = 10.5, unit = "mm", status = "specified", source = "synthetic: for M10" }
+washer_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
+
+# The washer is a row of the (synthetic) catalogue (ADR-0031).
+[[selections]]
+table = "synthetic_washers"
+columns = { inner_diameter_mm = "inner_diameter_mm", washer_thickness_mm = "thickness_mm" }

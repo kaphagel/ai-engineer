@@ -158,9 +158,9 @@ def test_a_moved_stiffener_a_wrong_plate_or_a_missing_part_fails(casing: tuple[E
 def test_unapproved_rules_and_assumed_inputs_are_never_a_plain_pass(casing: tuple[EkmRecord, Any, Plan]) -> None:
     ekm, evaluation, _ = casing
     results = {r.id: r for r in rule_checks(ekm, evaluation, find_packages(RULES))}
-    assert results["rule.door-sill-height@0.2.0"].status is CheckStatus.PASS_UNAPPROVED
-    assert results["design.assumed_values"].status is CheckStatus.PASS_UNAPPROVED  # the stiffener layouts
-    assert results["design.structural_sizing"].status is CheckStatus.PASS_UNAPPROVED
+    assert results["rule.door-sill-height@0.2.0"].unapproved
+    assert results["design.assumed_values"].unapproved  # the stiffener layouts
+    assert results["design.structural_sizing"].status is CheckStatus.NOT_RUN
     assert "NOT SIZED" in results["design.structural_sizing"].detail
 
     low = ekm.model_copy(
@@ -217,7 +217,7 @@ def test_every_part_uuid_must_be_listed_in_the_bom(casing: tuple[EkmRecord, Any,
 def test_designations_are_checked_against_the_draft_policy(casing: tuple[EkmRecord, Any, Plan]) -> None:
     ekm, _, _ = casing
     policies = find_policies(POLICIES)
-    assert designation_check(ekm, policies).status is CheckStatus.PASS_UNAPPROVED
+    assert designation_check(ekm, policies).unapproved
     unknown = ekm.model_copy(update={"designations": {"product": "-ZZ1"}})
     assert designation_check(unknown, policies).status is CheckStatus.FAIL
     assert designation_check(ekm, {}).status is CheckStatus.FAIL
@@ -525,3 +525,30 @@ def test_a_bent_plate_flat_pattern_needs_every_hole_and_bend_line(tmp_path: Path
     assert dxf(3, 2) == []
     assert dxf(2, 2) == ["dxf.P1"]  # a hole missing
     assert dxf(3, 1) == ["dxf.P1"]  # a bend line missing
+
+
+def test_a_design_value_written_as_a_number_is_found(casing: tuple[EkmRecord, Any, Plan]) -> None:
+    """ADR-0032: numbers are allowed only for construction bookkeeping, zero reference positions, and 0/1/2/0.5 or
+    list indices inside expressions."""
+    from iaiep.cad.checks import hidden_values, hidden_values_check
+
+    ekm, _, _ = casing
+    assert hidden_values(ekm) == [] and not hidden_values_check(ekm).failed
+    e = ekm.elements[0]
+    args = {
+        "x_axis": [1, 0, 0],
+        "walls": [{"edge": 2}],
+        "origin": [0, 0, 0],
+        "pick": "=lengths_mm[3] / 2",
+        "min_length_mm": 300,
+        "offset": [0, 5, 0],
+        "origin_shifted": "=width_mm + 50",
+    }
+    hidden = ekm.model_copy(update={"elements": [e.model_copy(update={"args": args}), *ekm.elements[1:]]})
+    found = hidden_values(hidden)
+    assert found == [
+        f"{e.id}:min_length_mm = 300",
+        f"{e.id}:offset = [0, 5, 0]",
+        f"{e.id}:origin_shifted: 50 in =width_mm + 50",
+    ]
+    assert hidden_values_check(hidden).failed

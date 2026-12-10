@@ -5,9 +5,16 @@
 # roof doors.
 # Record frame: x along the gas flow, y across, z = 0 at the roof plates' underside (the casing walls' top), centred.
 id = "esp.casing-roof"
-version = "0.2.0"
+version = "0.2.1"
 description = "Casing hot roof: stiffened plate panels with suspension openings and roof doors"
 rule_packages = ["esp.casing-roof"]
+
+
+# Design values of the pattern (ADR-0032): named, never numbers in the element arguments. A record using the
+# pattern may give its own value of the same name.
+[parameters]
+roof_suspension_opening_factor = { value = 4, status = "assumed", source = "construction allowance of the pattern: the suspension opening reaches this many plate thicknesses through; company value open (ADR-0032)" }
+roof_cutout_through_mm = { value = 100, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
 
 [[elements]]
 id = "panels"
@@ -120,7 +127,7 @@ each = "roof_suspensions_mm"
 [elements.args]
 targets = ["=item[2]"]
 centre_mm = "=[item[0], item[1], 0]"
-through_mm = 100
+through_mm = "=roof_cutout_through_mm"
 size_mm = "=[roof_frame_plate_mm - 2 * section(roof_frame_section, 'width_mm'), roof_frame_plate_mm - 2 * section(roof_frame_section, 'width_mm')]"
 
 [[elements]]
@@ -132,7 +139,7 @@ each = "roof_suspensions_mm"
 [elements.args]
 targets = ["FrameCover-{i}", "Support-{i}"]
 centre_mm = "=[item[0], item[1], plate_thickness_mm + section(roof_frame_section, 'depth_mm')]"
-through_mm = "=4 * (roof_frame_plate_thickness_mm + roof_support_plate_thickness_mm)"
+through_mm = "=roof_suspension_opening_factor * (roof_frame_plate_thickness_mm + roof_support_plate_thickness_mm)"
 diameter_mm = "=roof_suspension_opening_mm"
 
 # Lugs standing on the support plate at 45° to the axes, in the plane through the suspension's axis; slot upwards.

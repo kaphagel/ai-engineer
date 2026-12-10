@@ -35,7 +35,7 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     assert not [c for c in report["checks"] if c["status"] == "fail"]
     ids = {c["id"] for c in report["checks"]}
     assert {"key.valley_angle_deg", "rule.min-valley-angle@0.1.0.measured"} <= ids  # hopper verification ran
-    assert report["based_on"] == "esp.hopper-trough@0.5.0" and report["domain"]["key_values"]
+    assert report["based_on"] == "esp.hopper-trough@0.5.1" and report["domain"]["key_values"]
     assert {"P0000-HOP-0001.pdf", "hopper.step", "hopper.FCStd", "flat_P1.dxf"} <= set(report["files_sha256"])
     register = json.loads((out / "register.json").read_text())
     lower = register["drawings"][1]  # one drawing per scope; the bottom panels are nested in the lower part
@@ -84,7 +84,8 @@ def test_synthetic_screen_field_end_to_end(tmp_path: Path) -> None:
     assert checks["model.no_interference"]["status"] == "pass"
     assert "70 holes, 2 bend lines" in checks["dxf.P3"]["detail"]
     assert "8 openings or slots" in checks["dxf.P5"]["detail"]
-    assert checks["design.assumed_values"]["status"] == "pass_unapproved_criterion"  # the K-factor
+    assumed = checks["design.assumed_values"]  # the K-factor
+    assert (assumed["status"], assumed["criterion_approved"]) == ("pass", False)
     register = json.loads((out / "register.json").read_text())
     assert [(d["description"], d["quantity"]) for d in register["delivery_list"]] == [
         ("Baffle", 8),
@@ -93,3 +94,103 @@ def test_synthetic_screen_field_end_to_end(tmp_path: Path) -> None:
         ("Suspension plate", 1),
         ("Guide cross bar", 1),
     ]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
+def test_synthetic_bracket_is_built_and_checked_against_its_rule_sets(tmp_path: Path) -> None:
+    """ADR-0028: the FreeCAD solid matches the plan the geometry facts come from; strength stays inconclusive."""
+    out = tmp_path / "bracket"
+    assert main([str(EXAMPLE.parent / "bracket_synthetic.toml"), "--out", str(out)]) == 0
+    report = json.loads((out / "report.json").read_text())
+    checks = {c["id"]: c for c in report["checks"]}
+    assert checks["model.bracket"]["status"] == "pass" and "100.0 x 184.7 mm" in checks["dxf.P1"]["detail"]
+    assert all(checks[f"acceptance.TEST-GEO@2.0/GEO-0{i}"]["status"] == "pass" for i in range(1, 6))
+    assert checks["acceptance"]["status"] == "inconclusive"
+    assert report["acceptance"]["rule_sets"] == ["TEST-GEO@2.0", "TEST-STR@1.0"]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
+def test_a_bracket_change_is_rebuilt_by_freecad_before_it_is_approved(tmp_path: Path) -> None:
+    """ADR-0029: baseline and change are both built by the worker; the new revision records the new CAD files."""
+    import uuid
+
+    from iaiep import revisions as rv
+    from iaiep.acceptance import load_rule_sets
+    from iaiep.cad.change import cad_runner
+    from iaiep.org import Organisation
+    from iaiep_esp.content import esp_content
+
+    org = Organisation.load(Path(__file__).parents[2] / "config" / "organisation.toml")
+    data = tomllib.loads((EXAMPLE.parent / "bracket_synthetic.toml").read_text(encoding="utf-8"))
+    store, content, sets, cad = rv.RevisionStore(tmp_path), esp_content(), load_rule_sets(), cad_runner([])
+    first = rv.baseline(store, data, content, sets, "engineering_owner", org, cad)
+    change = rv.ChangeRequest(
+        schema_version=1,
+        id=uuid.uuid4(),
+        record=first.record,
+        expected_revision=1,
+        description="Plate 10 mm",
+        rationale="test",
+        proposed_by="intake_agent",
+        operations=[rv.Operation(op="set_parameter", target="plate_thickness_mm", value=10, unit="mm")],
+    )
+    proposal = rv.propose(store, change, content, sets, org, cad)
+    assert proposal.cad is not None and proposal.cad.ok and proposal.approvable
+    dxf = json.loads((store.change_dir(first.record, change.id) / "build" / "report.json").read_text())
+    assert "100.0 x 181.8 mm" in {c["id"]: c for c in dxf["checks"]}["dxf.P1"]["detail"]  # 164 + pi/2 x 11.3
+    second = rv.approve(store, change.id, "engineering_owner", org)
+    assert second.cad is not None and second.cad.files_sha256 != first.cad.files_sha256  # type: ignore[union-attr]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
+def test_a_connected_change_builds_every_part_with_geometry_before_approval(tmp_path: Path) -> None:
+    """ADR-0030: the complete M12 change set of the bracket assembly; FreeCAD builds the bracket and the plate."""
+    import uuid
+
+    from iaiep import revisions as rv
+    from iaiep.acceptance import load_rule_sets
+    from iaiep.cad.change import cad_runner, parse_set
+    from iaiep.cad.system import system_records
+    from iaiep.ekm.model import read_record
+    from iaiep.org import Organisation
+    from iaiep_esp.content import esp_content
+
+    system = EXAMPLE.parent / "bracket_assembly_synthetic.toml"
+    org = Organisation.load(Path(__file__).parents[2] / "config" / "organisation.toml")
+    store, content, sets, cad = rv.RevisionStore(tmp_path), esp_content(), load_rule_sets(), cad_runner([])
+    first = rv.baseline(
+        store, rv.bundle(read_record(system), system_records(system)), content, sets, "engineering_owner", org, cad
+    )
+    assert (
+        first.cad is not None
+        and first.cad.ok
+        and {k.split("/")[0] for k in first.cad.files_sha256} == {"bracket", "wall"}
+    )
+    sets_ = [
+        "bracket.hole_diameter_mm=13mm",
+        "screws.screw_diameter_mm=12mm",
+        "nuts.thread_diameter_mm=12mm",
+        "nuts.nut_height_mm=10mm",
+        "washers.inner_diameter_mm=13mm",
+        "washers.washer_thickness_mm=2.5mm",
+        "wall.hole_diameter_mm=13mm",
+        "screws.screw_length_mm=40mm",
+        "bracket.hole_u_mm=[28,72]mm",
+        "wall.hole_u_mm=[28,72]mm",
+    ]
+    change = rv.ChangeRequest(
+        schema_version=1,
+        id=uuid.uuid4(),
+        record=first.record,
+        expected_revision=1,
+        description="M12 joint",
+        rationale="test",
+        proposed_by="intake_agent",
+        operations=[parse_set(s) for s in sets_],
+    )
+    proposal = rv.propose(store, change, content, sets, org, cad)
+    assert proposal.cad is not None and proposal.cad.ok and proposal.approvable
+    assert rv.approve(store, change.id, "engineering_owner", org).number == 2

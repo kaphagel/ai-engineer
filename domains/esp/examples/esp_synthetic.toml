@@ -130,15 +130,18 @@ source = "following the reference: the columns stand inside the casing, the wall
 [[interfaces]]
 id = "structure-collecting"
 between = ["structure", "collecting"]
-description = "Primary structure to collecting system: the plates keep clear of the portals, the hinges hang on the girders' suspension pipes."
+description = "Primary structure to collecting system: the plates keep clear of the portals, the hinges hang on the girders' suspension pipes, the outer brackets bear on the columns."
 constraints = [
   "structure.column_lines_mm == collecting.column_lines_mm",
   "collecting.collecting_inlet_gap_mm > 2 * structure.structure_portal_half_width_mm",
   "collecting.collecting_outlet_gap_mm > 2 * structure.structure_portal_half_width_mm",
   "abs(collecting.collecting_end_inset_mm - structure.structure_portal_half_width_mm) <= interface_tolerance_mm",
   "abs(collecting.collecting_hanger_offset_mm - structure.structure_suspension_pipe_offset_mm) <= interface_tolerance_mm",
+  "abs(collecting.collecting_support_face_y_mm - structure.structure_clear_half_width_mm) <= interface_tolerance_mm",
+  "abs(collecting.collecting_support_half_width_mm - structure.structure_column_half_width_mm) <= interface_tolerance_mm",
   "abs(collecting.collecting_hanger_z_mm - structure.structure_suspension_z_mm) <= interface_tolerance_mm",
   "collecting.collecting_hinge_inner_radius_mm > structure.structure_suspension_pipe_radius_mm",
+  "abs(collecting.collecting_hanger_pipe_radius_mm - structure.structure_suspension_pipe_radius_mm) <= interface_tolerance_mm",
 ]
 source = "following the reference: the plates hang between the roof girders (ADR-0026); synthetic sizes"
 

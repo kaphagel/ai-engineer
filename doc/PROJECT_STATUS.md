@@ -1,14 +1,14 @@
 # IAIEP – Project status and handoff
 
-**Last updated:** 2026-12-07, collecting system slice 2 implemented and validated in commits `88d6d0f` and `d595388`; 208 unit/domain/worker tests and 3 integration tests pass. The tracked diff was reviewed for confidential reference values; local reference records remain ignored. The native file is saved from the GUI without drawings (fix `9757fbf`); collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; before: nozzles finished (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A; reference drawings are now also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
+**Last updated:** 2026-12-10, **one source of truth** ([ADR-0032](adr/0032-single-source-of-truth.md)): the revision store is authoritative (repository records are seeds; diverged copies are refused); every design value is named (45 hidden numbers moved, geometry unchanged on all 34 records incl. reference); `iaiep-change export` gives agents one resolved model of the whole ESP. Reference hopper rebuilt from the store to `355e7a2c…`. Before that: **connected changes made robust** ([ADR-0031](adr/0031-robust-connected-changes.md)): parts are changed only through their system; a part's own failing rule is traced to the values that could fix it (local sensitivity for geometry); catalogue selections from design-basis tables; suggested follow-on changes; proven on the synthetic ESP (7 subsystems, 742 parts). Before that: **connected changes and impact analysis** ([ADR-0030](adr/0030-connected-changes-and-impact.md)): a system record is revised with its parts; a change that breaks an interface or a part's own check is refused, and the report names the parts that must change and those further along the chain (synthetic bracket assembly, M10 → M12 in six steps). Before that: **workbench slice 2 built: revisions and change requests** ([ADR-0029](adr/0029-revisions-and-change-requests.md), `iaiep-change`): a baseline and every change are checked (and built by FreeCAD) on a working copy and approved only by a person with `approval.grant`; stale requests are refused, revisions are immutable and hash-verified. Earlier the same day: **workbench design adopted under v4 and slice 1 built** ([ADR-0028](adr/0028-workbench-design-and-acceptance.md)): one set of check verdicts (`pass`, `fail`, `inconclusive`, `not_applicable`, `not_run`; criterion approval and severity as separate fields), versioned acceptance rule sets with inputs bound to geometry, record or simulation, and a synthetic L-bracket as the first test part (29 checks, none failed; acceptance inconclusive until a simulation exists). Before that, 2026-12-09: discharge rapping drive assembly-envelope prototype implemented ([ADR-0027](adr/0027-discharge-rapping-drive.md)). The synthetic assembly passes 67 checks and the local reference assembly 64 checks, including drawings; neither has failed checks. The model covers the support frame, support bracket, major housing envelopes, shaft and tapered drive head; the reference build excludes the gear motor from supply. Geometry remains provisional, and the support-frame nominal-section mass difference (about 13%) is unresolved. Reference values stay in ignored local data. Earlier completed work: collecting plates (ADR-0026), **drawings off by default** (ADR-0001 finding 22); primary structure portals (ADR-0025 slice A); hot roof support frames and roof door (ADR-0024); Blender viewer spike; nozzles (ADR-0023), faster drawing export (ADR-0001 finding 21), casing hot roof slice A. Reference drawings are also read from their DWG files. Older updates: see the "Where we left off" sections below, newest first.
 **Current phase:** v4 Phase 1 – Organisational foundation (built, ADR-0014); **CAD drawing set brought forward from Phase 4** (product owner, 29 Nov); Phase 0 complete (ADR-0009 to ADR-0013)
-**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. All CI checks pass: 208 unit/domain/worker tests and 3 integration tests.
+**State:** The governing document is [IAIEP_System_Description_v4.0.md](IAIEP_System_Description_v4.0.md); spec v3.0 and the source docx are in `archive/`. The requirement-analysis runner and TSD importer stay frozen until Phase 3; the CAD pipeline is active. The default unit/domain/worker suite passes 279 tests; all 7 FreeCAD integration tests pass.
 
 To resume, open this repository in VS Code (Dev Container) and tell the coding agent:
 
-> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, `doc/adr/0024-casing-hot-roof.md`, `doc/adr/0025-primary-structure-portals.md` and `doc/adr/0026-collecting-plates.md`, then continue with "Next work" below.
+> Read `doc/PROJECT_STATUS.md` ("Resume here"), `doc/IAIEP_System_Description_v4.0.md` and `doc/adr/0023-nozzles-and-local-frames.md`, `doc/adr/0024-casing-hot-roof.md`, `doc/adr/0025-primary-structure-portals.md`, `doc/adr/0026-collecting-plates.md`, `doc/adr/0027-discharge-rapping-drive.md` `doc/adr/0028-workbench-design-and-acceptance.md` `doc/adr/0029-revisions-and-change-requests.md` `doc/adr/0030-connected-changes-and-impact.md` `doc/adr/0031-robust-connected-changes.md` and `doc/adr/0032-single-source-of-truth.md`, then continue with "Next work" below.
 
-## Resume here (2026-12-07)
+## Resume here (2026-12-10)
 
 One-page summary; the session sections below have the details.
 
@@ -24,6 +24,7 @@ One-page summary; the session sections below have the details.
   - **casing hot roof** (Sub1002-2, ADR-0024): plate panels in strips and sections, edge beams, cross channels, welded suspension support frames (channels, cover plate, support plate, lugs) over cut-outs, roof doors hanging through their openings;
   - **primary structure** (Sub1002-4, ADR-0025): a braced portal inside the casing at every column line (columns against the side walls, roof girder under the roof, stays, V diagonals); the column lines come from the ESP's fields;
   - **collecting plates** (Sub1019, ADR-0026): rows of profiled (bent) plates at the duct spacing in every field between the portals.
+  - **discharge rapping drive** (ADR-0027, assembly-envelope prototype): four generic angle members, support bracket, base flange, cylindrical housing envelopes, tapered head panels, shaft and support gussets. The local reference build omits the excluded motor; bearings, internal drive details, heating element and impact interface remain open.
 - **Drawings off by default** (product owner, 7 Dec; ADR-0001 finding 22): FreeCAD's GUI takes minutes for drawings of many repeated parts (a TechDraw GUI scaling limit, very likely a FreeCAD defect). Builds make the model, STEP, flat patterns, BOM and all model checks in seconds; `--drawings` makes the drawings; their checks are `not_run` otherwise. The GUI phase still re-saves the native file with the solids shown and a fitted camera (without it the `.FCStd` opened empty; fixed in `9757fbf`).
 - **Design basis** (ADR-0019): company standards as layered data (platform, ESP domain, company, project); 42 ESP values and the platform defaults, all assumed until the company gives its own. `iaiep-build --design-basis DIR` adds company files.
 - **ESP system record** (ADR-0020, ADR-0022): `domains/esp/examples/esp_synthetic.toml` drives the hopper, casing, both nozzles, the hot roof, the primary structure and the collecting plates (fields give the column lines), checks the interfaces `hopper-casing`, `inlet-casing`, `casing-roof`, `casing-structure`, `structure-collecting` and `casing-outlet`, places the subsystems and builds one model and the ESP general arrangement (P0000-ESP-0001):
@@ -31,11 +32,12 @@ One-page summary; the session sections below have the details.
 - **Drawing export** (ADR-0001 finding 21): the export reuses the views FreeCAD computes when it opens the model, checked against signatures from the headless phase; about 40 % faster, PDFs unchanged.
 - **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
 - **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
+- **One body** (ADR-0033): every build and every system change is checked for parts joined to nothing; the synthetic ESP (782 parts) and the reference hopper are one body in the CAD model.
 
 ### Before you start again
 
 1. **Check local commits before syncing.** Slice 2 is in `88d6d0f` and `d595388`; this handoff is newer than those commits. Confirm `git status --short` and compare `main` with `origin/main` before deciding whether to push or back up. Reference files remain ignored and must not be added.
-2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, outlet and inlet nozzles, casing hot roof, primary structure, **collecting plates**; company library items; the analysis note `notes/nozzle-analysis.md`) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
+2. **Confidential data** lives only on this machine, git-ignored: `doc/drawings/`, `doc/spec/`, `data/reference/` (records of the reference hopper, screen plate C, suspension plate B, outlet and inlet nozzles, casing hot roof, primary structure, collecting plates and **discharge rapping drive**; company library items; analysis notes) and `data/evaluation/`. Back them up separately. Never copy real values (dimensions, masses, drawing numbers) into committed files; state comparisons as percentages.
 3. **Reading reference drawings** (local only, outputs in `/tmp`, never committed): PDFs with `uv run --with pymupdf`
    (render, page text, parts lists); **DWG files too** (product owner, 6 Dec), converted to DXF with LibreDWG and read
    with ezdxf. The main views are at true scale in mm, so positions, hole centres and outlines are measured instead of
@@ -58,14 +60,14 @@ One-page summary; the session sections below have the details.
    ```bash
    export UV_LINK_MODE=copy
    uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
-   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.14.0
+   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.15.0
    uv run pytest -m integration          # about 12 minutes
    uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
    uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected: 208 unit/domain/worker tests and 3 integration tests pass; ESP 117 system checks, 0 failed; reference hopper 133 checks, 0 failed, geometry signature `355e7a2c…`; synthetic hopper `3e2bf42c…`.
+   Expected baseline: 288 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 64 checks without drawings, 0 failed, one body of 261 parts, geometry signature `2f3e4e4a…` (was `355e7a2c…` before the joints of ADR-0033).
 
 ### Completed: collecting system slice 2 (commit `88d6d0f`)
 
@@ -88,25 +90,88 @@ Implemented 7 Dec; commits `88d6d0f` and `d595388`. Built and checked on synthet
   - arrangement overlaps were inspected. Hinge/beam joints and collecting supports at girder stiffeners are treated as connection overlaps; detailed cut-outs and welds remain open.
 - Integration tests passed; the tracked diff was reviewed for confidential dimensions, masses and drawing numbers. The local records and measurement note are git-ignored.
 
-### Tomorrow (2026-12-08): recommended first session
+### Session 2026-12-09: discharge rapping drive assembly envelope
 
-1. **Resume cleanly:** check `git status --short` and `git log -2 --oneline`; start from commit `d595388`. Do not add or copy anything from `data/reference/` into tracked files.
-2. **Close or contain the two open checks:** if the engineering owner is available, review the beam-mass comparison and collecting-hinge/suspension-pipe level against the DWG and parts list. If not, leave both explicitly unconfirmed; do not tune catalogue values or geometry just to force a match.
-3. **Investigate girder-stiffener connections:** compare the already-inspected arrangement overlaps with the true-scale DWG geometry. For each, record locally whether it is an intentional weld/contact or needs a cut-out, hole, or revised position. Only implement detail supported by the drawing; keep uncertain geometry flagged.
-4. **Select the next collecting-system slice from the drawings:** inventory the remaining reference components and available evidence, then start with the first sufficiently defined item (stabilizers or bearing frame are candidates). Agree the slice boundary before changing rules/patterns; keep measured values in the ignored local records.
-5. **Validate the chosen change:** add a focused synthetic test, run the relevant ESP tests/build, and update ADR-0026 plus this handoff. Run the full CI/integration suite when the day's code changes warrant it.
+The product owner selected the discharge rapping drive roof assembly to explore before resuming the collecting-system plan. See [ADR-0027](adr/0027-discharge-rapping-drive.md).
+
+- **Built:** expanded `esp.rapping-drive` from the frame-only fragment to a data-driven 3D assembly envelope using generic member, flat-plate and shell capabilities. A reusable generic surface-mounted library item represents the synthetic-only gear-motor envelope.
+- **Scope boundary:** the reference build omits the gear motor and heating element excluded from supply. Internal drive details, bearings, exact housing joints, roof placement and hammer/anvil impact clearance remain open; the model is not for fabrication.
+- **Checks:** synthetic assembly 67 checks, 0 failed; local reference assembly 64 checks, 0 failed. Both generated drawing sets pass their view, PDF, and registration checks. The simplified geometry reports unclassified connection overlaps (not interferences); the joints still need detail. The support-frame nominal-section mass estimate remains about 13% above the component drawing's stated mass; section properties and corner details need review, not value fitting.
+- **Worker finding:** drawing extents previously omitted profiles and bought-in envelopes when flat plates existed; fixed generically and recorded as ADR-0001 finding 23.
+- **Validation:** 209 default tests passed; all 4 FreeCAD integration tests passed (the new rapping-drive drawing regression test was run separately). Ruff, formatting and strict mypy passed. The FreeCAD worker image was rebuilt.
+- **Output:** the local native model, STEP and six PDFs are in ignored `out/rapping-drive-reference/`; the synthetic record and surface-mounted motor placeholder use invented values only.
+- **Confidentiality:** the reference record remains under git-ignored `data/reference/`; only invented values appear in the tracked synthetic example.
+
+### Collecting-system plan (paused on 2026-12-09)
+
+When resuming the collecting system, continue from these still-open items:
+
+1. If the engineering owner is available, review the suspension-beam mass comparison and collecting-hinge/suspension-pipe level. Otherwise keep both explicitly unconfirmed; do not tune values or geometry to force a match.
+2. Compare the inspected girder-stiffener connection overlaps with the true-scale DWG; record locally whether each is intentional contact/welding or needs a supported cut-out, hole, or position change.
+3. Inventory the remaining reference components and evidence, then select a bounded slice (stabilizers or bearing frame are candidates). Keep measured values in ignored local records.
+4. Add a focused synthetic test, run the relevant ESP build and tests, then update ADR-0026 and this handoff. Run integration tests when warranted.
+
+### Session 2026-12-10: workbench design adopted, slice 1 (ADR-0028)
+
+- The product owner's *Mechanical Engineering AI Workbench* spec (v0.1, `doc/mechanical_ai_engineering_platform_spec.md`) is a design input under v4: change requests, revisions, semantic references, stale-drawing detection and simulation acceptance adopted; its stack, roadmap and CAD-IR as a separate schema not. CAD-IR maps onto the EKM record (ADR-0028 decision 2). Plain-language pages: [system-overview.md](system-overview.md) (reworked after a review: status colours, a meaning check of critical inputs, glossary) and [workbench-overview.md](workbench-overview.md).
+- `CheckStatus` is now `pass`, `fail`, `inconclusive`, `not_applicable`, `not_run`; `pass_unapproved_criterion` is gone (`criterion_approved` field), and checks have a severity. ESP walls without a load or with stiffeners outside the method's validity are now `inconclusive`.
+- Acceptance rule sets (`src/iaiep/acceptance.py`, fictional `TEST-GEO@1.0/2.0`, `TEST-STR@1.0` and their 9 cases in `src/iaiep/data/acceptance/`); geometry facts from the plan (`src/iaiep/cad/facts.py`); `iaiep-build --acceptance DIR` for rule sets kept outside the repository and the assistant's workspace.
+- Test part `domains/esp/examples/bracket_synthetic.toml`: flat pattern, volume and verdicts tested against hand calculations; the FreeCAD solid matches the plan, DXF 100 x 184.7 mm with 4 holes.
+
+- **Slice 2 (ADR-0029):** `src/iaiep/revisions.py` and `iaiep-change` (baseline, propose, approve, reject, history, checkout). File store until the Phase 2 EKM store; approval needs a human member with `approval.grant` in `config/organisation.toml` (the demo `engineering_owner`). On the bracket, 8 → 10 mm becomes revision 2 (flat pattern 181.8 mm, mass 1.15 → 1.42 kg); holes of 14 mm fail GEO-02 and cannot be approved.
+
+- **Connected changes (ADR-0030):** `src/iaiep/impact.py`; system records revised as bundles with their parts; `iaiep-change impact SYSTEM --set part.value=…` for what-ifs. Test assembly `bracket_assembly_synthetic.toml` (bracket, wall plate, screws, nuts, washers; six interfaces). Its three open points are resolved by ADR-0031 ("used in", cause tracing, suggestions with a synthetic fastener catalogue); accepted suggestions are stored as `selected` with their reason, never `specified` (ADR-0031 decision 6); still open: suggestions are a heuristic with fixed steps, no alternatives shown (a company rounding table would replace them), lists are not searched, fasteners have no geometry, one domain per system.
+
+### Session 2026-12-10: reference hopper dry run (go/no-go method, one case)
+
+Evidence is local (`data/evaluation/hopper-dry-run-2026-12-10/`, never committed); here only percentages.
+
+- **F-6 repeatability: met on this case.** Two builds with drawings gave identical records, plans, part identities,
+  geometry signature, BOM, verdicts and byte-identical PDFs; FCStd/STEP differ only in timestamps and FreeCAD's
+  internal IDs, which F-6 ignores. Consequence for ADR-0029: CAD file hashes are not reproducible; judge a rebuild by
+  the geometry signature and the PDFs.
+- **F-7:** no AI on this route; about 3 min compute per build with drawings.
+- **F-4:** manual baseline recorded before seeing results (local); the platform route was not measured (skipped).
+- **F-1:** prepared, not reviewed. Template [f1-drawing-review-checklist.md](f1-drawing-review-checklist.md); a local
+  copy pre-filled with the automatic findings. Reviewer to be chosen.
+- **Findings:** (1) the reference comparison reported the bracing as missing since the frames were numbered (exact
+  name match) — fixed (`on_panel`, with a test); bracing now within about 1 mm / 1 %. (2) Top-panel bracket plates:
+  1–2 plates fewer than the reference and −37 % mass on the end panel (that welded panel −13.5 %). (3) Drawing
+  coverage: 6 of 11 reference drawing kinds, 11 of 24 drawings; part drawings of column plates, plates, protective
+  covers, level stud and conveyor are not made. (4) The comparison never fails a check, which hid finding 1.
+
+- **Revision store (ADR-0032):** `store/` is now the authoritative design and is git-ignored: **back it up** like `data/reference/`. After `iaiep-change baseline`, build from `iaiep-change checkout`; the repository seed is refused. The confidential reference records were migrated locally (named values); no repository change.
+
+### Session 2026-12-10: the one-body check and the joints it found (ADR-0033)
+
+- Started from an engineering manager's remark, "Truss-1-upper is not connected to the hopper wall". No check could
+  answer it. Now `model.connected` / `arrangement.model.connected.*`: convex-hull gaps from the plan (certain, a lower
+  bound, so the plan alone can only fail) and exact distances in the worker (the only route to a pass).
+- It found 20 separate bodies in the synthetic ESP. The product owner chose to model the joints, following the
+  reference drawings: truss end plates (from a GA detail), gussets on the portal diagonals, cover strips on the outlet
+  nozzle's panel joints (new capability `joint_strips`), seat brackets under the outer collecting rows' tubes
+  (interface-checked column values), hinges seated on their pipes, and the level probe's rod hung from the instrument.
+- A change that keeps every interface equation true but moves the suspension pipes off the girder stiffeners is no
+  longer "closed" (test). Two scenario tests now use 90 mm instead of 150 mm for that reason.
+- **Open finding (reference, local):** the truss end plates count under "bracing plates" (+40 % plates, +56 % mass against
+  the reference item), while the reference's top side panels have about 6 % more bracket plates (+10 % mass). The real
+  plates are probably on the top side panel's drawing, and their thickness is assumed. A person or the DWG should
+  settle which drawing owns them and their size.
 
 ### Next work (in order)
 
-1. **Collecting system:** follow the 8 Dec sequence above. Remaining slices include stabilizers, bearing frame, hinge guides, shock bars and washers, rapping, and cross-gas guides.
-2. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
-3. **Drawings** (ADR-0001 finding 22), when the 3D model is done: confirm the FreeCAD defect with a minimal case, then lighter drawings for repeated parts or a page export without the GUI.
-4. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.
-5. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
-6. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
-7. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
-8. **Structure:** dust load on hopper walls, a plate method, sizing (ADR-0021 "Not yet").
-9. Earlier open items: the detail views remain the slowest part of a drawing (ADR-0001 finding 21); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
+0. **Declared joints** (ADR-0033 limits): which part is welded or bolted to which, so "touching" is no longer taken for "joined". This changes the data model, so it needs a chief-engineer review first. Also trace gaps between subsystems.
+0. **Workbench slice 3** (ADR-0028 decision 7): a CalculiX worker; a cantilever benchmark against the hand formula first, then simulation evidence (tied to the revision's design fingerprint) for TEST-STR on the bracket. Questions for it: mesh generation route (FreeCAD FEM with Gmsh or Netgen, or Gmsh directly), the load case and supports of the bracket (synthetic), and the benchmark tolerances.
+1. **Discharge rapping drive:** continue from ADR-0027 by replacing assumed envelopes with verified component geometry, modelling bearings and the drive arrangement, and checking placement relative to the hot roof and hammer/anvil. Resolve the support-frame corner joints; keep uncertain interfaces explicitly open.
+2. **Collecting system (paused):** resume the plan above when the rapping-drive slice is sufficiently scoped. Remaining slices include stabilizers, bearing frame, hinge guides, shock bars and washers, rapping, and cross-gas guides.
+3. **Next subsystems on the roof** (ADR-0024 "Not yet"): the insulator housings on the support frames (Sub1002-3), the outer roof (Sub1042-2) and the penthouse (Sub1063); the frames nested in their panels.
+4. **Drawings** (ADR-0001 finding 22), when the 3D model is done: confirm the FreeCAD defect with a minimal case, then lighter drawings for repeated parts or a page export without the GUI.
+5. **Primary structure** (ADR-0025 "Not yet"): slice B, the end portals' gable panels; slice C, the connections that waited for the columns (below) and the bearing of a later collecting suspension (Sub1019) on the roof girders.
+6. **Support structure interface:** the plates connecting both nozzles to the ESP columns (about a quarter of the reference inlet nozzle's mass, most of the outlet's 15 % gap) and the roof's column cover plates need the columns (primary structure Sub1002-4 / support structure Sub1058).
+7. **Nozzle remainders** (ADR-0023 "Not yet"): the transition's splitter vanes and gussets, the heaviest joint sections of the reference chamber; why the reference transition's flat pattern is larger than its overall sizes give.
+8. **ESP:** repeated subsystems (a hopper per field), item marks on the GA (the casing shows as A12, ADR-0022), no duplicate flat patterns in the arrangement, nested designations, the overall height including the inlet transition on the GA.
+9. **Structure:** dust load on hopper walls, a plate method, sizing (ADR-0021 "Not yet").
+10. Earlier open items: the detail views remain the slowest part of a drawing (ADR-0001 finding 21); the next design-basis rows (thickness and spacing tables, library size families, G-2); the MCP try-out and the engineering-manager decision.
 
 ### Decisions and inputs waiting for people
 
@@ -116,7 +181,8 @@ Implemented 7 Dec; commits `88d6d0f` and `d595388`. Built and checked on synthet
 2. **Engineering manager:** fork VS Code, or extensions on stock VS Code plus a backend service (recommendation of 1 Dec below)?
 3. The relationship model may map onto SysML v2 and AP242 (notes of 1 Dec below): yes or no.
 4. Still open from earlier: the valid reference revision of the hopper; the level instrument's datasheet values; the actions in section 3 ("Product owner actions").
-5. For the inlet nozzle: whether the company's typical projects take the gas in from above (as the reference) or also from the side; whether the inlet gas distribution screens are placed in the inlet chamber now or later.
+5. Whether an inconclusive overall acceptance should give `iaiep-build` its own exit code (today 0, the inconclusive checks printed; ADR-0028 "Open").
+6. For the inlet nozzle: whether the company's typical projects take the gas in from above (as the reference) or also from the side; whether the inlet gas distribution screens are placed in the inlet chamber now or later.
 
 **Engineering owner (E-02, E-03):** not involved at this stage (product owner, 4 Dec). Every answer has a place in the **design basis** (ADR-0019) and is given later as a company design-basis file, without code or record changes; until then the defaults apply, all assumed and reported:
 

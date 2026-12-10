@@ -4,6 +4,7 @@ Informational: it lists differences for the engineering owner's review. It does 
 a difference is acceptable. Reference data is confidential (D-15) and is never committed.
 """
 
+import re
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ class _Model(BaseModel):
 class ReferencePlate(_Model):
     description: str
     drawing: str
-    panel: str  # generated panel to compare with, for example "SideLeft-T2"
+    panel: str  # generated panel to compare with, for example "SideLeft-T2" (see ``on_panel``)
     size_mm: tuple[float, float]  # (width, height) as on the reference part drawing
     mass_kg: float | None = None
 
@@ -133,6 +134,13 @@ def compare(
     return rows
 
 
+def on_panel(generated: str, reference: str) -> bool:
+    """Whether a generated part's panel is the reference's: the same name, or a numbered member of a reference group
+    (the reference "Bracing" covers the generated frames "Bracing-1" and "Bracing-2"; ADR-0015 numbers repeated
+    sub-assemblies)."""
+    return generated == reference or re.fullmatch(rf"{re.escape(reference)}-\d+", generated) is not None
+
+
 def _part_masses(result: dict[str, Any]) -> dict[str, float]:
     return {part: item["unit_mass_kg"] for item in result["bom"] for part in item.get("parts", [])}
 
@@ -142,7 +150,7 @@ def _profiles(reference: Reference, result: dict[str, Any]) -> list[Difference]:
     masses = _part_masses(result)
     rows = []
     for ref in reference.profiles:
-        found = [n for n, p in measured.items() if p["panel"] == ref.panel and p["profile"] == ref.profile]
+        found = [n for n, p in measured.items() if on_panel(p["panel"], ref.panel) and p["profile"] == ref.profile]
         item = f"{ref.description} ({ref.drawing})"
         expected = f"{ref.quantity} x {ref.profile} L={ref.length_mm:g}, {ref.mass_kg:g} kg"
         if not found:
@@ -179,7 +187,7 @@ def _fittings(reference: Reference, result: dict[str, Any]) -> list[Difference]:
     masses = _part_masses(result)
     rows = []
     for ref in reference.fittings:
-        found = [n for n, f in measured.items() if f["panel"] == ref.panel and f["kind"] == ref.kind]
+        found = [n for n, f in measured.items() if on_panel(f["panel"], ref.panel) and f["kind"] == ref.kind]
         item = f"{ref.description} ({ref.drawing})"
         size = "x".join(f"{v:g}" for v in ref.size_mm) if ref.size_mm else "plates"
         expected = f"{ref.quantity} {size}, {ref.mass_kg:g} kg"

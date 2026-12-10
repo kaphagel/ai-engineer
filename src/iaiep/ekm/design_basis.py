@@ -176,3 +176,28 @@ def _names_used(ekm: EkmRecord, packages: Mapping[str, RulePackage]) -> set[str]
             rules = [r for r in packages[p].rules if r.output is None or r.output not in ekm.parameters]
             texts += [json.dumps(r.model_dump(mode="json")) for r in rules]
     return {n for t in texts for n in re.findall(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", t)}
+
+
+def table(bases: Mapping[str, DesignBasis], ekm: EkmRecord, name: str) -> tuple[list[str], list[list[Any]], bool]:
+    """The columns and rows of the design-basis table ``name`` in effect for the record, and whether the table is
+    specified (rather than assumed)."""
+    found = resolve(in_effect(bases, ekm.project_basis)).get(name)
+    if found is None or found[0].columns is None or not isinstance(found[0].value, list):
+        raise ValueError(f"no design-basis table {name!r}")
+    value = found[0]
+    rows = value.value if isinstance(value.value, list) else []
+    return list(value.columns or []), [list(r) for r in rows], value.status is Status.SPECIFIED
+
+
+def matching_row(columns: list[str], rows: list[list[Any]], values: Mapping[str, Any]) -> list[Any] | None:
+    """The row whose columns equal ``values`` (column -> value; numbers within 1e-9), if any."""
+    for row in rows:
+        if all(_same(row[columns.index(c)], v) for c, v in values.items()):
+            return row
+    return None
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        return abs(float(a) - float(b)) <= 1e-9 * (1 + abs(float(a)))
+    return bool(a == b)

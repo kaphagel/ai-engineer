@@ -16,6 +16,7 @@ data_classification = "public"
 pattern = "esp.inlet-nozzle"
 
 [parameters]
+inlet_door_height_mm = { value = 3300, unit = "mm", status = "specified", source = "synthetic: door centre height on the flare" }
 # The opening is the casing's inside end; inside an ESP the ESP drives it (ADR-0020).
 opening_width_mm = { value = 3790, unit = "mm", status = "specified", source = "synthetic: casing inside width" }
 opening_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic: casing wall height" }
@@ -70,7 +71,7 @@ revision = "A"
 assembly = "FlareLeft"
 status = "selected"
 rationale = "synthetic: access to the inlet chamber"
-placement = { element = "chamber", part = "FlareLeft", u_mm = "=host.width_mm / 2", v_mm = 3300 }
+placement = { element = "chamber", part = "FlareLeft", u_mm = "=host.width_mm / 2", v_mm = "=inlet_door_height_mm" }
 
 [drawing]
 title = "ESP INLET NOZZLE"

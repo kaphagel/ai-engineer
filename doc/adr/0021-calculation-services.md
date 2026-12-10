@@ -21,10 +21,10 @@ Two findings shaped the decision:
 3. **First service `iaiep.stiffener-bending@0.1.0`:** a wall stiffener with its attached plate as a simply supported beam over its length, loaded by pressure x tributary width; attached plate width = effective-width factor x plate thickness, at most the tributary width; stress at the extreme fibre, utilisation = stress x partial factor / yield strength; deflection 5qL^4/384EI. Valid for elastic small deflections and a span of at least 5 x depth; the free flange is assumed laterally stable; openings beside a stiffener are ignored (conservative); the plate between stiffeners is not checked.
 4. **Check `structure.stiffeners`** on the built plan, for every record: each profile with role `stiffener` on the plate its zone names; the tributary width is half the clear distance to the neighbouring stiffener line or plate edge on each side; span = the stiffener's length. Results:
    - no stiffeners: pass;
-   - no load in the record: `pass_unapproved_criterion`, **NOT CHECKED** (never a plain pass);
+   - no load in the record: `pass_unapproved_criterion`, **NOT CHECKED** (never a plain pass; since ADR-0028 `inconclusive`);
    - a material without a yield strength in the design basis: fail (cannot check);
    - any utilisation above 1: fail, with the worst stiffeners;
-   - otherwise `pass_unapproved_criterion` (method and factors not approved), with the governing stiffener, and stiffeners outside the method's validity listed as NOT CHECKED.
+   - otherwise `pass_unapproved_criterion` (method and factors not approved), with the governing stiffener, and stiffeners outside the method's validity listed as NOT CHECKED (since ADR-0028: `pass` with `criterion_approved = false`, or `inconclusive` when a stiffener is outside the validity).
 
    `report.md` gets a section with the method, the load and the design-basis values used, and the governing stiffener per panel; `report.json` has every stiffener.
 5. **Data:**

@@ -19,9 +19,10 @@ Exit code: 0 all checks passed, 1 a check or a subsystem build failed, 2 the sys
 """
 
 import argparse
+import copy
 import json
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,6 +33,8 @@ from pydantic import ValidationError
 from iaiep.cad import cli as build_cli
 from iaiep.cad.arrangement import arrangement_plan
 from iaiep.cad.checks import designation_check, run_checks
+from iaiep.cad.connectivity import CHECK as CONNECTED
+from iaiep.cad.connectivity import JointGap, PlanGeometry, connectivity_checks, worker_request
 from iaiep.cad.plan import Plan
 from iaiep.cad.register import drawing_register, register_markdown
 from iaiep.cad.worker import WorkerError, WorkerSettings, run_job
@@ -90,18 +93,36 @@ def resolve_system(path: Path, extra: Mapping[str, Iterable[Path]] | None = None
             contents[domain] = Content.for_domain(domain, extra)
         return contents[domain]
 
+    return resolve_system_data(read_record(path), system_records(path), content, path.parent)
+
+
+def system_records(path: Path) -> dict[str, dict[str, Any]]:
+    """The subsystem records of a system record file, by subsystem ID, as read (before any value is driven)."""
     data = read_record(path)
+    return {str(s["id"]): read_record(path.parent / str(s["record"])) for s in data.get("subsystems", [])}
+
+
+def resolve_system_data(
+    data: Mapping[str, Any],
+    records: Mapping[str, Mapping[str, Any]],
+    content: Callable[[str], Content],
+    base: Path = Path(),
+) -> SystemResult:
+    """As ``resolve_system``, from the system record's data and its subsystem records' data by subsystem ID (for
+    example a revision, ADR-0030). ``content`` gives the content of a domain. The data given is not changed."""
+    data = copy.deepcopy(dict(data))
     system_content = content(str(data.get("domain", "")))
     system, evaluation = derive(system_content.compose(data), system_content.packages)
     if not system.subsystems:
-        raise ValueError(f"{path}: not a system record (it has no subsystems)")
+        raise ValueError(f"{system.id}: not a system record (it has no subsystems)")
     values = system.values()
     rank = CLASSIFICATIONS.index(system.data_classification)
 
     subsystems: dict[str, SubsystemResult] = {}
     for sub in system.subsystems:
-        sub_path = path.parent / sub.record
-        sub_data = read_record(sub_path)
+        if sub.id not in records:
+            raise ValueError(f"subsystem {sub.id}: no record given")
+        sub_data = copy.deepcopy(dict(records[sub.id]))
         if CLASSIFICATIONS.index(str(sub_data.get("data_classification", "restricted"))) > rank:
             raise ValueError(
                 f"subsystem {sub.id} ({sub.record}) is classified {sub_data.get('data_classification')!r}, "
@@ -113,7 +134,7 @@ def resolve_system(path: Path, extra: Mapping[str, Iterable[Path]] | None = None
             ekm, sub_evaluation = derive(c.compose(sub_data), c.packages)
         except (ValueError, ValidationError) as exc:
             raise ValueError(f"subsystem {sub.id} ({sub.record}): {exc}") from exc
-        subsystems[sub.id] = SubsystemResult(sub, sub_path, sub_data, ekm, sub_evaluation, driven, c)
+        subsystems[sub.id] = SubsystemResult(sub, base / sub.record, sub_data, ekm, sub_evaluation, driven, c)
 
     result = SystemResult(system, evaluation, subsystems)
     result.checks = [
@@ -152,13 +173,21 @@ def _drive(system: EkmRecord, sub: Subsystem, data: dict[str, Any], values: dict
     return driven
 
 
+def interface_env(
+    interface: Interface, values: Mapping[str, Value], subsystems: Mapping[str, SubsystemResult]
+) -> dict[str, Value]:
+    """The names an interface constraint can use: the system's values and ``<subsystem>.<value>`` of its parts."""
+    env: dict[str, Value] = dict(values)
+    for sid in interface.between:
+        env |= {f"{sid}.{n}": v for n, v in subsystems[sid].ekm.values().items()}
+    return env
+
+
 def interface_checks(
     interface: Interface, values: Mapping[str, Value], subsystems: Mapping[str, SubsystemResult]
 ) -> list[CheckResult]:
     """Each constraint of the interface on the system's values and the subsystems' final values."""
-    env: dict[str, Value] = dict(values)
-    for sid in interface.between:
-        env |= {f"{sid}.{n}": v for n, v in subsystems[sid].ekm.values().items()}
+    env = interface_env(interface, values, subsystems)
     checks = []
     for n, constraint in enumerate(interface.constraints, start=1):
         check_id = f"interface.{interface.id}.{n}"
@@ -169,14 +198,12 @@ def interface_checks(
             continue
         shown = ", ".join(f"{name} = {_show(env[name])}" for name in sorted(parse(constraint).names))
         detail = f"{constraint} ({shown})"
-        if not ok:
-            status = CheckStatus.FAIL
-        elif interface.approved:
-            status = CheckStatus.PASS
-        else:
-            status = CheckStatus.PASS_UNAPPROVED
+        status = CheckStatus.PASS if ok else CheckStatus.FAIL
+        if ok and not interface.approved:
             detail += f"; interface NOT APPROVED (source: {interface.source})"
-        checks.append(CheckResult(id=check_id, status=status, detail=detail, source=SOURCE))
+        checks.append(
+            CheckResult(id=check_id, status=status, detail=detail, source=SOURCE, criterion_approved=interface.approved)
+        )
     return checks
 
 
@@ -184,11 +211,10 @@ def _system_constraints(evaluation: Evaluation) -> list[CheckResult]:
     return [
         CheckResult(
             id=f"rule.{c.rule}",
-            status=CheckStatus.FAIL
-            if not c.passed
-            else (CheckStatus.PASS if c.approved else CheckStatus.PASS_UNAPPROVED),
+            status=CheckStatus.PASS if c.passed else CheckStatus.FAIL,
             detail=c.detail,
             source=c.package,
+            criterion_approved=c.approved,
         )
         for c in evaluation.constraints
     ]
@@ -214,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--drawings", action="store_true", help="with --build: also make the drawings and their PDFs")
     for kind in ("rules", "library", "policies", "patterns", "design-basis"):
         parser.add_argument(f"--{kind}", type=Path, action="append", default=[], help=f"extra directory ({kind})")
+    parser.add_argument("--store", type=Path, help="revision store (default: $IAIEP_STORE or store/)")
     args = parser.parse_args(argv)
     extra = {
         "rules": args.rules,
@@ -223,6 +250,14 @@ def main(argv: list[str] | None = None) -> int:
         "design_basis": args.design_basis,
     }
     try:
+        from iaiep import authority  # it builds on this module
+
+        root = authority.store_root(args.store)
+        content_for = build_cli._content_for({k: list(v) for k, v in extra.items()})
+        inputs = [read_record(args.system), *system_records(args.system).values()]
+        verdicts = [authority.check(d, root, content_for) for d in inputs]
+        if not all([authority.report(verdicts[0]), *(authority.report(v) for v in verdicts[1:] if not v.allowed)]):
+            return 2
         result = resolve_system(args.system, extra)
     except (OSError, ValueError, ValidationError, RuleError) as exc:
         print(f"Invalid system: {exc}", file=sys.stderr)
@@ -234,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
             arrangement = arrangement_plan(
                 result.system, {sid: (s.ekm, s.content) for sid, s in result.subsystems.items()}
             )
+            joint = JointGap.of(Content.for_domain(result.system.domain, extra).bases, result.system.project_basis)
         except (ValueError, ValidationError) as exc:
             print(f"Invalid arrangement: {exc}", file=sys.stderr)
             return 2
@@ -252,16 +288,23 @@ def main(argv: list[str] | None = None) -> int:
         passthrough = [f"--{k}={d}" for k in ("rules", "library", "policies", "patterns") for d in getattr(args, k)]
         passthrough += [f"--design-basis={d}" for d in args.design_basis]
         passthrough += ["--drawings"] if args.drawings else []
+        passthrough += [f"--store={args.store}"] if args.store else []
         for sid in result.subsystems:
             print(f"Building {sid} ...")
             builds[sid] = build_cli.main([str(records / f"{sid}.json"), "--out", str(args.out / sid), *passthrough])
         if arrangement is not None:
             print("Building the arrangement ...")
             try:
-                result.checks += build_arrangement(*arrangement, arrangement_dir, args.drawings)
+                result.checks += build_arrangement(*arrangement, arrangement_dir, args.drawings, joint)
             except WorkerError as exc:
                 print(f"CAD worker error (arrangement): {exc}", file=sys.stderr)
                 builds["arrangement"] = 2
+    if (
+        arrangement is not None
+        and "arrangement" not in builds
+        and not any(c.id.startswith(f"arrangement.{CONNECTED}") for c in result.checks)
+    ):
+        result.checks += arrangement_connectivity(arrangement[1], joint, None)
 
     report = _report(result, args.system, builds)
     (args.out / "system.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
@@ -276,10 +319,17 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failed or any(code != 0 for code in builds.values()) else 0
 
 
-def build_arrangement(record: EkmRecord, plan: Plan, out: Path, drawings: bool = False) -> list[CheckResult]:
-    """Build the arrangement plan with the worker; the generic model checks, prefixed ``arrangement.``."""
-    run = run_job(build_cli.worker_job(plan, drawings), out, WorkerSettings.from_env())
+def build_arrangement(
+    record: EkmRecord, plan: Plan, out: Path, drawings: bool = False, joint: JointGap | None = None
+) -> list[CheckResult]:
+    """Build the arrangement plan with the worker; the generic model checks and, with the joint tolerance, whether the
+    whole system is one body (ADR-0033), prefixed ``arrangement.``."""
+    request = worker_request(PlanGeometry.of(plan, joint.mm), joint.mm) if joint else None
+    run = run_job(build_cli.worker_job(plan, drawings, request), out, WorkerSettings.from_env())
     checks = run_checks(plan, run.result, out)
+    if joint is not None:
+        measured = run.result.get("measurements", {}).get("connectivity")
+        checks += connectivity_checks(plan, joint, measured, CheckStatus.FAIL, "the system")[0]
     (out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
     register = drawing_register(record, plan, run.result, run.files_sha256)
     (out / "register.json").write_text(json.dumps(register, indent=2), encoding="utf-8")
@@ -292,6 +342,13 @@ def build_arrangement(record: EkmRecord, plan: Plan, out: Path, drawings: bool =
         "checks": [c.model_dump(mode="json") for c in checks],
     }
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return [c.model_copy(update={"id": f"arrangement.{c.id}"}) for c in checks]
+
+
+def arrangement_connectivity(plan: Plan, joint: JointGap, measured: Mapping[str, Any] | None) -> list[CheckResult]:
+    """The whole system must be one body: the arrangement holds every part that could join another, so a separate
+    body fails (ADR-0033). Without the CAD model only certain gaps are found."""
+    checks, _ = connectivity_checks(plan, joint, measured, CheckStatus.FAIL, "the system")
     return [c.model_copy(update={"id": f"arrangement.{c.id}"}) for c in checks]
 
 
@@ -356,7 +413,11 @@ def _markdown(report: dict[str, Any]) -> str:
                 f"| {sid} | {sub['record']} | {d['name']} | {d['value']} | {d['expression'] or ''} | {replaced} |"
             )
     lines += ["", "## Checks", "", "| Check | Status | Detail |", "|:---|:---|:---|"]
-    lines += [f"| {c['id']} | {c['status']} | {c['detail']} |" for c in report["checks"]]
+    lines += [
+        f"| {c['id']} | {c['status']}{' (criterion not approved)' if c.get('criterion_approved') is False else ''} "
+        f"| {c['detail']} |"
+        for c in report["checks"]
+    ]
     built = {sid: s["build_exit_code"] for sid, s in report["subsystems"].items() if s["build_exit_code"] is not None}
     if built:
         lines += ["", "## Subsystem builds", ""]

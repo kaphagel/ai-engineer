@@ -1,0 +1,18 @@
+# EKM record (ADR-0008): the screws of the synthetic bracket joint, as a set of values (their geometry is not modelled
+# yet). SYNTHETIC: invented values, no catalogue or standard is copied (ADR-0013).
+schema_version = 2
+uuid = "ca041ece-062f-4568-a116-7bb1f1599e40"
+id = "screws-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+screw_diameter_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic: M10" }
+screw_length_mm = { value = 35, unit = "mm", status = "specified", source = "synthetic" }
+screw_count = { value = 2, status = "specified", source = "synthetic: the bracket's base holes" }
+
+# The screw is a row of the (synthetic) catalogue (ADR-0031): diameter and length together.
+[[selections]]
+table = "synthetic_screws"
+columns = { screw_diameter_mm = "diameter_mm", screw_length_mm = "length_mm" }

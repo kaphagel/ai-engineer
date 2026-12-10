@@ -75,7 +75,7 @@ Decision: the stiffening is defined by **engineering rules, with explicit values
 - **Tier beams:** one end extension for every joint, or one per joint. **Top beams:** split at the inner column lines, or at given positions.
 - **Supports:** corner columns at given offsets outside the outer plate faces, equal bays between them; or explicit grid lines.
 - An explicit stiffener layout for a wall type and tier always wins over the rule.
-- Rules are design decisions (E-02): a check reports layouts made by unapproved rules as `pass_unapproved_criterion`.
+- Rules are design decisions (E-02): a check reports layouts made by unapproved rules as `pass_unapproved_criterion` (since ADR-0028: `pass` with `criterion_approved = false`).
 - Rule values derived from the reference delivery are company know-how and stay in the confidential case file; the committed synthetic example uses invented values.
 
 On the reference case, the derived rules alone (no explicit layouts, rule-based grid) reproduce the issued support grid exactly and every stiffener count except one extra on the bottom side panels; welded wall panel masses stay within 0.0–0.7 %. They do not shorten stiffeners under the support brackets (step 4).

@@ -1,0 +1,53 @@
+# FICTIONAL TEST DATA (ADR-0028): invented for software testing, not taken from any real standard. Never use for
+# design decisions or compliance claims. Its results come from a simulation, so until a simulation worker exists
+# STR-02 and STR-03 are inconclusive, never passed.
+schema_version = 1
+id = "TEST-STR"
+version = "1.0"
+title = "Fictional structural acceptance rules"
+status = "current"
+synthetic = true
+approved = false
+notice = "FICTIONAL TEST DATA. Never use for design decisions or compliance claims."
+
+[quantities.length]
+unit = "mm"
+tolerance = 1e-6
+
+[quantities.dimensionless]
+unit = ""
+tolerance = 1e-9
+
+[inputs]
+component_type = { type = "enum", from = ["record"] }
+material_property_source = { type = "enum", from = ["record"], values = ["certificate", "datasheet", "estimated"] }
+safety_factor_yield = { type = "dimensionless", from = ["simulation"] }
+max_deflection = { type = "length", from = ["simulation"] }
+cantilever_length = { type = "length", from = ["geometry", "record"] }
+mesh_converged = { type = "boolean", from = ["simulation"] }
+
+[[rules]]
+id = "STR-01"
+title = "Material data must not be estimated"
+clause = "5.1 (fictional)"
+severity = "error"
+applies_when = { component_type = "bracket" }
+check = { input = "material_property_source", op = "!=", value = "estimated" }
+
+[[rules]]
+id = "STR-02"
+title = "Safety factor against yield"
+clause = "5.2 (fictional)"
+severity = "error"
+applies_when = { component_type = "bracket" }
+preconditions = { mesh_converged = true }
+check = { input = "safety_factor_yield", op = ">=", value = 1.8 }
+
+[[rules]]
+id = "STR-03"
+title = "Deflection limit"
+clause = "5.3 (fictional)"
+severity = "error"
+applies_when = { component_type = "bracket" }
+preconditions = { mesh_converged = true }
+check = { input = "max_deflection", op = "<=", factor = 0.004, of = "cantilever_length" }

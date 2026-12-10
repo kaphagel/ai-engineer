@@ -765,6 +765,7 @@ def _members(fn: Callable[[str, Mapping[str, Any], members.Context], None]) -> C
 CAPABILITIES: dict[str, Capability] = {
     "shell_from_sections": _shell,
     "edge_members": _members(members.edge_members),
+    "joint_strips": _members(members.joint_strips),
     "face_pattern": _members(members.face_pattern),
     "level_members": _members(members.level_members),
     "corner_members": _members(members.corner_members),

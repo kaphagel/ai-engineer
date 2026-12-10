@@ -1,0 +1,91 @@
+# System record (ADR-0020): the synthetic bracket bolted to a support plate with screws, nuts and washers. It exists to
+# test connected changes (ADR-0030): every interface below ties values of two or more parts, so a change to one part
+# can break an interface, and the impact analysis names the parts that must change and those further along the chain.
+# SYNTHETIC: the clearance and protrusion rules are invented, not taken from a standard (ADR-0013).
+#
+#   uv run iaiep-system domains/esp/examples/bracket_assembly_synthetic.toml --out out/bracket-assembly
+#   uv run iaiep-change impact domains/esp/examples/bracket_assembly_synthetic.toml --set bracket.hole_diameter_mm=14mm
+schema_version = 2
+uuid = "be1802ca-fde5-482e-bbfa-87fef687ffb2"
+id = "bracket-assembly-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+hole_clearance_min_mm = { value = 0.5, unit = "mm", status = "specified", source = "synthetic joint rule: hole at least this much larger than the screw" }
+hole_clearance_max_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic joint rule: hole at most this much larger than the screw" }
+screw_protrusion_min_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic joint rule: screw end beyond the nut" }
+
+[[subsystems]]
+id = "bracket"
+record = "bracket_synthetic.toml"
+
+[[subsystems]]
+id = "wall"
+record = "wall_plate_synthetic.toml"
+
+[[subsystems]]
+id = "screws"
+record = "screws_synthetic.toml"
+
+[[subsystems]]
+id = "nuts"
+record = "nuts_synthetic.toml"
+
+[[subsystems]]
+id = "washers"
+record = "washers_synthetic.toml"
+
+[[interfaces]]
+id = "bracket-screws"
+between = ["bracket", "screws"]
+description = "The screws pass through the bracket's holes with clearance."
+constraints = [
+  "bracket.hole_diameter_mm >= screws.screw_diameter_mm + hole_clearance_min_mm",
+  "bracket.hole_diameter_mm <= screws.screw_diameter_mm + hole_clearance_max_mm",
+]
+source = "synthetic joint rule"
+
+[[interfaces]]
+id = "wall-screws"
+between = ["wall", "screws"]
+description = "The screws pass through the support plate's holes with clearance."
+constraints = [
+  "wall.hole_diameter_mm >= screws.screw_diameter_mm + hole_clearance_min_mm",
+  "wall.hole_diameter_mm <= screws.screw_diameter_mm + hole_clearance_max_mm",
+]
+source = "synthetic joint rule"
+
+[[interfaces]]
+id = "bracket-wall"
+between = ["bracket", "wall"]
+description = "The holes of the bracket and the support plate line up."
+constraints = ["bracket.hole_u_mm == wall.hole_u_mm"]
+source = "synthetic joint rule"
+
+[[interfaces]]
+id = "screws-nuts"
+between = ["screws", "nuts"]
+description = "The nuts fit the screws' thread."
+constraints = ["nuts.thread_diameter_mm == screws.screw_diameter_mm"]
+source = "synthetic joint rule"
+
+[[interfaces]]
+id = "screws-washers"
+between = ["screws", "washers"]
+description = "The washers fit over the screws."
+constraints = [
+  "washers.inner_diameter_mm >= screws.screw_diameter_mm + hole_clearance_min_mm",
+  "washers.inner_diameter_mm <= screws.screw_diameter_mm + hole_clearance_max_mm",
+]
+source = "synthetic joint rule"
+
+[[interfaces]]
+id = "joint-grip"
+between = ["screws", "bracket", "wall", "washers", "nuts"]
+description = "The screws are long enough for the clamped plates, the washer, the nut and the protrusion."
+constraints = [
+  "screws.screw_length_mm >= bracket.plate_thickness_mm + wall.plate_thickness_mm + washers.washer_thickness_mm + nuts.nut_height_mm + screw_protrusion_min_mm",
+]
+source = "synthetic joint rule"

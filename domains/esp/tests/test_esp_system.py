@@ -12,11 +12,14 @@ import pytest
 from iaiep.cad import cli as build_cli
 from iaiep.cad.arrangement import arrangement_plan
 from iaiep.cad.cli import plan_for
+from iaiep.cad.connectivity import JointGap, connectivity_checks
+from iaiep.cad.dependencies import check_inputs
 from iaiep.cad.plan import FoldedPlate, Profile
 from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
 from iaiep.cad.transform import Rigid, move_part
+from iaiep.checks import CheckStatus
 from iaiep.ekm.model import read_record
 from iaiep_esp.content import esp_content
 
@@ -46,7 +49,8 @@ def test_the_esp_drives_its_subsystems_and_the_interface_holds() -> None:
     assert casing.ekm.parameters["casing_length_mm"].status == "derived"
     assert {d.name: d.replaced for d in casing.driven}["casing_length_mm"] == 9000  # the record's own, reported
     assert all(d.replaced is None for d in hopper.driven)  # the synthetic hopper already fits this ESP
-    assert checks(result)["interface.hopper-casing.1"] == "pass_unapproved_criterion"
+    interface = next(c for c in result.checks if c.id == "interface.hopper-casing.1")
+    assert interface.unapproved  # a pass, but the interface criterion is not approved
     assert [(r.source, r.target) for r in result.system.derived_relationships() if r.kind == "interfaces_with"] == [
         ("hopper", "casing"),
         ("inlet", "casing"),
@@ -110,8 +114,9 @@ def test_the_esp_load_checks_the_wall_stiffeners_of_its_subsystems(tmp_path: Pat
         return stiffener_checks(ekm, plan, content.bases)[0]
 
     ok = structure(ESP, "casing")
-    assert ok.status.value == "pass_unapproved_criterion" and "governing" in ok.detail
-    assert "NOT CHECKED (outside the method's validity)" in ok.detail  # the short stub beside a door
+    # The short stub beside a door is outside the method's validity, so the wall is not fully checked (ADR-0028).
+    assert ok.status.value == "inconclusive" and "governing" in ok.detail and ok.criterion_approved is False
+    assert "NOT CHECKED (outside the method's validity)" in ok.detail
 
     def higher(data: dict[str, Any]) -> None:
         data["parameters"]["design_pressure_kpa"]["value"] = 8
@@ -122,7 +127,7 @@ def test_the_esp_load_checks_the_wall_stiffeners_of_its_subsystems(tmp_path: Pat
     standalone = tomllib.loads((EXAMPLES / "casing_wall_synthetic.toml").read_text(encoding="utf-8"))
     ekm, plan = plan_for(content.compose(standalone), content)
     alone = stiffener_checks(ekm, plan, content.bases)[0]
-    assert alone.status.value == "pass_unapproved_criterion" and alone.detail.startswith("NOT CHECKED")
+    assert alone.status.value == "inconclusive" and alone.detail.startswith("NOT CHECKED")
 
 
 def test_a_placement_moves_a_part_rigidly() -> None:
@@ -183,7 +188,7 @@ def test_the_outlet_nozzle_is_built_along_the_gas_flow_from_its_local_frame() ->
     assert panels["Top-P1"][5] > panels["Bottom-P1"][5]  # the top wall is up (+z), not along the flow
     stiffeners = [p for p in plan.parts if isinstance(p, Profile) and p.role == "stiffener"]
     assert stiffeners and all(s.section.name == "FB80x8" for s in stiffeners)
-    assert {p.role for p in plan.parts} == {"panel", "stiffener", "flange frame", "hip member"}
+    assert {p.role for p in plan.parts} == {"panel", "stiffener", "flange frame", "hip member", "joint strip"}
     hips = [p for p in plan.parts if p.role == "hip member"]
     assert len(hips) == 8  # four hips, split at the panel joint
 
@@ -373,3 +378,41 @@ def test_the_collecting_guide_tube_offset_follows_the_reference_dimensions(tmp_p
 
     assert box(bar)[5] == pytest.approx(collecting.ekm.parameters["collecting_bottom_mm"].value)
     assert box(bar)[5] - box(tube)[5] == pytest.approx(55)
+
+
+def test_no_design_value_is_hidden_in_the_examples_or_patterns() -> None:
+    """ADR-0032: every design value of every example record (patterns composed in) has a name."""
+    from iaiep.cad.checks import hidden_values
+
+    content = esp_content()
+    found = {}
+    for path in sorted(EXAMPLES.glob("*.toml")):
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        if "elements" in data or "pattern" in data:
+            found[path.name] = hidden_values(content.compose(data))
+    assert len(found) >= 11 and not any(found.values()), {k: v for k, v in found.items() if v}
+
+
+def test_the_whole_esp_is_one_body_its_joints_modelled() -> None:
+    """ADR-0033: every part of the synthetic ESP is joined to the rest through modelled parts: truss end plates,
+    gussets, joint strips and the outer rows' brackets. No gap is certain from the plan (the CAD model decides)."""
+    result = resolve_system(ESP)
+    _, plan = arrangement_plan(result.system, {sid: (s.ekm, s.content) for sid, s in result.subsystems.items()})
+    (check,), bodies = connectivity_checks(plan, JointGap(1.0, "test", False), None, CheckStatus.FAIL, "the system")
+    assert len(bodies.bodies) == 1 and check.status is CheckStatus.NOT_RUN
+    roles = Counter(p.role for p in plan.parts)
+    assert roles["gusset"] == 2 * roles["diagonal"] and roles["joint strip"] == 4 and roles["bracket"] >= 8
+
+
+def test_a_joint_strip_too_narrow_for_the_gap_is_traced_to_its_lap() -> None:
+    """A single record: the strip no longer reaches the plates, so the outlet's second panels are a separate body,
+    inconclusive (it might be joined through another subsystem); the trace finds the value that moves the gap."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "outlet_nozzle_synthetic.toml").read_text(encoding="utf-8"))
+    data["parameters"]["outlet_joint_strip_lap_mm"] = {"value": -15, "unit": "mm", "status": "specified", "source": "t"}
+    ekm, plan = plan_for(content.compose(data), content)
+    checks, _ = connectivity_checks(plan, JointGap.of(content.bases), None, CheckStatus.INCONCLUSIVE, "this design")
+    assert {c.status for c in checks} == {CheckStatus.INCONCLUSIVE}
+    loose = next(c for c in checks if "Bottom-P2" in c.detail)
+    names, note = check_inputs(loose.id, ekm, data, content, {})
+    assert "outlet_joint_strip_lap_mm" in names and note == ""

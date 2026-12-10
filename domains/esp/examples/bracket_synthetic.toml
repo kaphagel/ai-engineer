@@ -1,0 +1,105 @@
+# EKM record (ADR-0008): one steel mounting bracket. SYNTHETIC example: invented sizes, not a company design.
+# The first test part of the workbench design (ADR-0028): an L-bracket bent from one plate with two holes in each leg,
+# built by the general capability bent_plate (no bracket code) and checked against the FICTIONAL rule sets
+# TEST-GEO@2.0 and TEST-STR@1.0. Their inputs are bound to geometry facts of the built plate, never typed in.
+#
+#   uv run iaiep-build domains/esp/examples/bracket_synthetic.toml --out out/bracket-synthetic
+#
+# Outside sizes 80 x 120 mm (to the outer sharp corners), 100 mm wide. Material and density come from the design
+# basis (platform defaults, ASSUMED).
+schema_version = 2
+uuid = "36e67ca8-7e20-4b9a-ac67-1522fe8f707f"
+id = "bracket-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+bend_deg = { value = 90, unit = "deg", status = "specified", source = "synthetic: base and upright leg at right angles" }
+component_type = { value = "bracket", status = "specified", source = "synthetic" }
+material_property_source = { value = "datasheet", status = "specified", source = "synthetic: properties from the material datasheet" }
+plate_thickness_mm = { value = 8, unit = "mm", status = "specified", source = "synthetic" }
+bend_radius_mm = { value = 8, unit = "mm", status = "specified", source = "synthetic: inner radius = thickness" }
+bracket_width_mm = { value = 100, unit = "mm", status = "specified", source = "synthetic" }
+base_leg_mm = { value = 80, unit = "mm", status = "specified", source = "synthetic: to the outer sharp corner" }
+upright_leg_mm = { value = 120, unit = "mm", status = "specified", source = "synthetic: to the outer sharp corner" }
+hole_diameter_mm = { value = 11, unit = "mm", status = "specified", source = "synthetic: clearance hole for M10" }
+hole_u_mm = { value = [25, 75], unit = "mm", status = "specified", source = "synthetic: across the width, from one side" }
+
+# The walk starts at the free end of the base leg on its underside (z = 0), runs along +x and bends up by 90° towards
+# the thickness (+z); the upright leg's walked face is its outer face. The plate is swept along -y by the width.
+[[elements]]
+id = "plate"
+capability = "bent_plate"
+assembly = "Bracket"
+assembly_description = "Mounting bracket"
+
+[elements.args]
+name = "Bracket"
+role = "bracket"
+description = "Mounting bracket"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=plate_thickness_mm"
+inner_radius_mm = "=bend_radius_mm"
+k_factor = "=lookup(bend_k_factors, material, plate_thickness_mm, bend_radius_mm)"
+length_mm = "=bracket_width_mm"
+legs_mm = "=[base_leg_mm, upright_leg_mm]"
+bends_deg = "=[bend_deg]"
+legs_measured = "mould"
+x_axis = [1, 0, 0]
+y_axis = [0, 0, 1]
+origin = [0, 0, 0]
+holes = [
+  { diameter_mm = "=hole_diameter_mm", leg = 0, across_mm = 0, u_mm = "=hole_u_mm" },
+  { diameter_mm = "=hole_diameter_mm", leg = 1, across_mm = 0, u_mm = "=hole_u_mm" },
+]
+
+# Acceptance (ADR-0028): the pinned rule sets and where each rule input comes from.
+[acceptance]
+rule_sets = ["TEST-GEO@2.0", "TEST-STR@1.0"]
+
+[acceptance.inputs]
+component_type = { parameter = "component_type" }
+material_property_source = { parameter = "material_property_source" }
+plate_thickness = { geometry = "Bracket.thickness_mm" }
+hole_diameter = { geometry = "Bracket.hole_diameter_max_mm" }
+hole_center_to_edge_min = { geometry = "Bracket.hole_edge_distance_min_mm" }
+hole_center_spacing_min = { geometry = "Bracket.hole_spacing_min_mm" }
+inner_corner_radius = { geometry = "Bracket.inner_radius_mm" }
+# No simulation worker yet (CalculiX comes later): these stay unbound, so STR-02 and STR-03 are inconclusive.
+safety_factor_yield = { simulation = "safety_factor_yield" }
+max_deflection = { simulation = "max_deflection_mm" }
+mesh_converged = { simulation = "mesh_converged" }
+cantilever_length = { parameter = "upright_leg_mm" }
+
+[drawing]
+title = "MOUNTING BRACKET"
+subtitle = "Synthetic example (ADR-0028)"
+drawing_number = "P0000-BRK-0001"
+revision_index = "A"
+date_of_issue = "2026-12-10"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"
+
+[drawing_layout]
+document_type = "Part drawing"
+
+[[drawing_layout.dimensions]]
+name = "width"
+kind = "DistanceY"
+view = "top"
+a = "[0, 0, 0]"
+b = "[0, -bracket_width_mm, 0]"
+expected = "bracket_width_mm"
+row = 0
+
+[[drawing_layout.notes]]
+text = "DIMENSIONS IN mm. PLATE T={plate_thickness_mm:g} {material}, INNER BEND RADIUS {bend_radius_mm:g}."
+
+[[drawing_layout.notes]]
+text = "{bend_rule_note}."
+
+[[drawing_layout.notes]]
+text = "4 HOLES D{hole_diameter_mm:g}, SEE DXF FLAT PATTERN."

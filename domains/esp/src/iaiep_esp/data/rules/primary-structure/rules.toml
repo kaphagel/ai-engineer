@@ -5,9 +5,9 @@
 # Prototype draft rules following the form of the reference primary structure, not approved.
 schema_version = 1
 id = "esp.primary-structure"
-version = "0.2.0"
+version = "0.3.0"
 sub_assembly = "Primary structure"
-description = "Portal positions, bracing bays, stays, diagonals and roof girders of the ESP's primary structure."
+description = "Portal positions, bracing bays, stays, diagonals, gussets and roof girders of the ESP's primary structure."
 source = "prototype draft rule (ADR-0025), following the reference primary structure's form; company rules open (E-02)"
 approved = false
 
@@ -34,6 +34,14 @@ description = "Half the clear width between a portal's columns (the columns' out
 output = "structure_clear_half_width_mm"
 unit = "mm"
 expression = "casing_width_mm / 2 - section(structure_column_section, 'depth_mm')"
+
+[[rules]]
+id = "column-half-width"
+type = "equation"
+description = "Half the flange width of a portal column (what other subsystems' brackets bear on, ADR-0033)."
+output = "structure_column_half_width_mm"
+unit = "mm"
+expression = "section(structure_column_section, 'width_mm') / 2"
 
 [[rules]]
 id = "girder-bottom"
@@ -66,6 +74,14 @@ description = "A V in every bay of every portal: two diagonals from the columns 
 output = "structure_diagonals_mm"
 unit = ""
 expression = "[[g[0][0][0], g[1] * (structure_clear_half_width_mm - structure_brace_gap_mm), structure_levels_mm[g[0][1] + 1] - structure_brace_gap_mm, g[1] * structure_brace_gap_mm, structure_levels_mm[g[0][1]] + structure_brace_gap_mm, g[0][0][1]] for g in grid(grid(structure_portals_mm, range(len(structure_levels_mm) - 1)), [-1, 1])]"
+
+[[rules]]
+id = "gussets"
+type = "equation"
+description = "A gusset at each end of a diagonal (ADR-0033), the diagonal bolted to it: at the column, from the column face and the bay's top over the brace gap and the lap; at the V's apex, from the middle and the bay's bottom: [x, y, z (corner nearest -y, -z), width, height, portal]."
+output = "structure_gussets_mm"
+unit = ""
+expression = "[[d[0], (structure_clear_half_width_mm - structure_brace_gap_mm - structure_gusset_lap_mm) if d[1] > 0 else -structure_clear_half_width_mm, d[2] - structure_gusset_lap_mm, structure_brace_gap_mm + structure_gusset_lap_mm, structure_brace_gap_mm + structure_gusset_lap_mm, d[5]] for d in structure_diagonals_mm] + [[d[0], 0 if d[3] > 0 else -(structure_brace_gap_mm + structure_gusset_lap_mm), d[4] - structure_brace_gap_mm, structure_brace_gap_mm + structure_gusset_lap_mm, structure_brace_gap_mm + structure_gusset_lap_mm, d[5]] for d in structure_diagonals_mm]"
 
 [[rules]]
 id = "girder-stiffeners"

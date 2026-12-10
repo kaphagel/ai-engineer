@@ -1,8 +1,9 @@
 """Component library items (ADR-0007; v4 AD-10): reusable products and parts described as data.
 
 A library item is placed on a plate of the design (its host) and turned into general plan operations by
-``iaiep.cad.placement``. Two mountings exist:
+``iaiep.cad.placement``. Three mountings exist:
 
+- ``surface``: a bought-in product represented by a dimensioned envelope and catalogue mass on a host plate face.
 - ``wall_opening``: a standard product with fixed geometry (for example an inspection door): a rectangular opening
   in the host plate, the product's envelope on the outer face, and a clearance zone in front of it.
 - ``nozzle``: a pipe through the host plate on an inclined axis, a flange on its outer end, a bought-in
@@ -94,6 +95,15 @@ class WallOpeningItem(_Item):
         return self
 
 
+class SurfaceMountedItem(_Item):
+    """A bought-in product shown as a rectangular envelope on a host face."""
+
+    kind: Literal["standard_product"] = "standard_product"
+    mounting: Literal["surface"]
+    mass_kg: float = Field(gt=0)
+    envelope: Box
+
+
 class Pipe(_Model):
     designation: str = Field(min_length=1)
     material: str = Field(min_length=1)
@@ -119,7 +129,7 @@ class Instrument(_Model):
     connection: str | None = None
     housing_diameter_mm: float | None = Field(default=None, gt=0)
     housing_length_mm: float | None = Field(default=None, gt=0)
-    rod_length_mm: float | None = Field(default=None, gt=0)
+    rod_length_mm: float | None = Field(default=None, gt=0)  # into the vessel, beyond the pipe's inner end
     rod_diameter_mm: float | None = Field(default=None, gt=0)
     rod_material: str | None = None
 
@@ -152,18 +162,18 @@ class NozzleItem(_Item):
         return self
 
 
-LibraryItem = Annotated[WallOpeningItem | NozzleItem, Field(discriminator="mounting")]
-_ADAPTER: TypeAdapter[WallOpeningItem | NozzleItem] = TypeAdapter(LibraryItem)
+LibraryItem = Annotated[SurfaceMountedItem | WallOpeningItem | NozzleItem, Field(discriminator="mounting")]
+_ADAPTER: TypeAdapter[SurfaceMountedItem | WallOpeningItem | NozzleItem] = TypeAdapter(LibraryItem)
 
 
-def load_item(path: Path) -> WallOpeningItem | NozzleItem:
+def load_item(path: Path) -> SurfaceMountedItem | WallOpeningItem | NozzleItem:
     with path.open("rb") as fh:
         return _ADAPTER.validate_python(tomllib.load(fh))
 
 
-def find_items(directory: Path) -> dict[str, WallOpeningItem | NozzleItem]:
+def find_items(directory: Path) -> dict[str, SurfaceMountedItem | WallOpeningItem | NozzleItem]:
     """Every library item below ``directory`` (``*.toml``), by ID."""
-    found: dict[str, WallOpeningItem | NozzleItem] = {}
+    found: dict[str, SurfaceMountedItem | WallOpeningItem | NozzleItem] = {}
     for path in sorted(directory.rglob("*.toml")):
         item = load_item(path)
         if item.id in found:

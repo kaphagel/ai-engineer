@@ -19,6 +19,7 @@ Equipment-independent; used by ``iaiep-build`` and by domain pipelines (for exam
 An export that reports success is not proof of a correct output (ADR-0001): the files themselves are opened.
 """
 
+import ast
 import html
 import re
 import zipfile
@@ -36,6 +37,8 @@ from iaiep.cad import plan_geometry as pg
 from iaiep.cad.plan import BentPlate, BoughtIn, FoldedPlate, Plan, Plate, Profile, Tube
 from iaiep.checks import CheckResult, CheckStatus
 from iaiep.designation import Policy
+from iaiep.ekm import design_basis
+from iaiep.ekm.design_basis import DesignBasis
 from iaiep.ekm.model import EkmRecord, Status
 from iaiep.rules.engine import ConstraintResult, Evaluation, evaluate_rules, inputs
 from iaiep.rules.model import Rule, RulePackage
@@ -677,7 +680,11 @@ def assumed_values(ekm: EkmRecord) -> CheckResult:
         return CheckResult(id="design.assumed_values", status=CheckStatus.PASS, detail="none", source="EKM record")
     detail = "; ".join(f"{n} ({ekm.parameters[n].source})" for n in assumed) + " - NOT ESTABLISHED"
     return CheckResult(
-        id="design.assumed_values", status=CheckStatus.PASS_UNAPPROVED, detail=detail, source="EKM record"
+        id="design.assumed_values",
+        status=CheckStatus.PASS,
+        detail=detail,
+        source="EKM record",
+        criterion_approved=False,
     )
 
 
@@ -694,7 +701,7 @@ def structural_sizing(ekm: EkmRecord) -> CheckResult:
     )
     return CheckResult(
         id="design.structural_sizing",
-        status=CheckStatus.PASS_UNAPPROVED,
+        status=CheckStatus.NOT_RUN,
         detail=detail,
         source="E-02/E-03 engineering owner; no approved strength-sizing rules",
     )
@@ -717,11 +724,14 @@ def designation_check(ekm: EkmRecord, policies: Mapping[str, Policy]) -> CheckRe
     if policy.status == "draft":
         return CheckResult(
             id="design.designations",
-            status=CheckStatus.PASS_UNAPPROVED,
+            status=CheckStatus.PASS,
             detail=f"{detail} (DRAFT policy, placeholder codes, E-06 open)",
             source=src,
+            criterion_approved=False,
         )
-    return _check("design.designations", True, detail, src)
+    return CheckResult(
+        id="design.designations", status=CheckStatus.PASS, detail=detail, source=src, criterion_approved=True
+    )
 
 
 def _constraint(
@@ -738,14 +748,14 @@ def _constraint(
         detail += f"; rule NOT APPROVED (source: {c.source})"
     if assumed:
         detail += f"; inputs only assumed: {', '.join(assumed)}"
-    status = (
-        CheckStatus.FAIL
-        if not c.passed
-        else CheckStatus.PASS
-        if c.approved and not assumed
-        else CheckStatus.PASS_UNAPPROVED
+    status = CheckStatus.PASS if c.passed else CheckStatus.FAIL
+    return CheckResult(
+        id=f"rule.{c.rule}{suffix}",
+        status=status,
+        detail=detail,
+        source=source,
+        criterion_approved=c.approved and not assumed,
     )
-    return CheckResult(id=f"rule.{c.rule}{suffix}", status=status, detail=detail, source=source)
 
 
 def _rule(packages: list[RulePackage], ref: str) -> Rule | None:
@@ -762,3 +772,98 @@ def _slug(text: str) -> str:
 
 def _check(check_id: str, ok: bool, detail: str, source: str) -> CheckResult:
     return CheckResult(id=check_id, status=CheckStatus.PASS if ok else CheckStatus.FAIL, detail=detail, source=source)
+
+
+def selection_checks(ekm: EkmRecord, bases: Mapping[str, DesignBasis]) -> list[CheckResult]:
+    """Each catalogue selection of the record (ADR-0031): its values must be one row of the table."""
+    checks = []
+    for s in ekm.selections:
+        check_id = f"design.selection.{s.table}"
+        try:
+            columns, rows, specified = design_basis.table(bases, ekm, s.table)
+        except ValueError as exc:
+            checks.append(_check(check_id, False, str(exc), "design basis"))
+            continue
+        unknown = [c for c in s.columns.values() if c not in columns]
+        missing = [p for p in s.columns if p not in ekm.parameters or ekm.parameters[p].value is None]
+        if unknown or missing:
+            detail = "; ".join([*(f"no column {c}" for c in unknown), *(f"no value {p}" for p in missing)])
+            checks.append(_check(check_id, False, detail, "design basis"))
+            continue
+        values = {c: ekm.parameters[p].value for p, c in s.columns.items()}
+        shown = ", ".join(f"{p} = {ekm.parameters[p].value}" for p in s.columns)
+        row = design_basis.matching_row(columns, rows, values)
+        detail = f"{shown}: {'a row' if row else 'NOT a row'} of {s.table}"
+        status = CheckStatus.PASS if row is not None else CheckStatus.FAIL
+        source = f"design basis table {s.table}"
+        checks.append(
+            CheckResult(id=check_id, status=status, detail=detail, source=source, criterion_approved=specified)
+        )
+    return checks
+
+
+# Construction bookkeeping that may be written as a number in element arguments (ADR-0032): frame axes, a wall edge
+# or bent-plate leg index. Reference positions may be zero (the frame's origin, a centred row, no inner radius).
+BOOKKEEPING = frozenset({"x_axis", "y_axis", "direction", "normal", "edge", "leg"})
+ZERO_ALLOWED = frozenset({"origin", "at", "across_mm", "inner_radius_mm"})
+EXPRESSION_CONSTANTS = frozenset({0, 1, 2, 0.5})  # halving, doubling, counting; list indices are always allowed
+
+
+def hidden_values(ekm: EkmRecord) -> list[str]:
+    """Design values written as numbers in element arguments, component placements or inside expressions, where
+    a named parameter belongs (``element:path = value``). Empty when every design value has a name."""
+    found: list[str] = []
+    for e in ekm.elements:
+        found += [f"{e.id}:{p}" for p in _literals(e.args, "")]
+    for c in ekm.components:
+        placement = {k: v for k, v in c.placement.model_dump().items() if k not in ("element", "part", "face")}
+        found += [f"{c.id}:placement.{p}" for p in _literals(placement, "")]
+    return found
+
+
+def hidden_values_check(ekm: EkmRecord) -> CheckResult:
+    """ADR-0032: a design value without a name cannot be traced, changed by a change request or overridden by a
+    company value, so the record fails until it is named."""
+    found = hidden_values(ekm)
+    detail = "every design value is a named parameter" if not found else "; ".join(found[:8])
+    if len(found) > 8:
+        detail += f"; and {len(found) - 8} more"
+    status = CheckStatus.PASS if not found else CheckStatus.FAIL
+    return CheckResult(id="design.hidden_values", status=status, detail=detail, source="EKM record")
+
+
+def _literals(value: Any, path: str) -> list[str]:
+    key = path.rsplit(".", 1)[-1]
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in _literals(v, f"{path}.{k}" if path else k)]
+    if isinstance(value, list):
+        if value and all(_number(v) for v in value):
+            return [] if _allowed(key, value) else [f"{path} = {value}"]
+        return [p for v in value for p in _literals(v, path)]
+    if _number(value):
+        return [] if _allowed(key, [value]) else [f"{path} = {value}"]
+    if isinstance(value, str) and value.startswith("="):
+        return [f"{path}: {c} in {value}" for c in _expression_constants(value[1:])]
+    return []
+
+
+def _allowed(key: str, values: list[Any]) -> bool:
+    return key in BOOKKEEPING or (key in ZERO_ALLOWED and all(v == 0 for v in values))
+
+
+def _expression_constants(expression: str) -> list[float]:
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError:
+        return []
+    indices = {id(n) for s in ast.walk(tree) if isinstance(s, ast.Subscript) for n in ast.walk(s.slice)}
+    found: list[float] = []
+    for n in ast.walk(tree):
+        number = isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool)
+        if number and id(n) not in indices and n.value not in EXPRESSION_CONSTANTS:  # type: ignore[attr-defined]
+            found.append(n.value)  # type: ignore[attr-defined]
+    return found
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)

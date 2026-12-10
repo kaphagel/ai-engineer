@@ -1,0 +1,62 @@
+# FICTIONAL TEST DATA (ADR-0028): invented for software testing, not taken from any real standard. Never use for
+# design decisions or compliance claims.
+schema_version = 1
+id = "TEST-GEO"
+version = "2.0"
+title = "Fictional bracket geometry rules"
+status = "current"
+synthetic = true
+approved = false
+notice = "FICTIONAL TEST DATA. Never use for design decisions or compliance claims."
+
+[quantities.length]
+unit = "mm"
+tolerance = 1e-6
+
+[inputs]
+component_type = { type = "enum", from = ["record"] }
+plate_thickness = { type = "length", from = ["geometry"] }
+hole_diameter = { type = "length", from = ["geometry"] }
+hole_center_to_edge_min = { type = "length", from = ["geometry"] }
+hole_center_spacing_min = { type = "length", from = ["geometry"] }
+inner_corner_radius = { type = "length", from = ["geometry"] }
+
+[[rules]]
+id = "GEO-01"
+title = "Minimum plate thickness"
+clause = "4.1 (fictional)"
+severity = "error"
+applies_when = { component_type = "bracket" }
+check = { input = "plate_thickness", op = ">=", value = 3.7, unit = "mm" }
+
+[[rules]]
+id = "GEO-02"
+title = "Hole centre to edge distance"
+clause = "4.2 (fictional)"
+severity = "error"
+applies_when = { component_type = "bracket" }
+check = { input = "hole_center_to_edge_min", op = ">=", factor = 2.1, of = "hole_diameter" }
+
+[[rules]]
+id = "GEO-03"
+title = "Hole centre spacing"
+clause = "4.3 (fictional)"
+severity = "error"
+applies_when = { component_type = "bracket" }
+check = { input = "hole_center_spacing_min", op = ">=", factor = 2.9, of = "hole_diameter" }
+
+[[rules]]
+id = "GEO-04"
+title = "Inner corner radius"
+clause = "4.4 (fictional)"
+severity = "warning"
+applies_when = { component_type = "bracket" }
+check = { input = "inner_corner_radius", op = ">=", factor = 0.6, of = "plate_thickness" }
+
+[[rules]]
+id = "GEO-05"
+title = "Preferred plate thickness"
+clause = "4.5 (fictional)"
+severity = "warning"
+applies_when = { component_type = "bracket" }
+check = { input = "plate_thickness", op = "in", value = [4, 6, 8, 10, 12], unit = "mm" }

@@ -14,6 +14,10 @@ data_classification = "public"
 pattern = "esp.hopper-trough"
 
 [parameters]
+door_side_u_mm = { value = 2000, unit = "mm", status = "specified", source = "synthetic: side door centre along its panel" }
+level_indicator_offset_mm = { value = 1022.5, unit = "mm", status = "specified", source = "synthetic: level indicators either side of the panel centre" }
+level_indicator_height_mm = { value = 500, unit = "mm", status = "specified", source = "synthetic: level indicators above the panel's lower edge" }
+level_indicator_tilt_deg = { value = 20, unit = "deg", status = "specified", source = "synthetic: level indicator axis below the horizontal" }
 # Main geometry. Lengths in mm; inside dimensions on the inner plate surface.
 top_length_outside_mm = { value = 8000, unit = "mm", status = "specified", source = "synthetic" }
 top_width_outside_mm = { value = 3800, unit = "mm", status = "specified", source = "synthetic" }
@@ -136,7 +140,7 @@ designations = { product = "-DR1" }
 item = "esp.inspection-door-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "SideRight-T2", u_mm = 2000, v_mm = "=host.height_mm / 2" }
+placement = { element = "shell", part = "SideRight-T2", u_mm = "=door_side_u_mm", v_mm = "=host.height_mm / 2" }
 status = "specified"
 rationale = "synthetic: access to the hopper, middle tier"
 
@@ -156,7 +160,7 @@ designations = { product = "-LI1" }
 item = "esp.level-indicator-nozzle-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "SideLeft-T2", u_mm = "=host.width_mm / 2 - 1022.5", v_mm = 500, axis_tilt_deg = 20 }
+placement = { element = "shell", part = "SideLeft-T2", u_mm = "=host.width_mm / 2 - level_indicator_offset_mm", v_mm = "=level_indicator_height_mm", axis_tilt_deg = "=level_indicator_tilt_deg" }
 status = "specified"
 rationale = "synthetic: high-level indicator"
 
@@ -166,7 +170,7 @@ designations = { product = "-LI2" }
 item = "esp.level-indicator-nozzle-synthetic"
 revision = "A"
 assembly = "{zone}"
-placement = { element = "shell", part = "SideLeft-T2", u_mm = "=host.width_mm / 2 + 1022.5", v_mm = 500, axis_tilt_deg = 20 }
+placement = { element = "shell", part = "SideLeft-T2", u_mm = "=host.width_mm / 2 + level_indicator_offset_mm", v_mm = "=level_indicator_height_mm", axis_tilt_deg = "=level_indicator_tilt_deg" }
 status = "specified"
 rationale = "synthetic: second level indicator"
 

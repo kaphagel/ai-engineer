@@ -13,6 +13,8 @@ data_classification = "public"
 rule_packages = ["esp.casing-shell"]
 
 [parameters]
+door_side_u_mm = { value = 2250, unit = "mm", status = "specified", source = "synthetic: side door centre along its wall row" }
+door_end_u_mm = { value = 1875, unit = "mm", status = "specified", source = "synthetic: end door centre along its wall row" }
 casing_length_mm = { value = 9000, unit = "mm", status = "specified", source = "synthetic" }
 casing_width_mm = { value = 5000, unit = "mm", status = "specified", source = "synthetic" }
 casing_height_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic" }
@@ -117,7 +119,7 @@ revision = "A"
 assembly = "Casing walls"
 status = "selected"
 rationale = "synthetic: access to the inlet field, bottom row, between two stiffeners"
-placement = { element = "walls", part = "CasingSideRight-R1", u_mm = 2250, v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
+placement = { element = "walls", part = "CasingSideRight-R1", u_mm = "=door_side_u_mm", v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
 
 [[components]]
 id = "door_end"
@@ -128,7 +130,7 @@ assembly = "Casing walls"
 status = "selected"
 rationale = "synthetic: access to the outlet end, middle row, between two stiffeners"
 when = "casing_closed_ends"
-placement = { element = "walls", part = "CasingOutlet-R2", u_mm = 1875, v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
+placement = { element = "walls", part = "CasingOutlet-R2", u_mm = "=door_end_u_mm", v_mm = "=door_sill_above_row_mm + item.opening_height_mm / 2" }
 
 [drawing]
 title = "ESP CASING WALLS"

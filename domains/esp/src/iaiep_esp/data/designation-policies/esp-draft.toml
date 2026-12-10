@@ -41,6 +41,8 @@ CP = "collecting plate"
 CL = "collecting system"
 CB = "suspension beam"
 CH = "hinge"
+RD = "rapping drive"
+JS = "joint strip"
 
 [codes.function]
 

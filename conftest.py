@@ -24,3 +24,9 @@ def conn() -> Iterator[db.Connection]:
     finally:
         with db.connect() as admin:
             admin.execute(f"DROP SCHEMA {schema} CASCADE".encode())
+
+
+@pytest.fixture(autouse=True)
+def empty_revision_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test sees an empty revision store, never the developer's own ``store/`` (ADR-0032)."""
+    monkeypatch.setenv("IAIEP_STORE", str(tmp_path_factory.mktemp("store")))

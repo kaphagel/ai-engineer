@@ -2,9 +2,21 @@
 # opening to a smaller rectangular outlet flange, with an angle frame around the flange; following the form of the
 # reference outlet nozzle. Built in a local frame (z = gas flow): the record gives build_frame.
 id = "esp.outlet-nozzle"
-version = "0.1.0"
+version = "0.2.0"
 description = "Outlet nozzle: truncated pyramid of stiffened panels with an angle frame at the outlet flange"
 rule_packages = ["esp.outlet-nozzle"]
+
+
+# Design values of the pattern (ADR-0032): named, never numbers in the element arguments. A record using the
+# pattern may give its own value of the same name.
+[parameters]
+outlet_frame_extension_side_mm = { value = 0, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+outlet_frame_extension_top_mm = { value = 0, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+outlet_frame_extension_bottom_mm = { value = 0, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+outlet_stiffener_min_length_mm = { value = 300, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+outlet_joint_strip_thickness_mm = { value = 5, unit = "mm", status = "assumed", source = "assumed: a thin plate over the gap, seal-welded, as the reference covers its gaps; company detail open (ADR-0033)" }
+outlet_joint_strip_lap_mm = { value = 30, unit = "mm", status = "assumed", source = "lap of a joint strip on each plate for its seal weld; company detail open (ADR-0033)" }
+outlet_hip_end_clearance_mm = { value = 20, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
 
 [[elements]]
 id = "shell"
@@ -41,13 +53,32 @@ sequence = 1
 host = "shell"
 at = "top"
 profiles = { side = "=outlet_frame_profile", top = "=outlet_frame_profile", bottom = "=outlet_frame_profile" }
-extensions = { side = 0, top = 0, bottom = 0 }
+extensions = { side = "=outlet_frame_extension_side_mm", top = "=outlet_frame_extension_top_mm", bottom = "=outlet_frame_extension_bottom_mm" }
 orientation = "leg_up"
 role = "flange frame"
 mark_prefix = "E"
 description = "Outlet flange frame"
 name = "Frame-{wall}"
 zone_label = "outlet flange"
+
+# A strip over every panel joint (ADR-0033): what bridges the gap between the panels of a wall (the reference covers
+# its joints with plate and seal-welds them).
+[[elements]]
+id = "joint_strips"
+designations = { product = "-JS1" }
+capability = "joint_strips"
+assembly = "{zone}"
+sequence = 1
+
+[elements.args]
+host = "shell"
+thickness_mm = "=outlet_joint_strip_thickness_mm"
+lap_mm = "=outlet_joint_strip_lap_mm"
+role = "joint strip"
+description = "Panel joint cover strip"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+name = "Joint-{wall}-J{tier}"
 
 [[elements]]
 id = "stiffeners"
@@ -60,7 +91,7 @@ sequence = 2
 host = "shell"
 layouts = "=outlet_nozzle_stiffener_layouts"
 extend_over = ["outlet_frame"]
-min_length_mm = 300
+min_length_mm = "=outlet_stiffener_min_length_mm"
 role = "stiffener"
 mark_prefix = "S"
 description = "Stiffener"
@@ -78,7 +109,7 @@ sequence = 3
 host = "shell"
 corners = [["side", "top"], ["side", "bottom"]]
 section = "=outlet_hip_profile"
-end_clearance_mm = 20
+end_clearance_mm = "=outlet_hip_end_clearance_mm"
 role = "hip member"
 mark_prefix = "H"
 description = "Hip angle"

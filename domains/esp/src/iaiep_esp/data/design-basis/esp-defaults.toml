@@ -209,7 +209,7 @@ value = [
 [values.bracing_trusses]
 description = "Internal bracing trusses (sections, positions in mm)"
 value = [
-  { profile = "CHS114", upper_below_top_mm = 100, depth_mm = 450, end_clearance_mm = 100, web_thickness_mm = 6, web_end_inset_mm = 100 },
+  { profile = "CHS114", upper_below_top_mm = 100, depth_mm = 450, end_clearance_mm = 100, web_thickness_mm = 6, web_end_inset_mm = 100, end_plate_thickness_mm = 10, end_plate_below_mm = 30 },
 ]
 
 # --- Materials of the hopper structure
@@ -403,6 +403,16 @@ description = "Gap at each end of a diagonal: from a column, a stay or the girde
 unit = "mm"
 value = 120
 
+[values.structure_gusset_thickness_mm]
+description = "Thickness of the gussets the diagonals are bolted to (ADR-0033)"
+unit = "mm"
+value = 12
+
+[values.structure_gusset_lap_mm]
+description = "How far a gusset reaches past the end of its diagonal (the bolted lap)"
+unit = "mm"
+value = 100
+
 [values.structure_girder_depth_mm]
 description = "Overall depth of a portal's roof girder (top flange to bottom flange) under the roof"
 unit = "mm"
@@ -553,6 +563,26 @@ value = 120
 description = "Section of the vertical tubes at the outer beams' ends"
 value = "CHS44x8"
 
+[values.collecting_outer_bracket_thickness_mm]
+description = "Thickness of the seat plate an outer beam's end tube stands on (ADR-0033)"
+unit = "mm"
+value = 10
+
+[values.collecting_outer_bracket_lap_mm]
+description = "How far an outer bracket's seat reaches past its tube, away from the column"
+unit = "mm"
+value = 30
+
+[values.collecting_support_depth_mm]
+description = "Depth of the portal columns the outer brackets bear on (the structure's column section; the interface checks it)"
+unit = "mm"
+value = 180
+
+[values.collecting_support_half_width_mm]
+description = "Half the flange width of the portal columns the outer brackets bear on (the interface checks it)"
+unit = "mm"
+value = 90
+
 [values.collecting_outer_tube_length_mm]
 description = "Length of an outer beam's vertical end tube, down from the beam's top"
 unit = "mm"
@@ -568,10 +598,16 @@ description = "Inner radius of a hinge's hooks (larger than the tube and the pip
 unit = "mm"
 value = 24
 
+[values.collecting_hanger_pipe_radius_mm]
+description = "Radius of the suspension pipes the hinges hang from (the structure's; the interface checks it)"
+unit = "mm"
+value = 21.2
+
 [values.collecting_hinge_centres_mm]
 description = "Centre distance of a hinge's hooks (beam end tube to suspension pipe)"
 unit = "mm"
-value = 230
+value = 224.4
+source = "synthetic: with the hooks seated (ADR-0033) the suspension pipes stay 230 mm above the beam tubes"
 
 [values.collecting_hinge_tip_mm]
 description = "Straight tip of a hinge's hook after its bend"

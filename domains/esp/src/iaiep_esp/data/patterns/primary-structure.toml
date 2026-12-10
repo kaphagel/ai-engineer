@@ -1,10 +1,10 @@
 # Design pattern (ADR-0025): ESP primary structure, following the form of the reference. A portal inside the casing at
 # every column line: two H-section columns with their outer flanges against the side walls' inner faces, standing on
 # foot plates on the casing's bottom level; a roof girder under the roof between them (web plate, top and bottom flange
-# plates, web stiffeners on both sides); horizontal stays at the bay levels and a V of two diagonals in every bay. Each
+# plates, web stiffeners on both sides); horizontal stays at the bay levels and a V of two diagonals in every bay, bolted to gussets at both ends. Each
 # portal is one sub-assembly. Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred.
 id = "esp.primary-structure"
-version = "0.2.0"
+version = "0.3.0"
 description = "ESP primary structure: braced portals with roof girders inside the casing"
 rule_packages = ["esp.primary-structure"]
 
@@ -167,6 +167,28 @@ origin = "=[item[0], item[1], item[2]]"
 x_axis = "=[0, -(item[4] - item[2]) / hypot(item[3] - item[1], item[4] - item[2]), (item[3] - item[1]) / hypot(item[3] - item[1], item[4] - item[2])]"
 y_axis = [1, 0, 0]
 length_mm = "=hypot(item[3] - item[1], item[4] - item[2])"
+
+# Gussets at both ends of every diagonal, in the portal's plane (ADR-0033): what joins a diagonal to its column, stay
+# or girder across the brace gap.
+[[elements]]
+id = "gussets"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "structure_gussets_mm"
+sequence = 4
+
+[elements.args]
+name = "Gusset-{i}"
+zone = "=item[5]"
+role = "gusset"
+origin = "=[item[0] - structure_gusset_thickness_mm / 2, item[1], item[2]]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+outline_mm = "=[[0, 0], [item[3], 0], [item[3], item[4]], [0, item[4]]]"
+thickness_mm = "=structure_gusset_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Gusset plate"
 
 [drawing_layout]
 document_type = "Weldment drawing"

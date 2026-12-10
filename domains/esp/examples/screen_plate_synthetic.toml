@@ -14,6 +14,7 @@ data_classification = "public"
 rule_packages = []
 
 [parameters]
+hook_bend_deg = { value = 180, unit = "deg", status = "specified", source = "synthetic: hooks bent back on themselves" }
 plate_length_mm = { value = 6000, unit = "mm", status = "specified", source = "synthetic" }
 plate_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
 plate_bend_radius_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic: inner radius = thickness" }
@@ -89,7 +90,7 @@ inner_radius_mm = "=hook_bend_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, hook_thickness_mm, hook_bend_radius_mm)"
 length_mm = "=hook_width_mm"
 legs_mm = "=[hook_leg_mm, hook_return_mm]"
-bends_deg = [180]
+bends_deg = "=[hook_bend_deg]"
 x_axis = [0, 0, 1]
 y_axis = [0, -1, 0]
 origin = "=[hook_centres_mm[0] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
@@ -112,7 +113,7 @@ inner_radius_mm = "=hook_bend_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, hook_thickness_mm, hook_bend_radius_mm)"
 length_mm = "=hook_width_mm"
 legs_mm = "=[hook_leg_mm, hook_return_mm]"
-bends_deg = [180]
+bends_deg = "=[hook_bend_deg]"
 x_axis = [0, 0, 1]
 y_axis = [0, -1, 0]
 origin = "=[hook_centres_mm[1] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"

@@ -17,6 +17,7 @@ dependencies = [
 
 [project.scripts]
 iaiep-build = "iaiep.cad.cli:main"
+iaiep-change = "iaiep.cad.change:main"
 iaiep-conversation = "iaiep.extraction.conversation:main"
 iaiep-db = "iaiep.db:main"
 iaiep-mcp = "iaiep.mcp_server:main"

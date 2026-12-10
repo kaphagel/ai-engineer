@@ -49,14 +49,14 @@ def stiffener_checks(
     stiffeners = wall_stiffeners(plan)
     report: dict[str, Any] = {"service": SERVICE.ref, "method": SERVICE.method, "validity": SERVICE.validity}
     if not stiffeners:
-        return CheckResult(id=CHECK, status=CheckStatus.PASS, detail="no wall stiffeners", source=src), report
+        return CheckResult(id=CHECK, status=CheckStatus.NOT_APPLICABLE, detail="no wall stiffeners", source=src), report
     loads = {n: ekm.parameters[n] for n in LOADS if n in ekm.parameters and ekm.parameters[n].value is not None}
     if not loads:
         detail = (
             f"NOT CHECKED: {len(stiffeners)} stiffeners, but the record gives no design_pressure_kpa or "
             "design_vacuum_kpa (a project load, E-02)"
         )
-        return CheckResult(id=CHECK, status=CheckStatus.PASS_UNAPPROVED, detail=detail, source=src), report
+        return CheckResult(id=CHECK, status=CheckStatus.INCONCLUSIVE, detail=detail, source=src), report
     name, load = max(loads.items(), key=lambda kv: abs(float(kv[1].value)))  # type: ignore[arg-type]
     pressure = abs(float(load.value))  # type: ignore[arg-type]
     resolved = design_basis.resolve(design_basis.in_effect(bases, ekm.project_basis))
@@ -129,7 +129,9 @@ def stiffener_checks(
         listed = ", ".join(f"{r['stiffener']} {r['utilisation']:.2f}" for r in worst)
         return _fail(f"utilisation above 1: {listed}; {summary}"), report
     detail = f"{summary}; method and factors NOT APPROVED (E-02, E-03)"
-    return CheckResult(id=CHECK, status=CheckStatus.PASS_UNAPPROVED, detail=detail, source=src), report
+    # A stiffener outside the method's validity is unchecked, so the check as a whole cannot pass (ADR-0028).
+    status = CheckStatus.INCONCLUSIVE if outside else CheckStatus.PASS
+    return CheckResult(id=CHECK, status=status, detail=detail, source=src, criterion_approved=False), report
 
 
 def wall_stiffeners(plan: Plan) -> list[Stiffener]:

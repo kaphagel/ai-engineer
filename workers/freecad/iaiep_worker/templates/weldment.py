@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 
 V = App.Vector
 
@@ -46,6 +46,8 @@ def run(job, out_dir):
     ordered = plates + bent + folded + profiles + fittings + bought
 
     measurements = _measure(plates, profiles, fittings + bought, plan.get("regions", []), bent, folded)
+    if job.get("connectivity"):
+        measurements["connectivity"] = _connectivity({p["name"]: p["obj"].Shape for p in parts}, job["connectivity"])
     plate_bom = _plate_bom(plates)
     plate_bom += _bent_bom(bent, start=len(plate_bom))
     plate_bom += _folded_bom(folded, start=len(plate_bom))
@@ -155,7 +157,7 @@ def _measure(plates, profiles, fittings, regions, bent=(), folded=()):
             "normal": [round(n.x, 9) + 0.0, round(n.y, 9) + 0.0, round(n.z, 9) + 0.0],  # sign not defined
             "volume_m3": round(pl["obj"].Shape.Volume * 1e-9, 9),
         }
-    compound = Part.makeCompound([pl["obj"].Shape for pl in (sheets or attached + bought)])
+    compound = Part.makeCompound([part["obj"].Shape for part in sheets + attached + bought])
     bb = compound.optimalBoundingBox()
     keep_out = [(r["id"], ops.region(r["sections"])) for r in regions if r["purpose"] == "keep_out"]
     checked = [a for a in attached + bent + folded if not a["spec"]["inside_allowed"]]
@@ -184,6 +186,35 @@ def _measure(plates, profiles, fittings, regions, bent=(), folded=()):
             for found in _inside(checked + bought, region)
         ],
     }
+
+
+def _connectivity(shapes, request):
+    """Exact distances between the solids of the candidate pairs the plan could not rule out (ADR-0033), skipping a
+    pair already joined through other parts. A solid wholly inside another counts as touching."""
+    tol = request["joint_gap_mm"]
+    parent = {name: name for name in shapes}
+
+    def find(n):
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    touching, apart = [], []
+    for a, b in request["pairs"]:
+        if find(a) == find(b):
+            continue
+        sa, sb = shapes[a], shapes[b]
+        d = sa.distToShape(sb)[0]
+        nested = sa.BoundBox.isInside(sb.BoundBox) or sb.BoundBox.isInside(sa.BoundBox)
+        if d > tol and nested and sa.common(sb).Volume > 1e-6:
+            d = 0.0
+        if d <= tol:
+            touching.append([a, b, round(d, 4)])
+            parent[find(a)] = find(b)
+        else:
+            apart.append([a, b, round(d, 4)])
+    return {"joint_gap_mm": tol, "touching": touching, "apart": apart}
 
 
 def _inside(parts, region):

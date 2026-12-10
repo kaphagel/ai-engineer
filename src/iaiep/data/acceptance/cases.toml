@@ -1,0 +1,65 @@
+# Test cases of the fictional rule sets (ADR-0028). Inputs are in each input's quantity unit (mm); every case is run
+# by tests/unit/test_acceptance.py. FICTIONAL TEST DATA: never for design decisions or compliance claims.
+
+[[cases]]
+id = "TC-01"
+description = "Good design passes all current rules"
+use = ["TEST-GEO@2.0", "TEST-STR@1.0"]
+inputs = { component_type = "bracket", plate_thickness = 8, hole_diameter = 9, hole_center_to_edge_min = 20, hole_center_spacing_min = 40, inner_corner_radius = 5, material_property_source = "certificate", safety_factor_yield = 2.4, max_deflection = 0.3, cantilever_length = 100, mesh_converged = true }
+expected = { GEO-01 = "pass", GEO-02 = "pass", GEO-03 = "pass", GEO-04 = "pass", GEO-05 = "pass", STR-01 = "pass", STR-02 = "pass", STR-03 = "pass" }
+
+[[cases]]
+id = "TC-02"
+description = "Edge distance passes version 1.0"
+use = ["TEST-GEO@1.0"]
+inputs = { component_type = "bracket", plate_thickness = 8, hole_diameter = 10, hole_center_to_edge_min = 18 }
+expected = { GEO-01 = "pass", GEO-02 = "pass" }
+
+[[cases]]
+id = "TC-03"
+description = "Same edge distance fails version 2.0; missing inputs are inconclusive"
+use = ["TEST-GEO@2.0"]
+inputs = { component_type = "bracket", plate_thickness = 8, hole_diameter = 10, hole_center_to_edge_min = 18 }
+expected = { GEO-01 = "pass", GEO-02 = "fail", GEO-03 = "inconclusive", GEO-04 = "inconclusive", GEO-05 = "pass" }
+
+[[cases]]
+id = "TC-04"
+description = "Good numbers cannot pass without a converged mesh"
+use = ["TEST-STR@1.0"]
+inputs = { component_type = "bracket", material_property_source = "estimated", safety_factor_yield = 3.0, max_deflection = 0.1, cantilever_length = 100, mesh_converged = false }
+expected = { STR-01 = "fail", STR-02 = "inconclusive", STR-03 = "inconclusive" }
+
+[[cases]]
+id = "TC-05"
+description = "Values exactly on the limit pass"
+use = ["TEST-STR@1.0"]
+inputs = { component_type = "bracket", material_property_source = "datasheet", safety_factor_yield = 1.8, max_deflection = 0.4, cantilever_length = 100, mesh_converged = true }
+expected = { STR-01 = "pass", STR-02 = "pass", STR-03 = "pass" }
+
+[[cases]]
+id = "TC-06"
+description = "Rules do not apply to other components"
+use = ["TEST-GEO@2.0"]
+inputs = { component_type = "shaft", plate_thickness = 1 }
+expected = { GEO-01 = "not_applicable", GEO-02 = "not_applicable", GEO-03 = "not_applicable", GEO-04 = "not_applicable", GEO-05 = "not_applicable" }
+
+[[cases]]
+id = "TC-07"
+description = "A limit computed in floating point (2.1 x 3 mm = 6.300000000000001 mm) still includes the boundary"
+use = ["TEST-GEO@2.0"]
+inputs = { component_type = "bracket", plate_thickness = 8, hole_diameter = 3, hole_center_to_edge_min = 6.3, hole_center_spacing_min = 9, inner_corner_radius = 8 }
+expected = { GEO-01 = "pass", GEO-02 = "pass", GEO-03 = "pass", GEO-04 = "pass", GEO-05 = "pass" }
+
+[[cases]]
+id = "TC-08"
+description = "A CAD-like value a hair under the limit passes within the length tolerance; a real shortfall fails"
+use = ["TEST-GEO@2.0"]
+inputs = { component_type = "bracket", plate_thickness = 3.6999999999, hole_diameter = 10, hole_center_to_edge_min = 20.99, hole_center_spacing_min = 29, inner_corner_radius = 4.8 }
+expected = { GEO-01 = "pass", GEO-02 = "fail", GEO-03 = "pass", GEO-04 = "pass", GEO-05 = "fail" }
+
+[[cases]]
+id = "TC-09"
+description = "An unknown component type is inconclusive, never not applicable"
+use = ["TEST-GEO@2.0"]
+inputs = { plate_thickness = 8 }
+expected = { GEO-01 = "inconclusive", GEO-02 = "inconclusive", GEO-03 = "inconclusive", GEO-04 = "inconclusive", GEO-05 = "inconclusive" }

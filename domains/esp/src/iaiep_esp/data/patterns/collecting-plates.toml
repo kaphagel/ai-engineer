@@ -4,10 +4,10 @@
 # level under the roof down to the bottom level. Slice 2: the plates of a row and field are bolted to a suspension
 # beam (a channel along the gas flow, its web against the plates' faces); the inner rows' beams hang on hinges (flat
 # bars bent to two hooks) from the suspension pipes in the roof girders, the outer rows' beams have vertical end
-# tubes; a horizontal guide (a flat bar on a tube) holds the plates' bottom edges. Each field is one sub-assembly.
+# tubes standing on brackets at the portal columns (ADR-0033); a horizontal guide (a flat bar on a tube) holds the plates' bottom edges. Each field is one sub-assembly.
 # Record frame: x along the gas flow, y across, z = 0 at the casing's bottom, centred in plan.
 id = "esp.collecting-plates"
-version = "0.2.0"
+version = "0.3.0"
 description = "ESP collecting plates: profiled plates in rows at the duct spacing, field by field"
 rule_packages = ["esp.collecting-plates"]
 
@@ -121,6 +121,28 @@ x_axis = [1, 0, 0]
 y_axis = [0, 1, 0]
 length_mm = "=collecting_outer_tube_length_mm"
 
+# The bracket an outer beam's end tube stands on (ADR-0033): a seat plate against the portal column's inner face
+# (the reference bracket also has two side plates, not modelled).
+[[elements]]
+id = "outer_brackets"
+capability = "flat_plate"
+assembly = "{zone}"
+each = "collecting_outer_brackets_mm"
+sequence = 3
+
+[elements.args]
+name = "OuterBracket-{i}"
+zone = "=item[5]"
+role = "bracket"
+origin = "=[item[0], item[1], item[2]]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+outline_mm = "=[[0, 0], [item[3], 0], [item[3], item[4]], [0, item[4]]]"
+thickness_mm = "=collecting_outer_bracket_thickness_mm"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Outer beam bracket"
+
 # A hinge: a flat bar bent to two hooks (tip, bend, spine, bend, tip), the lower hook round the beam tube, the upper
 # round the suspension pipe, the spine on the portal's side. The section frame turns the spine (heading the bend
 # angle in the walk) up, the hooks' centres towards the field (item[2]); the bar runs across the row from at.
@@ -146,7 +168,7 @@ legs_mm = "=[collecting_hinge_tip_mm, collecting_hinge_centres_mm, collecting_hi
 bends_deg = "=[collecting_hinge_bend_deg, collecting_hinge_bend_deg]"
 x_axis = "=[-item[2] * sin(radians(collecting_hinge_bend_deg)), 0, cos(radians(collecting_hinge_bend_deg))]"
 y_axis = "=[item[2] * cos(radians(collecting_hinge_bend_deg)), 0, sin(radians(collecting_hinge_bend_deg))]"
-anchor = { leg = 1, at = "=[item[0] - item[2] * (collecting_hinge_inner_radius_mm + collecting_hinge_bar_mm[1]), item[1] + collecting_plate_thickness_mm + section(collecting_beam_section, 'web_thickness_mm') / 2 - item[2] * collecting_hinge_bar_mm[0] / 2, (collecting_beam_tube_z_mm + collecting_hanger_z_mm) / 2]" }
+anchor = { leg = 1, at = "=[item[0] - item[2] * (collecting_hinge_inner_radius_mm + collecting_hinge_bar_mm[1]), item[1] + collecting_plate_thickness_mm + section(collecting_beam_section, 'web_thickness_mm') / 2 - item[2] * collecting_hinge_bar_mm[0] / 2, (collecting_beam_tube_z_mm + collecting_hanger_z_mm) / 2 + (collecting_hanger_pipe_radius_mm - section(collecting_beam_tube_section, 'depth_mm') / 2) / 2]" }
 
 # Horizontal guides: a flat bar against the plates' faces over their bottom edges, on a tube along the row.
 [[elements]]

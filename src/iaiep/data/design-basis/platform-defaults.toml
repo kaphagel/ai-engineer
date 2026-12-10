@@ -80,3 +80,11 @@ source = "assumed until the company's design code is given (E-03)"
 description = "Width of wall plate acting with a stiffener, as a multiple of the plate thickness"
 value = 30
 source = "assumed rule of thumb for plate acting with a stiffener; company method open (E-02)"
+
+# Connectivity of the built model (ADR-0033): parts closer than this count as joined (welded or bolted together);
+# farther apart, they are separate bodies. Modelled joints touch or overlap, so this only absorbs rounding.
+[values.joint_gap_max_mm]
+description = "Largest gap between two parts of the model that still counts as a joint"
+unit = "mm"
+value = 1.0
+source = "assumed: model joints touch exactly; the company's fit-up gap for welds is not a model tolerance (E-02)"

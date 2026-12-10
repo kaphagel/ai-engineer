@@ -1,0 +1,33 @@
+# SYNTHETIC fastener catalogue (ADR-0031): invented values for testing catalogue selections and suggestions. Not
+# taken from any standard or manufacturer (ADR-0013); never for design decisions. A company catalogue replaces these
+# tables with a company design-basis file of the same names and columns (ADR-0019).
+schema_version = 1
+id = "iaiep.synthetic-fasteners"
+version = "0.1.0"
+level = "platform"
+description = "Synthetic fastener catalogue for tests: screws, nuts and washers."
+status = "assumed"
+source = "SYNTHETIC test catalogue, invented values (ADR-0031)"
+
+[values.synthetic_screws]
+description = "Screws: nominal diameter and length"
+unit = "mm"
+columns = ["diameter_mm", "length_mm"]
+value = [
+  [8, 25], [8, 30], [8, 35], [8, 40], [8, 45], [8, 50], [8, 60],
+  [10, 25], [10, 30], [10, 35], [10, 40], [10, 45], [10, 50], [10, 60],
+  [12, 25], [12, 30], [12, 35], [12, 40], [12, 45], [12, 50], [12, 60],
+  [16, 30], [16, 35], [16, 40], [16, 45], [16, 50], [16, 60],
+]
+
+[values.synthetic_nuts]
+description = "Nuts: thread diameter and height"
+unit = "mm"
+columns = ["thread_diameter_mm", "height_mm"]
+value = [[8, 6.5], [10, 8], [12, 10], [16, 13]]
+
+[values.synthetic_washers]
+description = "Washers: inner diameter and thickness"
+unit = "mm"
+columns = ["inner_diameter_mm", "thickness_mm"]
+value = [[8.4, 1.6], [10.5, 2], [13, 2.5], [17, 3]]

@@ -1,7 +1,7 @@
 """Generic build from an EKM record (ADR-0007, ADR-0008): no equipment knowledge.
 
     iaiep-build RECORD.toml --out DIR [--library DIR] [--rules DIR] [--policies DIR] [--patterns DIR]
-                [--design-basis DIR] [--reference FILE]
+                [--design-basis DIR] [--acceptance DIR] [--reference FILE]
 
 Loads the content the record's domain package registered (rule packages, library items, designation policies,
 patterns, design basis; ``iaiep.ekm.content``), plus any directories given (for example the company's design basis,
@@ -11,23 +11,29 @@ library, runs the FreeCAD worker and checks the result with generic checks: vali
 zones free, openings matching the placed items, rule constraints, the BOM against the design, part identities in the
 BOM and native model, and designations against their policy. A domain verifier registered for the record's pattern
 adds its checks (``iaiep.cad.verification``), and with ``--reference`` compares the result with an issued design.
+A record that pins acceptance rule sets is checked against them on its built geometry (ADR-0028); ``--acceptance``
+adds rule-set directories, for example licensed or company rule sets kept outside the repository.
 The worker draws a general arrangement and one drawing per sub-assembly item, each its own PDF (ADR-0016 D-15).
 Writes ekm.json (with derived values), plan.json, report.json, report.md, and the drawing register with the delivery
 list (register.json, register.md; D-16).
-Exit code: 0 all checks passed, 1 a check failed, 2 the run could not be completed.
+Exit code: 0 no error-severity check failed (inconclusive checks and failed warnings are printed), 1 a check failed,
+2 the run could not be completed.
 """
 
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
+from iaiep.acceptance import acceptance_checks, design_fingerprint, load_rule_sets, resolve
 from iaiep.cad.build import Built, build
-from iaiep.cad.checks import designation_check, rule_checks, run_checks
+from iaiep.cad.checks import designation_check, hidden_values_check, rule_checks, run_checks, selection_checks
+from iaiep.cad.connectivity import JointGap, PlanGeometry, connectivity_checks, worker_request
 from iaiep.cad.drawing_def import drawing_definition
 from iaiep.cad.plan import Plan
 from iaiep.cad.register import drawing_register, register_markdown
@@ -42,7 +48,7 @@ from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
 BUILDER_VERSION = "0.13.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.14.0"}
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.15.0"}
 JOB_SCHEMA_VERSION = 2
 
 
@@ -76,8 +82,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--design-basis", type=Path, action="append", default=[], help="extra directory of design-basis files"
     )
+    parser.add_argument(
+        "--acceptance", type=Path, action="append", default=[], help="extra directory of acceptance rule sets"
+    )
     parser.add_argument("--reference", type=Path, help="issued reference design to compare with (domain verifier)")
     parser.add_argument("--out", type=Path, required=True, help="output directory (replaced)")
+    parser.add_argument("--store", type=Path, help="revision store (default: $IAIEP_STORE or store/)")
     parser.add_argument(
         "--drawings",
         action="store_true",
@@ -95,11 +105,19 @@ def main(argv: list[str] | None = None) -> int:
             "design_basis": args.design_basis,
         }
         content = Content.for_domain(str(data.get("domain", "")), extra)
+        from iaiep import authority  # it builds on the plan builder of this module
+
+        if not authority.report(authority.check(data, authority.store_root(args.store), _content_for(extra))):
+            return 2
         ekm, evaluation = derive(content.compose(data), content.packages)
         if ekm.subsystems:
             raise ValueError("a system record (it has subsystems): resolve and build it with iaiep-system (ADR-0020)")
         built = build(ekm, content.library)
         plan = build_plan(ekm, built)
+        rule_sets = load_rule_sets(args.acceptance)
+        pinned = resolve(ekm.acceptance.rule_sets, rule_sets) if ekm.acceptance else []
+        joint = JointGap.of(content.bases, ekm.project_basis)
+        geometry = PlanGeometry.of(plan, joint.mm)
         verifier = verifier_for(ekm)
         if args.reference and verifier is None:
             raise ValueError(f"no domain verifier for {ekm.based_on or 'a record without a pattern'}: no --reference")
@@ -108,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     started = datetime.now(UTC)
-    job = worker_job(plan, args.drawings)
+    job = worker_job(plan, args.drawings, worker_request(geometry, joint.mm))
     try:
         run = run_job(job, args.out, WorkerSettings.from_env())
     except WorkerError as exc:
@@ -124,8 +142,14 @@ def main(argv: list[str] | None = None) -> int:
     checks += rule_checks(ekm, evaluation, content.packages, domain.measured or None)
     checks += domain.checks
     checks.append(designation_check(ekm, content.policies))
+    checks += selection_checks(ekm, content.bases)
+    checks.append(hidden_values_check(ekm))
     structure_check, structure = stiffener_checks(ekm, plan, content.bases)
     checks.append(structure_check)
+    checks += acceptance_checks(ekm, plan, rule_sets)
+    measured = run.result.get("measurements", {}).get("connectivity")
+    connected, bodies = connectivity_checks(plan, joint, measured, CheckStatus.INCONCLUSIVE, "this design")
+    checks += connected
     (args.out / "ekm.json").write_text(ekm.model_dump_json(indent=2), encoding="utf-8")
     (args.out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
     report = {
@@ -146,8 +170,12 @@ def main(argv: list[str] | None = None) -> int:
         "checks": [c.model_dump(mode="json") for c in checks],
         "geometry_signature": run.result.get("geometry_signature", {}).get("sha256"),
         "connection_overlaps": run.result.get("measurements", {}).get("connection_overlaps", []),
+        "bodies": {"exact": bodies.exact, "parts": bodies.bodies, "gaps_mm": bodies.gaps_mm},
         "domain": domain.report,
         "structure": structure,
+        "acceptance": {"rule_sets": [rs.ref for rs in pinned], "design_fingerprint": design_fingerprint(plan)}
+        if pinned
+        else None,
     }
     register = drawing_register(ekm, plan, run.result, run.files_sha256)
     (args.out / "register.json").write_text(json.dumps(register, indent=2), encoding="utf-8")
@@ -156,26 +184,46 @@ def main(argv: list[str] | None = None) -> int:
     (args.out / "report.md").write_text(_markdown(ekm, report, checks, run.result, domain), encoding="utf-8")
 
     failed = [c for c in checks if c.failed]
-    unapproved = [c for c in checks if c.status is CheckStatus.PASS_UNAPPROVED]
+    unapproved = [c for c in checks if c.unapproved]
+    inconclusive = [c for c in checks if c.status is CheckStatus.INCONCLUSIVE]
     print(
-        f"{len(checks)} checks: {len(failed)} failed, {len(unapproved)} against unapproved rules. "
-        f"Report: {args.out / 'report.md'}"
+        f"{len(checks)} checks: {len(failed)} failed, {len(inconclusive)} inconclusive, "
+        f"{len(unapproved)} passed against unapproved criteria. Report: {args.out / 'report.md'}"
     )
     if not args.drawings:
         print("  Drawings not made (add --drawings): drawing and PDF checks not run.")
     for c in failed:
         print(f"  FAIL {c.id}: {c.detail}")
+    for c in inconclusive:
+        print(f"  INCONCLUSIVE {c.id}: {c.detail}")
+    for c in (c for c in checks if c.warned):
+        print(f"  WARNING {c.id}: {c.detail}")
     return 1 if failed else 0
 
 
-def worker_job(plan: Plan, drawings: bool) -> dict[str, Any]:
-    """The worker's job: the plan, and whether to make the drawings (the slow GUI phase, ADR-0001 finding 22)."""
-    return {
+def _content_for(extra: dict[str, list[Path]]) -> Callable[[str], Content]:
+    cache: dict[str, Content] = {}
+
+    def content(domain: str) -> Content:
+        if domain not in cache:
+            cache[domain] = Content.for_domain(domain, extra)
+        return cache[domain]
+
+    return content
+
+
+def worker_job(plan: Plan, drawings: bool, connectivity: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The worker's job: the plan, whether to make the drawings (the slow GUI phase, ADR-0001 finding 22) and the
+    part pairs whose distance it measures (ADR-0033)."""
+    job = {
         "schema_version": JOB_SCHEMA_VERSION,
         "template": WORKER_TEMPLATE,
         "plan": plan.model_dump(mode="json"),
         "drawings": drawings,
     }
+    if connectivity is not None:
+        job["connectivity"] = connectivity
+    return job
 
 
 def _markdown(
@@ -198,7 +246,9 @@ def _markdown(
         f"library items: {', '.join(report['library_items']) or 'none'}",
         f"- Design basis in effect: {', '.join(report['design_basis']) or 'none'}",
         f"- Generated: {report['generated_at']}",
-        f"- Checks: {len(checks)}, failed: {sum(c.failed for c in checks)}",
+        f"- Checks: {len(checks)}, failed: {sum(c.failed for c in checks)}, inconclusive: "
+        f"{sum(c.status is CheckStatus.INCONCLUSIVE for c in checks)}, "
+        f"failed warnings: {sum(c.warned for c in checks)}",
         "",
         "## EKM record",
         "",
@@ -214,7 +264,7 @@ def _markdown(
         "",
         "| Check | Status | Detail |",
         "|:---|:---|:---|",
-        *[f"| {c.id} | {c.status.value} | {c.detail} |" for c in checks],
+        *[f"| {c.id} | {_status(c)} | {c.detail} |" for c in checks],
         "",
         f"Simplified model: copes, cut-outs and corner connections are not modelled, so parts overlap at "
         f"{len(report['connection_overlaps'])} connections (listed in report.json, not counted as errors).",
@@ -279,6 +329,11 @@ def _short(value: Any) -> str:
     if isinstance(value, list):
         return "[" + ", ".join(_short(v) for v in value) + "]"
     return str(value)
+
+
+def _status(c: CheckResult) -> str:
+    notes = [*(["warning"] if c.severity == "warning" else []), *(["criterion not approved"] if c.unapproved else [])]
+    return f"{c.status.value} ({', '.join(notes)})" if notes else c.status.value
 
 
 def _check(check_id: str, ok: bool, detail: str, source: str) -> CheckResult:

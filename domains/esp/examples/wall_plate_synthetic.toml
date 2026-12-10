@@ -1,0 +1,38 @@
+# EKM record (ADR-0008): the support plate the synthetic bracket is bolted to. SYNTHETIC example: invented sizes.
+# A connected part of the bracket assembly (bracket_assembly_synthetic.toml, ADR-0030): its holes must line up with
+# the bracket's and take the same screws. One flat plate (a bent plate with one leg and no bends).
+schema_version = 2
+uuid = "9ab2ca5f-4d7b-4f01-bab2-03e601fda3d1"
+id = "wall-plate-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+plate_thickness_mm = { value = 15, unit = "mm", status = "specified", source = "synthetic" }
+plate_width_mm = { value = 100, unit = "mm", status = "specified", source = "synthetic: as wide as the bracket" }
+plate_height_mm = { value = 120, unit = "mm", status = "specified", source = "synthetic" }
+hole_diameter_mm = { value = 11, unit = "mm", status = "specified", source = "synthetic: clearance hole for M10" }
+hole_u_mm = { value = [25, 75], unit = "mm", status = "specified", source = "synthetic: the bracket's hole positions" }
+
+[[elements]]
+id = "plate"
+capability = "bent_plate"
+assembly = "WallPlate"
+assembly_description = "Support plate"
+
+[elements.args]
+name = "WallPlate"
+role = "support plate"
+description = "Support plate"
+material = "=material"
+density_kg_m3 = "=material_density_kg_m3"
+thickness_mm = "=plate_thickness_mm"
+inner_radius_mm = 0
+k_factor = "=lookup(bend_k_factors, material, plate_thickness_mm, 0)"  # no bends: kept for the flat pattern
+length_mm = "=plate_width_mm"
+legs_mm = "=[plate_height_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 0, -1]
+origin = [0, 0, 0]
+holes = [{ diameter_mm = "=hole_diameter_mm", leg = 0, across_mm = 0, u_mm = "=hole_u_mm" }]

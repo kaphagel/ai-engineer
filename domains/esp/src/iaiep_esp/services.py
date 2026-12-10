@@ -82,7 +82,9 @@ def hopper_cad(ctx: ServiceContext) -> ServiceResult:
     if "report.json" not in outputs:
         return ServiceResult(ok=False, outputs=outputs, message=f"no CAD result (exit code {code})", version=PACKAGE)
     report = json.loads(outputs["report.json"].read_text(encoding="utf-8"))
-    failed = [c["id"] for c in report["checks"] if c["status"] == CheckStatus.FAIL]
+    failed = [
+        c["id"] for c in report["checks"] if c["status"] == CheckStatus.FAIL and c.get("severity", "error") == "error"
+    ]
     gen, tpl = report["builder"], report["worker_template"]
     return ServiceResult(
         ok=code == 0,
@@ -110,7 +112,7 @@ def hopper_verification(ctx: ServiceContext) -> ServiceResult:
     result = json.loads(ctx.inputs["cad/result.json"].read_text(encoding="utf-8"))
     checks = run_checks(plan, result, cad_dir)
     findings += [f"{c.id}: {c.detail}" for c in checks if c.failed]
-    unapproved = [c.id for c in checks if c.status is CheckStatus.PASS_UNAPPROVED]
+    unapproved = [c.id for c in checks if c.unapproved]
     verdict = "conforms" if not findings else "nonconforming"
     record = {"verdict": verdict, "findings": findings, "checks": [c.model_dump(mode="json") for c in checks]}
     (ctx.workdir / "verification.json").write_text(json.dumps(record, indent=2), encoding="utf-8")

@@ -186,10 +186,12 @@ def test_a_nozzle_on_an_inclined_axis_has_its_hole_pipe_flange_instrument_and_sh
     assert all(min(p[1] + leg.extrude[1] for p in leg.outline) >= -1e-6 for leg in shield)
     assert probe.mass_kg == 5 and [r.id for r in placed.regions] == ["stud-withdrawal"]
     rod = next(p for p in placed.tubes if p.role == "instrument rod")
-    assert rod.length_mm == 300 and rod.outer_diameter_mm == 20
+    assert rod.outer_diameter_mm == 20
     assert list(rod.direction) == pytest.approx(inward)
-    assert rod.origin[1] == pytest.approx(0)
-    assert volume(rod) == pytest.approx(math.pi * 10**2 * 300)
+    # The rod hangs from the instrument on the flange (ADR-0033) and reaches 300 mm into the vessel (y = 0: inner face).
+    assert sum((rod.origin[i] - probe.outline[0][i]) * inward[i] for i in range(3)) == pytest.approx(0)
+    assert rod.origin[1] + rod.length_mm * rod.direction[1] == pytest.approx(300 * inward[1])
+    assert volume(rod) == pytest.approx(math.pi * 10**2 * rod.length_mm)
     assert volume(WALL, placed.cuts) < volume(WALL)
 
 

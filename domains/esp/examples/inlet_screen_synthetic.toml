@@ -15,6 +15,12 @@ data_classification = "public"
 rule_packages = ["esp.screen-field"]
 
 [parameters]
+flap_bar_lift_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic: flap bars and hooks above the bottom of the flap gap" }
+guide_drop_mm = { value = 6, unit = "mm", status = "specified", source = "synthetic: guide frame below the guide gap" }
+hook_bend_deg = { value = 180, unit = "deg", status = "specified", source = "synthetic: hooks bent back on themselves" }
+baffle_support_bends_deg = { value = [90, 135, -45], unit = "deg", status = "specified", source = "synthetic: the baffle supports' three bends" }
+flap_hook_bend_deg = { value = -180, unit = "deg", status = "specified", source = "synthetic: flap hooks bent back, away from the thickness" }
+guide_notch_outline_mm = { value = [[-10, 6], [10, 6], [10, 70], [-10, 70]], unit = "mm", status = "specified", source = "synthetic: notch outline in the guide's upright leg" }
 plate_length_mm = { value = 3000, unit = "mm", status = "specified", source = "synthetic" }
 plate_thickness_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic" }
 plate_bend_radius_mm = { value = 2, unit = "mm", status = "specified", source = "synthetic: inner radius = thickness" }
@@ -130,7 +136,7 @@ inner_radius_mm = "=hook_bend_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, hook_thickness_mm, hook_bend_radius_mm)"
 length_mm = "=hook_width_mm"
 legs_mm = "=[hook_leg_mm, hook_return_mm]"
-bends_deg = [180]
+bends_deg = "=[hook_bend_deg]"
 x_axis = [0, 0, 1]
 y_axis = [0, -1, 0]
 origin = "=[item + hook_centres_mm[0] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
@@ -154,7 +160,7 @@ inner_radius_mm = "=hook_bend_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, hook_thickness_mm, hook_bend_radius_mm)"
 length_mm = "=hook_width_mm"
 legs_mm = "=[hook_leg_mm, hook_return_mm]"
-bends_deg = [180]
+bends_deg = "=[hook_bend_deg]"
 x_axis = [0, 0, 1]
 y_axis = [0, -1, 0]
 origin = "=[item + hook_centres_mm[1] - hook_width_mm / 2, 0, plate_length_mm + hook_overhang_mm - hook_bend_radius_mm - hook_thickness_mm - hook_leg_mm]"
@@ -232,7 +238,7 @@ inner_radius_mm = "=baffle_support_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, baffle_support_thickness_mm, baffle_support_radius_mm)"
 length_mm = "=baffle_support_width_mm"
 legs_mm = "=[baffle_support_foot_mm, baffle_support_depth_mm, baffle_support_diagonal_mm, baffle_support_return_mm]"
-bends_deg = [90, 135, -45]
+bends_deg = "=baffle_support_bends_deg"
 # The walk starts at the top of the foot on the plate face and runs down; thickness upstream; swept along -x.
 x_axis = [0, 0, -1]
 y_axis = [0, -1, 0]
@@ -257,7 +263,7 @@ inner_radius_mm = "=baffle_support_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, baffle_support_thickness_mm, baffle_support_radius_mm)"
 length_mm = "=baffle_support_width_mm"
 legs_mm = "=[baffle_support_foot_mm, baffle_support_depth_mm, baffle_support_diagonal_mm, baffle_support_return_mm]"
-bends_deg = [90, 135, -45]
+bends_deg = "=baffle_support_bends_deg"
 x_axis = [0, 0, -1]
 y_axis = [0, -1, 0]
 origin = "=[item[0] + baffle_support_offsets_mm[1] + baffle_support_width_mm / 2, 0, item[1]]"
@@ -299,7 +305,7 @@ description = "Round bar"
 zone = "Flap-{i}"
 length_mm = "=flap_bar_length_mm"
 # On the flap's top edge, along +x.
-origin = "=[item - flap_bar_length_mm / 2, flap_thickness_mm / 2, -flap_gap_mm + 5]"
+origin = "=[item - flap_bar_length_mm / 2, flap_thickness_mm / 2, -flap_gap_mm + flap_bar_lift_mm]"
 x_axis = [0, 1, 0]
 y_axis = [0, 0, 1]
 
@@ -322,11 +328,11 @@ inner_radius_mm = "=flap_hook_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, flap_hook_thickness_mm, flap_hook_radius_mm)"
 length_mm = "=flap_hook_width_mm"
 legs_mm = "=flap_hook_legs_mm"
-bends_deg = [-180]
+bends_deg = "=[flap_hook_bend_deg]"
 # Down the downstream side, round under the bar (centred on its axis), up the upstream side; swept along +x.
 x_axis = [0, 0, -1]
 y_axis = [0, 1, 0]
-origin = "=[item + flap_hook_offsets_mm[0] - flap_hook_width_mm / 2, flap_thickness_mm / 2 + flap_hook_radius_mm, -flap_gap_mm + 5 + flap_hook_legs_mm[0]]"
+origin = "=[item + flap_hook_offsets_mm[0] - flap_hook_width_mm / 2, flap_thickness_mm / 2 + flap_hook_radius_mm, -flap_gap_mm + flap_bar_lift_mm + flap_hook_legs_mm[0]]"
 
 [[elements]]
 id = "flap_hooks_right"
@@ -347,10 +353,10 @@ inner_radius_mm = "=flap_hook_radius_mm"
 k_factor = "=lookup(bend_k_factors, material, flap_hook_thickness_mm, flap_hook_radius_mm)"
 length_mm = "=flap_hook_width_mm"
 legs_mm = "=flap_hook_legs_mm"
-bends_deg = [-180]
+bends_deg = "=[flap_hook_bend_deg]"
 x_axis = [0, 0, -1]
 y_axis = [0, 1, 0]
-origin = "=[item + flap_hook_offsets_mm[1] - flap_hook_width_mm / 2, flap_thickness_mm / 2 + flap_hook_radius_mm, -flap_gap_mm + 5 + flap_hook_legs_mm[0]]"
+origin = "=[item + flap_hook_offsets_mm[1] - flap_hook_width_mm / 2, flap_thickness_mm / 2 + flap_hook_radius_mm, -flap_gap_mm + flap_bar_lift_mm + flap_hook_legs_mm[0]]"
 
 # Guide cross bar: an angle below the plates (lying leg downstream, upright leg behind the webs), as long as the
 # suspension plate; its upright leg is notched where the plates' flanges pass through.
@@ -368,11 +374,11 @@ section = "L60x60x6"
 mark_prefix = "G"
 description = "Guide cross bar"
 length_mm = "=suspension_length_mm"
-origin = "=[-suspension_length_mm / 2, guide_offset_mm, -guide_gap_mm - 6]"
+origin = "=[-suspension_length_mm / 2, guide_offset_mm, -guide_gap_mm - guide_drop_mm]"
 x_axis = [0, 1, 0]
 y_axis = [0, 0, 1]
 notches = [
-  { width_mm = "=guide_notch_width_mm", outline_mm = [[-10, 6], [10, 6], [10, 70], [-10, 70]], u_mm = [
+  { width_mm = "=guide_notch_width_mm", outline_mm = "=guide_notch_outline_mm", u_mm = [
     { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm - web_mm / 2", pitch = "=plate_pitch_mm", count = "=plate_count" },
     { start = "=suspension_length_mm / 2 - (plate_count - 1) / 2 * plate_pitch_mm + web_mm / 2", pitch = "=plate_pitch_mm", count = "=plate_count" },
   ] },

@@ -17,6 +17,9 @@ node_modules/
 
 # Generated output
 out/
+
+# Revision store: the authoritative designs (ADR-0032). Local only; back it up like data/reference.
+store/
 *.FCBak
 
 # Confidential company reference data (spec D-15): never commit

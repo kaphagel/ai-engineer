@@ -6,11 +6,19 @@
 # a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
 # sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.5.0"
+version = "0.5.1"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
 # Panel sub-assemblies are named after their panel ("{wall}-T{tier}", tier 1 at the bottom).
+
+# Design values of the pattern (ADR-0032): named, never numbers in the element arguments. A record using the
+# pattern may give its own value of the same name.
+[parameters]
+hopper_keep_out_inset_mm = { value = 5, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+hopper_stiffener_interrupt_margin_mm = { value = 25, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+hopper_stiffener_min_length_mm = { value = 300, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+
 [[assemblies]]
 id = "LowerPart"
 description = "Hopper lower part"
@@ -35,7 +43,7 @@ description = "{Kind} wall panel, tier {tier}"
 description_mixed = "Wall panel, tier {tier}"
 # The bulk material: nothing may reach more than 5 mm inside the inner plate surfaces (tier beams touch it
 # through the panel gaps).
-keep_out = { id = "bulk", inset_mm = 5 }
+keep_out = { id = "bulk", inset_mm = "=hopper_keep_out_inset_mm" }
 walls = [
   { edge = 2, name = "SideLeft", kind = "side" },
   { edge = 0, name = "SideRight", kind = "side" },
@@ -161,8 +169,8 @@ host = "shell"
 layouts = "=hopper_stiffener_layouts"
 extend_over = ["tier_beams", "top_beams"]
 # Stiffeners stop this far from a door frame or a nozzle flange (trimmers around openings are not modelled).
-interrupt_margin_mm = 25
-min_length_mm = 300
+interrupt_margin_mm = "=hopper_stiffener_interrupt_margin_mm"
+min_length_mm = "=hopper_stiffener_min_length_mm"
 role = "stiffener"
 mark_prefix = "S"
 description = "Stiffener"

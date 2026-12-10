@@ -1,0 +1,16 @@
+# EKM record (ADR-0008): the nuts of the synthetic bracket joint (values only). SYNTHETIC: invented values.
+schema_version = 2
+uuid = "1f4538f4-df59-42ed-917b-a9e9217a16c6"
+id = "nuts-synthetic"
+domain = "esp"
+data_classification = "public"
+rule_packages = []
+
+[parameters]
+thread_diameter_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic: M10" }
+nut_height_mm = { value = 8, unit = "mm", status = "specified", source = "synthetic" }
+
+# The nut is a row of the (synthetic) catalogue (ADR-0031): its height follows its thread.
+[[selections]]
+table = "synthetic_nuts"
+columns = { thread_diameter_mm = "thread_diameter_mm", nut_height_mm = "height_mm" }

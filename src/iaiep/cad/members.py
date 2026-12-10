@@ -180,6 +180,55 @@ def _add_member(
     )
 
 
+# --- joint strips ------------------------------------------------------------------------------------
+
+
+def joint_strips(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
+    """A flat strip over every joint between two plates of one wall (ADR-0033): on their outer face, from ``lap_mm``
+    below the lower plate's top edge to ``lap_mm`` above the upper plate's bottom edge, so it bridges the joint gap
+    and touches both. The two plates must lie in one plane. Arguments: host; thickness_mm; lap_mm; role; description;
+    material; density_kg_m3; name (format with {wall} and {tier}, the lower plate's)."""
+    shell = ctx.shell(args["host"])
+    t, strip, lap = shell.thickness, float(args["thickness_mm"]), float(args["lap_mm"])
+    for lower in shell.panels:
+        if lower.tier == shell.tiers or not _reaches(lower, shell.bounds[lower.tier]):
+            continue
+        upper = _lowest_of(shell, lower.wall, lower.tier + 1)
+        n = lower.normal
+        offset = max(abs(_dot(_sub(q, lower.points[0]), n)) for q in upper.points)
+        if abs(_dot(n, upper.normal) - 1) > 1e-6 or offset > TOL:
+            raise ValueError(f"{eid}: {lower.name} and {upper.name} are not in one plane: no strip over their joint")
+        top, along = _top_edge(lower)
+        bottom = sorted(upper.points, key=lambda p: p[2])[:2]
+        if _dot(_sub(bottom[1], bottom[0]), along) < 0:
+            bottom = bottom[::-1]
+        up = _unit(_cross(n, along))
+        if _dot(up, UP) < 0:
+            up = _neg(up)
+        face = _scale(n, t)
+        outline = [
+            _add(_add(top[0], face), _scale(up, -lap)),
+            _add(_add(top[1], face), _scale(up, -lap)),
+            _add(_add(bottom[1], face), _scale(up, lap)),
+            _add(_add(bottom[0], face), _scale(up, lap)),
+        ]
+        width = _dot(_sub(outline[3], outline[0]), up)
+        ctx.fittings.append(
+            Plate(
+                name=str(args["name"]).format(wall=lower.wall, tier=lower.tier),
+                role=str(args["role"]),
+                zone=lower.name,
+                outline=outline,
+                extrude=_scale(n, strip),
+                thickness_mm=strip,
+                material=str(args["material"]),
+                density_kg_m3=float(args["density_kg_m3"]),
+                description=str(args["description"]),
+                bom_size_mm=(round(max(_distance(*top), _distance(*bottom)), 1), round(width, 1), strip),
+            )
+        )
+
+
 # --- face pattern ------------------------------------------------------------------------------------
 
 
@@ -767,7 +816,10 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     horizontal axis square to it), between the opposite inner wall faces. Arguments: host; direction; at;
     struts (profile, division (none: every division), level_offset_mm, overhang_mm beyond the inner wall face,
     plate_projection_mm (end plate beyond the member end), end_plate_mm [length, height, thickness]);
-    trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm);
+    trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm,
+    end_plate_thickness_mm, end_plate_below_mm: at each end a connection plate in the truss plane joins the truss to
+    the wall, from the inner wall face to the web's end and from the shell's top to that far below the lower member;
+    the members are slotted over it, ADR-0033);
     zone (formats with {tag}, the position's number from 1 in ascending order: one zone per position), role,
     mark_prefix, description, plate_role, plate_description, material, density_kg_m3, names (formats with {tag},
     {division}, {end}, {part})."""
@@ -799,8 +851,12 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     def plate(
         name: str, s: float, a0: float, a1: float, z0: float, z1: float, t: float, size: tuple[float, float]
     ) -> None:
+        polygon(name, s, [(a0, z0), (a1, z0), (a1, z1), (a0, z1)], t, size)
+
+    def polygon(name: str, s: float, section: list[tuple[float, float]], t: float, size: tuple[float, float]) -> None:
+        """A plate of thickness t centred on the plane at s on axis c, its outline given as (along d, z)."""
         base = _scale(c, s - t / 2)
-        outline = [_add(_add(base, _scale(d, a)), (0.0, 0.0, z)) for a, z in ((a0, z0), (a1, z0), (a1, z1), (a0, z1))]
+        outline = [_add(_add(base, _scale(d, a)), (0.0, 0.0, z)) for a, z in section]
         ctx.fittings.append(
             Plate(
                 name=name,
@@ -856,6 +912,18 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             z0, z1 = z_low + section.depth_mm / 2, z_up - section.depth_mm / 2
             size = (round(2 * web_half, 1), round(z1 - z0, 1))
             plate(str(args["truss_name"]).format(tag=tag, part="web"), s, -web_half, web_half, z0, z1, t, size)
+            # Connection plates (ADR-0033): from the web's end to the inner wall, following the wall through levels.
+            top = shell.levels[-1]
+            bottom = z_low - section.depth_mm / 2 - float(truss["end_plate_below_mm"])
+            levels = [bottom, *(lv for lv in shell.levels if bottom < lv < top), top]
+            t_end = float(truss["end_plate_thickness_mm"])
+            for end, label in ((-1.0, str(args["end_labels"][1])), (1.0, str(args["end_labels"][0]))):
+                wall = [(end * reach(s, z), z) for z in levels]
+                section_az = [(end * web_half, bottom), *wall, (end * web_half, top)]
+                section_az = section_az if end > 0 else section_az[::-1]
+                length = max(abs(a) for a, _ in wall) - web_half
+                name = str(args["truss_name"]).format(tag=tag, part=f"end-{label}")
+                polygon(name, s, section_az, t_end, (round(length, 1), round(top - bottom, 1)))
 
 
 # --- sections and helpers -------------------------------------------------------------------------------

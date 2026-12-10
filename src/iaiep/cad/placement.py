@@ -7,9 +7,11 @@ operations; no knowledge of the equipment or of the item:
 - ``wall_opening``: a prism cut through the plate, the item's envelope on the outer face and, if it has one, a
   clearance zone in front of the envelope that no part may enter; a part hanging through the opening into the vessel
   (``inner_depth_mm``) is a keep-out zone of the opening's size inside.
+- ``surface``: the item's envelope on the outer face, with its mass taken from the library item.
 - ``nozzle``: a cylindrical hole on an axis tilted below the horizontal, pointing into the vessel, at the
   placement point on the outer face; a pipe from the inner face outwards, a flange on its outer end, the
-  instrument's envelope on the flange and a withdrawal zone beyond it; optionally a shield of two flat legs
+  instrument's envelope on the flange (its sensing rod from there through the pipe into the vessel) and a withdrawal
+  zone beyond it; optionally a shield of two flat legs
   inside the vessel above the axis, clipped to the inner face.
 
 Every placement also reports the zone it occupies on the host's outer face (the outline of its parts projected
@@ -20,7 +22,7 @@ import math
 from dataclasses import dataclass, field
 
 from iaiep.cad.plan import BoughtIn, Cut, Plate, Region, Section, Tube, Vec3
-from iaiep.ekm.library import NozzleItem, WallOpeningItem
+from iaiep.ekm.library import NozzleItem, SurfaceMountedItem, WallOpeningItem
 
 Point2 = tuple[float, float]
 CUT_MARGIN_MM = 1.0  # the cutting prism starts and ends this far outside the plate
@@ -86,18 +88,50 @@ def face_frame(plate: Plate) -> FaceFrame:
 
 def place(
     name: str,
-    item: WallOpeningItem | NozzleItem,
+    item: SurfaceMountedItem | WallOpeningItem | NozzleItem,
     host: Plate,
     u: float,
     v: float,
     tilt_deg: float | None = None,
     zone: str | None = None,
 ) -> Placed:
+    if isinstance(item, SurfaceMountedItem):
+        return place_surface(name, item, host, u, v, zone)
     if isinstance(item, WallOpeningItem):
         return place_wall_opening(name, item, host, u, v, zone)
     if tilt_deg is None:
         raise ValueError(f"{name}: a nozzle needs axis_tilt_deg")
     return place_nozzle(name, item, host, u, v, tilt_deg, zone)
+
+
+def place_surface(
+    name: str, item: SurfaceMountedItem, host: Plate, u: float, v: float, zone: str | None = None
+) -> Placed:
+    frame = face_frame(host)
+    envelope = item.envelope
+    _inside_plate(name, item.ref, host, frame, u, v, envelope.width_mm / 2, envelope.height_mm / 2)
+
+    def rect(w: float) -> list[Vec3]:
+        a, b = envelope.width_mm / 2, envelope.height_mm / 2
+        return [frame.point(u + x, v + y, w) for x, y in ((-a, -b), (a, -b), (a, b), (-a, b))]
+
+    placed = Placed()
+    placed.bought_in.append(
+        BoughtIn(
+            name=name,
+            role=item.kind,
+            zone=zone or host.name,
+            item=item.id,
+            revision=item.revision,
+            designation=item.designation,
+            description=item.description,
+            mass_kg=item.mass_kg,
+            outline=rect(host.thickness_mm),
+            extrude=_scale(frame.n, envelope.depth_mm),
+        )
+    )
+    placed.zone = Zone(host.name, name, tuple(rect(host.thickness_mm)))
+    return placed
 
 
 def place_wall_opening(
@@ -255,9 +289,10 @@ def place_nozzle(
                 ),
                 mark_prefix="R",
                 description="Instrument sensing rod",
-                origin=inner,
+                # From the instrument on the flange through the pipe, rod_length_mm into the vessel (ADR-0033).
+                origin=head,
                 direction=axis,
-                length_mm=inst.rod_length_mm,
+                length_mm=pipe.length_mm + flange.thickness_mm + inst.rod_length_mm,
                 outer_diameter_mm=inst.rod_diameter_mm,
                 wall_thickness_mm=inst.rod_diameter_mm,
                 solid=True,

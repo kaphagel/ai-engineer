@@ -6,9 +6,20 @@
 # Record frame: x along the gas flow (towards the casing), the casing's inlet end plane at x = 0, z = 0 at the bottom
 # of the opening, centred across (rules esp.inlet-nozzle).
 id = "esp.inlet-nozzle"
-version = "0.1.0"
+version = "0.1.1"
 description = "Inlet nozzle: chamber with a profiled outer wall and flares, roof, box seat, transition, rings"
 rule_packages = ["esp.inlet-nozzle"]
+
+
+# Design values of the pattern (ADR-0032): named, never numbers in the element arguments. A record using the
+# pattern may give its own value of the same name.
+[parameters]
+inlet_strut_end_clearance_mm = { value = 50, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+inlet_ring_end_clearance_mm = { value = 10, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+inlet_ring_interrupt_margin_mm = { value = 50, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+inlet_ring_min_length_mm = { value = 150, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+inlet_corner_post_end_clearance_mm = { value = 20, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
+inlet_roof_stiffener_min_length_mm = { value = 300, unit = "mm", status = "assumed", source = "construction allowance of the pattern (was a number in its element arguments); company value open (ADR-0032)" }
 
 [[elements]]
 id = "chamber"
@@ -99,7 +110,7 @@ density_kg_m3 = "=material_density_kg_m3"
 name = "Transition-{half}"
 description = "Inlet transition plate (developed)"
 flange = { outer_diameter_mm = "=inlet_flange_outer_diameter_mm", thickness_mm = "=inlet_flange_thickness_mm", name = "Flange-{half}", description = "Inlet flange half", holes = { count = "=inlet_flange_hole_count", diameter_mm = "=inlet_flange_hole_diameter_mm", pitch_diameter_mm = "=inlet_flange_pitch_diameter_mm" } }
-corner_members = { section = "=inlet_transition_strut_profile", name = "Strut-{k}", description = "Transition corner stiffener", mark_prefix = "S", end_clearance_mm = 50 }
+corner_members = { section = "=inlet_transition_strut_profile", name = "Strut-{k}", description = "Transition corner stiffener", mark_prefix = "S", end_clearance_mm = "=inlet_strut_end_clearance_mm" }
 
 [[elements]]
 id = "rings"
@@ -113,9 +124,9 @@ host = "chamber"
 levels = "=chamber_stiffener_levels_mm"
 profiles = { outer = "=inlet_nozzle_outer_ring_profile", side = "=inlet_nozzle_side_ring_profile", flare = "=inlet_nozzle_side_ring_profile" }
 bend_profiles = { outer = "=inlet_nozzle_outer_bend_profile" }
-end_clearance_mm = 10
-interrupt_margin_mm = 50
-min_length_mm = 150
+end_clearance_mm = "=inlet_ring_end_clearance_mm"
+interrupt_margin_mm = "=inlet_ring_interrupt_margin_mm"
+min_length_mm = "=inlet_ring_min_length_mm"
 role = "stiffener"
 mark_prefix = "S"
 description = "Stiffener ring"
@@ -133,7 +144,7 @@ sequence = 6
 host = "chamber"
 corners = [["side", "flare"]]
 section = "=inlet_corner_post_profile"
-end_clearance_mm = 20
+end_clearance_mm = "=inlet_corner_post_end_clearance_mm"
 role = "corner post"
 mark_prefix = "C"
 description = "Corner post"
@@ -150,7 +161,7 @@ sequence = 5
 [elements.args]
 host = "roof"
 layouts = "=inlet_nozzle_roof_stiffener_layouts"
-min_length_mm = 300
+min_length_mm = "=inlet_roof_stiffener_min_length_mm"
 role = "stiffener"
 mark_prefix = "S"
 description = "Stiffener"

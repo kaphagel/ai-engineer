@@ -105,7 +105,54 @@ uv run iaiep-build domains/esp/examples/collecting_plates_synthetic.toml --out o
 # Inlet screen field: screen plates hung by hooks through a slotted suspension plate, with baffles, flaps and a
 # notched guide bar (flat plates from an outline, catalogue members with notches)
 uv run iaiep-build domains/esp/examples/inlet_screen_synthetic.toml --out out/inlet-screen-synthetic
+# Mounting bracket: the first workbench test part, one bent plate checked against FICTIONAL acceptance rule sets on
+# its built geometry (ADR-0028); add --acceptance DIR for rule sets kept outside the repository
+uv run iaiep-build domains/esp/examples/bracket_synthetic.toml --out out/bracket-synthetic
 ```
+
+**Acceptance rule sets** ([ADR-0028](doc/adr/0028-workbench-design-and-acceptance.md)): a record can pin versioned
+rule sets (`[acceptance]`) and bind each rule input to a geometry fact, a record parameter or a simulation result.
+Every check is `pass`, `fail`, `inconclusive`, `not_applicable` or `not_run`, with the approval of its criterion
+recorded separately. The repository holds only fictional test rule sets (`src/iaiep/data/acceptance/`).
+
+**Revisions and change requests** ([ADR-0029](doc/adr/0029-revisions-and-change-requests.md)): an approved design is
+an immutable revision; a change is a request against the revision it expects, built and checked on a working copy,
+then approved by a person with approval rights (`config/organisation.toml`) or rejected:
+
+```bash
+uv run iaiep-change baseline domains/esp/examples/bracket_synthetic.toml --store out/revisions --by engineering_owner
+uv run iaiep-change propose CHANGE.toml --store out/revisions          # report in the working copy
+uv run iaiep-change approve CHANGE_ID --store out/revisions --by engineering_owner
+uv run iaiep-change history RECORD_UUID --store out/revisions
+```
+
+**Connected changes** ([ADR-0030](doc/adr/0030-connected-changes-and-impact.md)): a system record is revised with its
+parts; a change that breaks an interface is refused and the report names the parts that must change, step by step
+along the chain. What-if, for the bracket bolted to a plate with screws, nuts and washers:
+
+```bash
+uv run iaiep-change impact domains/esp/examples/bracket_assembly_synthetic.toml --set bracket.hole_diameter_mm=13mm
+```
+
+**One source of truth** ([ADR-0032](doc/adr/0032-single-source-of-truth.md)): once baselined, the revision store
+(`store/`, git-ignored; `IAIEP_STORE`) is the design; repository records are seeds, and the build tools refuse a copy
+that differs from it. Every design value is a named parameter (`design.hidden_values`). Agents read one resolved,
+read-only model of the whole design and propose changes against its `change_target` names:
+
+```bash
+uv run iaiep-change baseline domains/esp/examples/esp_synthetic.toml --by engineering_owner
+uv run iaiep-change export 17b4236d-eaea-4904-b789-29081d293308      # store/<uuid>/export/revision-0001.json
+uv run iaiep-change checkout 17b4236d-eaea-4904-b789-29081d293308 --out out/esp-checkout
+uv run iaiep-system out/esp-checkout/system.json --out out/esp --build
+```
+
+**One body** ([ADR-0033](doc/adr/0033-connectivity-check.md)): every build checks that its parts are joined
+(`model.connected`); the system's arrangement fails a part that touches nothing (`arrangement.model.connected.*`),
+certain from the plan's convex hulls, exact from the CAD model (worker template weldment 0.15.0).
+
+A part of a system is changed only through it; a part's own failing rule is traced to the values that could fix it;
+with `--suggest` (and in every incomplete proposal, as `suggested-request.toml`) the system suggests the follow-on
+changes, for example catalogue rows from a design-basis table ([ADR-0031](doc/adr/0031-robust-connected-changes.md)).
 
 **Design basis** ([ADR-0019](doc/adr/0019-design-basis.md)): engineering values that are not part of one design
 (the bend rule, material, tolerances, hopper sizing rules, gaps and extensions, structural selections, stiffener

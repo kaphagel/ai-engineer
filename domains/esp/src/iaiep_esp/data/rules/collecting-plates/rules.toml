@@ -7,7 +7,7 @@
 # Prototype draft rules following the form of the reference collecting system, not approved.
 schema_version = 1
 id = "esp.collecting-plates"
-version = "0.2.0"
+version = "0.3.0"
 sub_assembly = "Collecting system"
 description = "Rows, fields and positions of the collecting plates, their suspension beams, hinges and bottom guides."
 source = "prototype draft rule (ADR-0026), following the reference collecting system's form; company rules open (E-02)"
@@ -110,10 +110,10 @@ expression = "collecting_beam_bottom_mm + collecting_beam_tube_height_mm"
 [[rules]]
 id = "hanger-level"
 type = "equation"
-description = "Centre of the suspension pipes the hinges hang from: a hinge's centre distance above the beam tubes."
+description = "Centre of the suspension pipes the hinges hang from: the hooks seated (ADR-0033), the upper bearing on the pipe's top and the beam tube on the lower's bottom, so a hinge's centre distance plus both hooks' clearances above the beam tubes."
 output = "collecting_hanger_z_mm"
 unit = "mm"
-expression = "collecting_beam_tube_z_mm + collecting_hinge_centres_mm"
+expression = "collecting_beam_tube_z_mm + collecting_hinge_centres_mm + 2 * collecting_hinge_inner_radius_mm - section(collecting_beam_tube_section, 'depth_mm') / 2 - collecting_hanger_pipe_radius_mm"
 
 [[rules]]
 id = "beams"
@@ -146,6 +146,54 @@ description = "A vertical tube at both ends of every outer beam, outside its cha
 output = "collecting_outer_tubes_mm"
 unit = ""
 expression = "[[g[0][0] - section(collecting_outer_tube_section, 'depth_mm') / 2 if g[1] == 0 else g[0][0] + g[0][1] + section(collecting_outer_tube_section, 'depth_mm') / 2, g[0][2], g[0][3]] for g in grid(collecting_outer_beams_mm, [0, 1])]"
+
+[[rules]]
+id = "support-face"
+type = "equation"
+description = "Where the outer rows' brackets bear (ADR-0033): the inner face of the portal columns, from the casing's middle."
+output = "collecting_support_face_y_mm"
+unit = "mm"
+expression = "casing_width_mm / 2 - collecting_support_depth_mm"
+
+[[rules]]
+id = "outer-tube-radius"
+type = "equation"
+description = "Outer radius of the outer beams' end tubes."
+output = "collecting_outer_tube_radius_mm"
+unit = "mm"
+expression = "section(collecting_outer_tube_section, 'depth_mm') / 2"
+
+[[rules]]
+id = "outer-bracket-level"
+type = "equation"
+description = "Underside of the outer brackets' seat plates: the end tubes stand on them (ADR-0033)."
+output = "collecting_outer_bracket_z_mm"
+unit = "mm"
+expression = "collecting_beam_bottom_mm + section(collecting_beam_section, 'depth_mm') - collecting_outer_tube_length_mm - collecting_outer_bracket_thickness_mm"
+
+[[rules]]
+id = "portal-planes"
+type = "equation"
+description = "The portals' planes: at the column lines, the end portals the end inset inside the casing's ends."
+output = "collecting_portal_x_mm"
+unit = "mm"
+expression = "[c + (collecting_end_inset_mm if i == 0 else (-collecting_end_inset_mm if i == len(column_lines_mm) - 1 else 0)) for i, c in zip(range(len(column_lines_mm)), column_lines_mm)]"
+
+[[rules]]
+id = "outer-tube-supports"
+type = "equation"
+description = "Where each outer beam end tube is carried (ADR-0033): [x and y of the tube's centre, x of the nearest portal's plane, +1 or -1 the side of the casing, field]."
+output = "collecting_outer_tube_supports_mm"
+unit = ""
+expression = "[[t[0], t[1] + collecting_plate_thickness_mm + section(collecting_beam_section, 'web_thickness_mm') / 2, [c for c in collecting_portal_x_mm if abs(c - t[0]) == min([abs(k - t[0]) for k in collecting_portal_x_mm])][0], 1 if t[1] > 0 else -1, t[2]] for t in collecting_outer_tubes_mm]"
+
+[[rules]]
+id = "outer-brackets"
+type = "equation"
+description = "A bracket under every outer beam end tube (ADR-0033), a seat plate the tube stands on: along the gas flow from the tube over the nearest column's flange by the lap (on the tube's side of the portal, clear of its girder), across from the column's inner face to the lap past the tube: [x, y (corner nearest -x, -y), z of its underside, length, width, field]."
+output = "collecting_outer_brackets_mm"
+unit = ""
+expression = "[[min(a[0] - collecting_outer_tube_radius_mm, e), min(a[3] * collecting_support_face_y_mm, a[1] - a[3] * (collecting_outer_tube_radius_mm + collecting_outer_bracket_lap_mm)), collecting_outer_bracket_z_mm, max(a[0] + collecting_outer_tube_radius_mm, e) - min(a[0] - collecting_outer_tube_radius_mm, e), max(a[3] * collecting_support_face_y_mm, a[1] - a[3] * (collecting_outer_tube_radius_mm + collecting_outer_bracket_lap_mm)) - min(a[3] * collecting_support_face_y_mm, a[1] - a[3] * (collecting_outer_tube_radius_mm + collecting_outer_bracket_lap_mm)), a[4]] for a, e in zip(collecting_outer_tube_supports_mm, [s[2] + (1 if s[0] > s[2] else -1) * (collecting_support_half_width_mm - collecting_outer_bracket_lap_mm) for s in collecting_outer_tube_supports_mm])]"
 
 [[rules]]
 id = "guides"

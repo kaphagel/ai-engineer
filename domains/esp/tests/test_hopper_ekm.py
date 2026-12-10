@@ -447,3 +447,34 @@ def test_a_nesting_declaration_must_match_and_may_not_put_a_sub_assembly_in_two_
     data["assemblies"] = [{"id": "Left", "description": "Left walls", "contains": ["SideLeft-*"]}]
     with pytest.raises(ValueError, match="SideLeft-T1 would be in both LowerPart and Left"):
         plan(data)
+
+
+def test_a_reference_group_matches_the_numbered_frames_the_model_generates() -> None:
+    """A reference item for "Bracing" was reported as not generated after the frames became Bracing-1 and -2."""
+    from iaiep_esp.hopper.reference import Reference, compare
+
+    reference = Reference(
+        name="synthetic",
+        drawing="D1",
+        data_classification="internal",
+        plates=[],
+        profiles=[
+            {
+                "description": "struts",
+                "drawing": "D2",
+                "panel": "Bracing",
+                "profile": "D89",
+                "quantity": 2,
+                "length_mm": 1000,
+                "mass_kg": 20,
+            },
+        ],
+    )
+    struts = {f"Strut-{i}": {"panel": f"Bracing-{i}", "profile": "D89", "length_mm": 1000.0} for i in (1, 2)}
+    others = {"Strut-x": {"panel": "Bracing-extra", "profile": "D89", "length_mm": 1000.0}}
+    result = {
+        "measurements": {"panels": {}, "profiles": struts | others},
+        "bom": [{"unit_mass_kg": 10.0, "parts": list(struts)}],
+    }
+    (row,) = compare(reference, result, 7850, 6)
+    assert row.generated.startswith("2 x L=1000") and row.difference.startswith("qty +0")
