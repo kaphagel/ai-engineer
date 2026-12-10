@@ -17,6 +17,7 @@ from iaiep.cad.cli import main
 from iaiep.cad.worker import WorkerSettings
 
 EXAMPLE = Path(__file__).parents[2] / "domains" / "esp" / "examples" / "hopper_synthetic.toml"
+RAPPING_DRIVE = EXAMPLE.parent / "rapping_drive_synthetic.toml"
 
 
 def _worker_image_available() -> bool:
@@ -42,6 +43,17 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     assert (lower["number"], lower["scope"]["ids"]) == ("P0000-HOP-0001-A1", ["LowerPart"])
     assert [n["assembly_of"] for n in register["sub_drawing_list"]] == ["P0000-HOP-0001-A1"] * 2
     assert all((out / d["file"]).is_file() for d in register["drawings"])
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _worker_image_available(), reason="Docker or the FreeCAD worker image is not available")
+def test_synthetic_rapping_drive_drawings_include_bought_in_extents(tmp_path: Path) -> None:
+    out = tmp_path / "rapping-drive"
+    assert main([str(RAPPING_DRIVE), "--out", str(out), "--drawings"]) == 0
+    checks = {c["id"]: c["status"] for c in json.loads((out / "report.json").read_text())["checks"]}
+    assert checks["model.no_interference"] == "pass"
+    assert checks["worker.view.ViewFront.inside_frame"] == "pass"
+    assert checks["worker.view.ViewTop.inside_frame"] == "pass"
 
 
 @pytest.mark.integration

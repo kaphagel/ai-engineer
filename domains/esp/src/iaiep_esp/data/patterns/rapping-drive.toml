@@ -1,0 +1,299 @@
+# Data-driven envelope model of the discharge rapping drive. Purchased motor envelopes use the generic component
+# library; the FreeCAD worker remains equipment-agnostic.
+id = "esp.rapping-drive"
+version = "0.2.1"
+description = "Discharge rapping drive frame, housings, shaft and drive-head envelope"
+rule_packages = ["esp.rapping-drive"]
+
+[[elements]]
+id = "frame_x_members"
+designations = { product = "-RD1" }
+capability = "member"
+assembly = "RappingDriveFrame"
+assembly_description = "Rapping drive support frame"
+each = "[-rapping_frame_outer_width_mm / 2, rapping_frame_outer_width_mm / 2]"
+
+[elements.args]
+section = "=rapping_frame_section"
+name = "FrameX-{i}"
+role = "support-frame member"
+mark_prefix = "M"
+description = "Rapping drive support frame angle"
+orientation = "leg_on_plate"
+origin = "=[-rapping_frame_outer_width_mm / 2, item, 0]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+length_mm = "=rapping_frame_outer_width_mm"
+
+[[elements]]
+id = "frame_y_members"
+designations = { product = "-RD1" }
+capability = "member"
+assembly = "RappingDriveFrame"
+each = "[-rapping_frame_outer_width_mm / 2, rapping_frame_outer_width_mm / 2]"
+sequence = 2
+
+[elements.args]
+section = "=rapping_frame_section"
+name = "FrameY-{i}"
+role = "support-frame member"
+mark_prefix = "M"
+description = "Rapping drive support frame angle"
+orientation = "leg_on_plate"
+origin = "=[item, -rapping_frame_outer_width_mm / 2, 0]"
+x_axis = [-1, 0, 0]
+y_axis = [0, 0, 1]
+length_mm = "=rapping_frame_outer_width_mm"
+
+[[elements]]
+id = "support_bracket"
+designations = { product = "-RD2" }
+capability = "shell_from_sections"
+assembly = "RappingDriveSupport"
+assembly_description = "Drive support bracket and base flange"
+
+[elements.args]
+levels = "=rapping_support_bracket_levels_mm"
+sections = { rectangles = { lengths = "=[rapping_support_bracket_width_mm, rapping_support_bracket_width_mm]", widths = "=[rapping_support_bracket_width_mm, rapping_support_bracket_width_mm]" } }
+thickness_mm = "=rapping_support_bracket_thickness_mm"
+material = "S235JR"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}"
+role = "support bracket"
+description = "Rapping drive support bracket {wall}"
+walls = [
+  { edge = 0, name = "BracketFront", kind = "side" },
+  { edge = 1, name = "BracketRight", kind = "side" },
+  { edge = 2, name = "BracketBack", kind = "side" },
+  { edge = 3, name = "BracketLeft", kind = "side" },
+]
+
+[[elements]]
+id = "support_base_flange"
+designations = { product = "-RD2" }
+capability = "member"
+assembly = "RappingDriveSupport"
+sequence = 3
+
+[elements.args]
+section = "=rapping_base_flange_section"
+name = "SupportBaseFlange"
+role = "base flange"
+mark_prefix = "M"
+description = "Rapping drive support base flange"
+origin = "=[0, 0, rapping_support_bracket_levels_mm[1]]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_base_flange_thickness_mm"
+
+[[elements]]
+id = "lower_housing"
+designations = { product = "-RD3" }
+capability = "member"
+assembly = "RappingDriveHousing"
+assembly_description = "Lower cylindrical drive housing"
+sequence = 4
+
+[elements.args]
+section = "=rapping_lower_housing_section"
+name = "LowerHousing"
+role = "housing shell"
+mark_prefix = "M"
+description = "Lower cylindrical housing shell"
+origin = "=[0, 0, rapping_lower_housing_start_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_lower_housing_length_mm"
+
+[[elements]]
+id = "housing_top_flange"
+designations = { product = "-RD3" }
+capability = "member"
+assembly = "RappingDriveHousing"
+sequence = 5
+
+[elements.args]
+section = "=rapping_base_flange_section"
+name = "HousingTopFlange"
+role = "housing flange"
+mark_prefix = "M"
+description = "Housing top flange"
+origin = "=[0, 0, rapping_housing_top_flange_z_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_base_flange_thickness_mm"
+
+[[elements]]
+id = "upper_housing"
+designations = { product = "-RD4" }
+capability = "member"
+assembly = "RappingDriveHousing"
+sequence = 6
+
+[elements.args]
+section = "=rapping_upper_housing_section"
+name = "UpperHousing"
+role = "housing shell"
+mark_prefix = "M"
+description = "Upper cylindrical housing shell"
+origin = "=[0, 0, rapping_upper_housing_start_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_upper_housing_length_mm"
+
+[[elements]]
+id = "drive_head"
+designations = { product = "-RD5" }
+capability = "shell_from_sections"
+assembly = "RappingDriveHead"
+assembly_description = "Tapered drive head housing and side support"
+sequence = 7
+
+[elements.args]
+levels = "=rapping_head_levels_mm"
+sections = { polygons = "=rapping_head_sections_mm" }
+thickness_mm = "=rapping_head_thickness_mm"
+material = "S235JR"
+density_kg_m3 = "=material_density_kg_m3"
+name_format = "{wall}"
+role = "head panel"
+description = "Tapered drive head panel {wall}"
+walls = [
+  { edge = 0, name = "Head-1", kind = "head" },
+  { edge = 1, name = "Head-2", kind = "head" },
+  { edge = 2, name = "Head-3", kind = "head" },
+  { edge = 3, name = "Head-4", kind = "head" },
+  { edge = 4, name = "Head-5", kind = "head" },
+  { edge = 5, name = "Head-6", kind = "head" },
+  { edge = 6, name = "Head-7", kind = "head" },
+  { edge = 7, name = "Head-8", kind = "head" },
+]
+
+[[elements]]
+id = "head_cap"
+designations = { product = "-RD5" }
+capability = "member"
+assembly = "RappingDriveHead"
+sequence = 8
+
+[elements.args]
+section = "=rapping_head_cap_section"
+name = "HeadCap"
+role = "head cap"
+mark_prefix = "M"
+description = "Drive head cap"
+origin = "=[0, 0, rapping_head_levels_mm[1]]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_head_cap_thickness_mm"
+
+[[elements]]
+id = "drive_shaft"
+designations = { product = "-RD6" }
+capability = "member"
+assembly = "RappingDriveShaft"
+assembly_description = "Vertical drive shaft"
+sequence = 9
+
+[elements.args]
+section = "=rapping_shaft_section"
+name = "DriveShaft"
+role = "drive shaft"
+mark_prefix = "M"
+description = "Vertical drive shaft envelope"
+origin = "=[0, 0, rapping_shaft_start_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_shaft_length_mm"
+
+[[elements]]
+id = "shaft_hub"
+designations = { product = "-RD6" }
+capability = "member"
+assembly = "RappingDriveShaft"
+sequence = 10
+
+[elements.args]
+section = "=rapping_shaft_hub_section"
+name = "ShaftHub"
+role = "shaft hub"
+mark_prefix = "M"
+description = "Upper shaft hub envelope"
+origin = "=[0, 0, rapping_shaft_hub_start_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 1, 0]
+length_mm = "=rapping_shaft_hub_length_mm"
+
+[[elements]]
+id = "head_gussets"
+designations = { product = "-RD7" }
+capability = "flat_plate"
+assembly = "RappingDriveHead"
+each = "[-1, 1]"
+sequence = 11
+
+[elements.args]
+name = "HeadGusset-{i}"
+role = "head support gusset"
+origin = "=[rapping_head_gusset_x_mm, item * rapping_head_gusset_offset_mm, rapping_head_gusset_z_mm]"
+x_axis = [1, 0, 0]
+y_axis = [0, 0, 1]
+outline_mm = "=rapping_head_gusset_outline_mm"
+thickness_mm = "=rapping_head_gusset_thickness_mm"
+material = "S235JR"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Drive head support gusset"
+
+[[elements]]
+id = "motor_mount"
+designations = { product = "-RD8" }
+capability = "flat_plate"
+assembly = "RappingDriveHead"
+sequence = 12
+
+[elements.args]
+name = "MotorMount"
+role = "motor mounting plate"
+origin = "=[rapping_motor_mount_x_mm, -rapping_motor_mount_width_mm / 2, rapping_motor_mount_z_mm]"
+x_axis = [0, 1, 0]
+y_axis = [0, 0, 1]
+outline_mm = "=[[0, 0], [rapping_motor_mount_width_mm, 0], [rapping_motor_mount_width_mm, rapping_motor_mount_height_mm], [0, rapping_motor_mount_height_mm]]"
+thickness_mm = "=rapping_motor_mount_thickness_mm"
+material = "S235JR"
+density_kg_m3 = "=material_density_kg_m3"
+description = "Motor mounting plate"
+
+[[components]]
+id = "gear_motor"
+designations = { product = "-RD9" }
+item = "esp.drive-motor-synthetic"
+revision = "A"
+assembly = "RappingDriveHead"
+status = "selected"
+rationale = "Synthetic envelope placeholder for the external gear-motor unit"
+when = "rapping_motor_included"
+placement = { element = "motor_mount", part = "MotorMount", u_mm = "=rapping_motor_mount_width_mm / 2", v_mm = "=rapping_motor_mount_height_mm / 2" }
+
+[drawing_layout]
+document_type = "Assembly drawing"
+
+[[drawing_layout.dimensions]]
+name = "frame_outer_width"
+kind = "DistanceX"
+view = "top"
+a = "[-rapping_frame_outer_width_mm / 2, -rapping_frame_outer_width_mm / 2, 0]"
+b = "[rapping_frame_outer_width_mm / 2, -rapping_frame_outer_width_mm / 2, 0]"
+expected = "rapping_frame_outer_width_mm"
+row = 0
+
+[[drawing_layout.dimensions]]
+name = "frame_inner_width"
+kind = "DistanceX"
+view = "top"
+a = "[-rapping_frame_inner_width_mm / 2, -rapping_frame_inner_width_mm / 2, 0]"
+b = "[rapping_frame_inner_width_mm / 2, -rapping_frame_inner_width_mm / 2, 0]"
+expected = "rapping_frame_inner_width_mm"
+row = 1
+
+[[drawing_layout.notes]]
+text = "ENVELOPE MODEL: GEOMETRY AND FIT ARE PROVISIONAL; NOT FOR FABRICATION."

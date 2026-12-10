@@ -14,7 +14,7 @@ from iaiep.cad.arrangement import arrangement_plan
 from iaiep.cad.cli import plan_for
 from iaiep.cad.connectivity import JointGap, connectivity_checks
 from iaiep.cad.dependencies import check_inputs
-from iaiep.cad.plan import FoldedPlate, Profile
+from iaiep.cad.plan import BoughtIn, FoldedPlate, Plate, Profile, Tube
 from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
@@ -299,6 +299,37 @@ def test_the_hot_roof_is_a_grid_of_stiffened_panels_with_suspension_frames_and_d
     assert min(b[1] for b in channels) == pytest.approx(-1900 + 60 + 60)
     assert max(b[4] for b in channels) == pytest.approx(-1900 + 1080 - 60 - 60)
     assert (cover[0] + cover[3]) / 2 == pytest.approx(-2000) and (cover[1] + cover[4]) / 2 == pytest.approx(-1360)
+
+
+def test_the_rapping_drive_models_the_major_assembly_envelopes() -> None:
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "rapping_drive_synthetic.toml").read_text(encoding="utf-8"))
+    ekm, plan = plan_for(content.compose(data), content)
+    members = [p for p in plan.parts if isinstance(p, Profile) and p.role == "support-frame member"]
+    assert len(members) == 4
+    assert {p.section.name for p in members} == {"L100x70x8"}
+    assert {p.length_mm for p in members} == {900}
+    assert {p.direction for p in members} == {(1.0, 0.0, 0.0), (0.0, 1.0, 0.0)}
+    assert {p.origin[:2] for p in members} == {
+        (-450, -450),
+        (-450, 450),
+        (450, -450),
+    }
+    support_sides = [p for p in plan.parts if isinstance(p, Plate) and p.role == "support bracket"]
+    assert len(support_sides) == 4
+    head_panels = [p for p in plan.parts if isinstance(p, Plate) and p.role == "head panel"]
+    assert len(head_panels) == 8
+    gussets = [p for p in plan.parts if isinstance(p, Plate) and p.role == "head support gusset"]
+    assert len(gussets) == 2
+    housings = [p for p in plan.parts if isinstance(p, Tube) and p.role == "housing shell"]
+    assert {p.length_mm for p in housings} == {180, 710}
+    shafts = [p for p in plan.parts if isinstance(p, Tube) and p.role == "drive shaft"]
+    assert len(shafts) == 1 and shafts[0].length_mm == 878
+    motors = [p for p in plan.parts if isinstance(p, BoughtIn)]
+    assert len(motors) == 1
+    assert motors[0].designation == "SYN-GEAR-MOTOR" and motors[0].mass_kg == 42
+    assert ekm.parameters["rapping_frame_inner_width_mm"].value == 760
+    assert ekm.parameters["rapping_motor_included"].value is True
 
 
 def test_the_primary_structure_is_a_portal_inside_the_casing_at_every_column_line() -> None:

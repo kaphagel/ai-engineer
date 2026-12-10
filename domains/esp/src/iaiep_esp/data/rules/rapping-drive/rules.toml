@@ -1,0 +1,28 @@
+# Rule package: discharge rapping drive envelope (ADR-0027). Prototype geometry and fit checks are not approved.
+schema_version = 1
+id = "esp.rapping-drive"
+version = "0.2.0"
+sub_assembly = "Discharge rapping drive"
+description = "Provisional envelope geometry and fit constraints for the discharge rapping drive."
+source = "prototype draft based on assembly and component drawings; interfaces and operating rules remain open"
+approved = false
+
+[[rules]]
+id = "head-sections"
+type = "equation"
+description = "Eight-sided lower and upper outlines of the tapered drive head envelope."
+output = "rapping_head_sections_mm"
+unit = "mm"
+expression = "[[[rapping_head_lower_radius_mm, 0], [rapping_head_lower_radius_mm * 0.7071067812, rapping_head_lower_radius_mm * 0.7071067812], [0, rapping_head_lower_radius_mm], [-rapping_head_lower_radius_mm * 0.7071067812, rapping_head_lower_radius_mm * 0.7071067812], [-rapping_head_lower_radius_mm, 0], [-rapping_head_lower_radius_mm * 0.7071067812, -rapping_head_lower_radius_mm * 0.7071067812], [0, -rapping_head_lower_radius_mm], [rapping_head_lower_radius_mm * 0.7071067812, -rapping_head_lower_radius_mm * 0.7071067812]], [[rapping_head_upper_radius_mm, 0], [rapping_head_upper_radius_mm * 0.7071067812, rapping_head_upper_radius_mm * 0.7071067812], [0, rapping_head_upper_radius_mm], [-rapping_head_upper_radius_mm * 0.7071067812, rapping_head_upper_radius_mm * 0.7071067812], [-rapping_head_upper_radius_mm, 0], [-rapping_head_upper_radius_mm * 0.7071067812, -rapping_head_upper_radius_mm * 0.7071067812], [0, -rapping_head_upper_radius_mm], [rapping_head_upper_radius_mm * 0.7071067812, -rapping_head_upper_radius_mm * 0.7071067812]]]"
+
+[[rules]]
+id = "frame-fits-roof"
+type = "constraint"
+description = "The four frame members form a positive-width square around the specified clear opening."
+expression = "rapping_frame_outer_width_mm > rapping_frame_inner_width_mm and rapping_frame_outer_width_mm - rapping_frame_inner_width_mm == 2 * section(rapping_frame_section, 'width_mm')"
+
+[[rules]]
+id = "positive-drive-envelopes"
+type = "constraint"
+description = "The support bracket, shell, shaft and tapered head have positive dimensions and an inward-tapering head."
+expression = "rapping_support_bracket_width_mm > 0 and rapping_support_bracket_thickness_mm > 0 and rapping_lower_housing_length_mm > 0 and rapping_upper_housing_length_mm > 0 and rapping_shaft_length_mm > 0 and rapping_head_lower_radius_mm > rapping_head_upper_radius_mm > 0"

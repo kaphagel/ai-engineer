@@ -1,0 +1,143 @@
+# EKM record (synthetic): all dimensions, sections and product envelopes are invented for an assembly-model example.
+schema_version = 2
+uuid = "0d3d9ec0-bcdd-4eb0-9f6e-d4cae48ec4d8"
+id = "rapping-drive-synthetic"
+designations = { product = "-RD1" }
+designation_policy = "esp.designation-draft"
+domain = "esp"
+data_classification = "public"
+pattern = "esp.rapping-drive"
+
+[parameters]
+rapping_frame_outer_width_mm = { value = 900, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_frame_inner_width_mm = { value = 760, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_frame_section = { value = "L100x70x8", status = "specified", source = "synthetic catalogue section" }
+rapping_support_bracket_levels_mm = { value = [100, 200], unit = "mm", status = "specified", source = "synthetic example" }
+rapping_support_bracket_width_mm = { value = 900, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_support_bracket_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_base_flange_section = { value = "D640", status = "specified", source = "synthetic catalogue section" }
+rapping_base_flange_thickness_mm = { value = 8, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_lower_housing_section = { value = "D610x5", status = "specified", source = "synthetic catalogue section" }
+rapping_lower_housing_start_mm = { value = 208, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_lower_housing_length_mm = { value = 710, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_housing_top_flange_z_mm = { value = 918, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_upper_housing_section = { value = "D564x5", status = "specified", source = "synthetic catalogue section" }
+rapping_upper_housing_start_mm = { value = 926, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_upper_housing_length_mm = { value = 180, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_levels_mm = { value = [1106, 1320], unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_lower_radius_mm = { value = 282, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_upper_radius_mm = { value = 192, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_cap_section = { value = "D384", status = "specified", source = "synthetic catalogue section" }
+rapping_head_cap_thickness_mm = { value = 5, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_shaft_section = { value = "D50", status = "specified", source = "synthetic catalogue section" }
+rapping_shaft_start_mm = { value = 205, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_shaft_length_mm = { value = 878, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_shaft_hub_section = { value = "D126", status = "specified", source = "synthetic catalogue section" }
+rapping_shaft_hub_start_mm = { value = 1325, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_shaft_hub_length_mm = { value = 70, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_gusset_x_mm = { value = 180, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_gusset_offset_mm = { value = 168, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_gusset_z_mm = { value = 1060, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_gusset_outline_mm = { value = [[0, 0], [280, 0], [220, 220]], unit = "mm", status = "specified", source = "synthetic example" }
+rapping_head_gusset_thickness_mm = { value = 8, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_motor_mount_x_mm = { value = 300, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_motor_mount_width_mm = { value = 320, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_motor_mount_height_mm = { value = 220, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_motor_mount_z_mm = { value = 1160, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_motor_mount_thickness_mm = { value = 10, unit = "mm", status = "specified", source = "synthetic example" }
+rapping_motor_included = { value = true, status = "specified", source = "synthetic example" }
+
+[sections.L100x70x8]
+kind = "angle"
+designation = "L 100x70x8"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 100
+width_mm = 70
+web_thickness_mm = 8
+flange_thickness_mm = 8
+mass_per_m_kg = 10.4
+source = "synthetic catalogue value"
+
+[sections.D640]
+kind = "round_bar"
+designation = "D640 solid (synthetic flange)"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 640
+width_mm = 640
+web_thickness_mm = 320
+flange_thickness_mm = 320
+mass_per_m_kg = 2523
+source = "synthetic catalogue value"
+
+[sections.D610x5]
+kind = "tube"
+designation = "D610x5"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 610
+width_mm = 610
+web_thickness_mm = 5
+flange_thickness_mm = 5
+mass_per_m_kg = 74.6
+source = "synthetic catalogue value"
+
+[sections.D564x5]
+kind = "tube"
+designation = "D564x5"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 564
+width_mm = 564
+web_thickness_mm = 5
+flange_thickness_mm = 5
+mass_per_m_kg = 69.2
+source = "synthetic catalogue value"
+
+[sections.D384]
+kind = "round_bar"
+designation = "D384 solid (synthetic cap)"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 384
+width_mm = 384
+web_thickness_mm = 192
+flange_thickness_mm = 192
+mass_per_m_kg = 906.9
+source = "synthetic catalogue value"
+
+[sections.D50]
+kind = "round_bar"
+designation = "D50 solid"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 50
+width_mm = 50
+web_thickness_mm = 25
+flange_thickness_mm = 25
+mass_per_m_kg = 15.4
+source = "synthetic catalogue value"
+
+[sections.D126]
+kind = "round_bar"
+designation = "D126 solid (synthetic hub)"
+standard = "Synthetic"
+material = "S235JR EN 10025-2"
+depth_mm = 126
+width_mm = 126
+web_thickness_mm = 63
+flange_thickness_mm = 63
+mass_per_m_kg = 97.8
+source = "synthetic catalogue value"
+
+[drawing]
+title = "ESP DISCHARGE RAPPING DRIVE"
+supplementary_title_1 = "Synthetic assembly envelope"
+drawing_number = "P0000-RAP-0001"
+revision_index = "A"
+date_of_issue = "2026-12-09"
+creator = "iaiep"
+responsible_department = "Engineering"
+legal_owner_1 = "Synthetic data"

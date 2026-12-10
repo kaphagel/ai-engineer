@@ -1,0 +1,14 @@
+# Synthetic gear-motor envelope only; dimensions and mass are invented, unapproved and not a manufacturer model.
+schema_version = 2
+uuid = "49909b0e-5ed1-4d7b-b1b4-515e50ed6fad"
+id = "esp.drive-motor-synthetic"
+revision = "A"
+kind = "standard_product"
+description = "Synthetic gear-motor assembly envelope"
+designation = "SYN-GEAR-MOTOR"
+mass_kg = 42
+data_classification = "public"
+source = "synthetic example envelope"
+approved = false
+mounting = "surface"
+envelope = { width_mm = 280, height_mm = 180, depth_mm = 340 }
