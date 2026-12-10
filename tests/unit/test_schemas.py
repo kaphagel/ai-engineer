@@ -56,3 +56,21 @@ def test_the_schema_refuses_an_argument_in_the_wrong_place() -> None:
     bracing["args"]["joints_complete"] = True
     messages = [e.message for e in validator("pattern").iter_errors(pattern)]
     assert any("'joints_complete' was unexpected" in m for m in messages)
+
+
+def test_a_misspelt_key_deep_in_an_argument_is_refused_by_the_build_and_the_schema() -> None:
+    """Tables at any depth: a stiffener layout's spacing, a bracket's plates per wall kind."""
+    from iaiep.cad.arguments import check
+
+    layouts = [{"kind": "side", "position": "bottom", "spacing": {"max_mm": 800, "profle": "L75"}}]
+    with pytest.raises(ValueError, match=r"layouts\[0\]\.spacing takes no argument 'profle' \(did you mean 'profile'"):
+        check("stiffeners", "face_pattern", {"layouts": layouts})
+    plates = {"side": [{"role": "gusset", "thickness_mm": 12, "quantiy": 2}]}
+    with pytest.raises(ValueError, match=r"plates\.side\[0\] takes no argument 'quantiy'"):
+        check("brackets", "wall_brackets", {"plates": plates})
+    check("brackets", "wall_brackets", {"plates": "=bracket_plates"})  # an expression is left to the build
+
+    pattern = tomllib.loads((ROOT / "domains/esp/src/iaiep_esp/data/patterns/hopper-trough.toml").read_text())
+    stiffeners = next(e for e in pattern["elements"] if e["capability"] == "face_pattern")
+    stiffeners["args"]["layouts"] = layouts
+    assert any("'profle' was unexpected" in e.message for e in validator("pattern").iter_errors(pattern))

@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from iaiep.acceptance import RuleSet
-from iaiep.cad.arguments import ARGUMENTS
+from iaiep.cad.arguments import ARGUMENTS, ListOf, Spec, Table
 from iaiep.designation import Policy
 from iaiep.ekm.design_basis import DesignBasis
 from iaiep.ekm.library import LibraryItem
@@ -77,20 +77,24 @@ def _file_defaults(found: dict[str, Any], item: dict[str, Any], container: str, 
     found["allOf"] = rules
 
 
-def _capability_arguments(capability: str, args: dict[str, frozenset[str] | None]) -> dict[str, Any]:
-    """Element ``args``: only the capability's arguments; a list-of-tables argument only its keys (or an
-    expression)."""
-    properties: dict[str, Any] = {}
-    for name, keys in sorted(args.items()):
-        if keys is None:
-            properties[name] = {}
-        else:
-            table = {"type": "object", "properties": {k: {} for k in sorted(keys)}, "additionalProperties": False}
-            properties[name] = {"anyOf": [{"type": "string"}, {"type": "array", "items": table}]}
+def _capability_arguments(capability: str, args: dict[str, Spec | None]) -> dict[str, Any]:
+    """Element ``args``: only the capability's arguments, their tables only their keys (at any depth). A value of
+    another type than declared (an expression string, a number in a positions list) is left to the build."""
     return {
         "if": {"properties": {"capability": {"const": capability}}, "required": ["capability"]},
-        "then": {"properties": {"args": {"properties": properties, "additionalProperties": False}}},
+        "then": {"properties": {"args": _spec(Table(args))}},
     }
+
+
+def _spec(spec: Spec | None) -> dict[str, Any]:
+    if spec is None:
+        return {}
+    if isinstance(spec, Table):
+        then = {"properties": {k: _spec(v) for k, v in sorted(spec.keys.items())}, "additionalProperties": False}
+        return {"if": {"type": "object"}, "then": then}
+    if isinstance(spec, ListOf):
+        return {"if": {"type": "array"}, "then": {"items": _spec(spec.item)}}
+    return {"if": {"type": "object"}, "then": {"additionalProperties": _spec(spec.value)}}
 
 
 def text(kind: str) -> str:

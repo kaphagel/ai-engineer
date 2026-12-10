@@ -63,8 +63,8 @@ to see errors while typing. A test keeps the schemas current and validates every
   until the company gives them (ADR-0032). *Load*
 - `[[elements]]`: `id`, `capability`, `assembly` (`"{zone}"`: the plate a part stands on), `args`; optional `when`
   (an expression: built only when true), `each` (one instance per list item, `item` in the arguments), `sequence`,
-  `designations`. **Only the capability's own arguments**: the list is in `src/iaiep/cad/arguments.py`, and the
-  schema and the build refuse any other, naming the nearest one. *Editor, build*
+  `designations`. **Only the capability's own arguments**, and in their tables only the declared keys (at any depth):
+  the list is in `src/iaiep/cad/arguments.py`, and the schema and the build refuse any other, naming the nearest one. *Editor, build*
 - `joints_complete` and `[[joints]]`: which part is welded, bolted or resting on which, each with a `source`; the
   engineering owner approves them (ADR-0034). Joints inside one element are made by its capability. *Load, build*
   (`model.joint.*`, `model.joined`)

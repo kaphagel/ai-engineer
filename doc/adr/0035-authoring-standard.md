@@ -17,8 +17,9 @@ files.
 
 ## Decision
 
-1. **Every capability declares its arguments** (`iaiep.cad.arguments.ARGUMENTS`), including the keys of
-   list-of-table arguments where a misspelt engineering value is likely (a hopper's `struts`, `trusses`). The build
+1. **Every capability declares its arguments** (`iaiep.cad.arguments.ARGUMENTS`), including, at any depth, the keys
+   of tables, lists of tables and tables keyed by data (a hopper's `trusses`, a stiffener layout's `spacing`, a
+   bracket's `plates` per wall kind, a flange's `holes`). The build
    refuses an unknown argument before the capability runs, naming the nearest known one, and a missing one with a
    clear message. The declaration was taken from what the code reads and checked against every committed pattern
    and record (static scan and a build of every example recording each key read): nothing given was unread.
@@ -37,6 +38,5 @@ files.
 
 ## Not yet
 
-- List-of-table arguments other than `struts` and `trusses` (layouts, walls, plates) are not checked key by key.
 - Unit suffixes, version bumps and "committed files are synthetic" are conventions, not checks.
 - Argument descriptions in the schema (editor hover help) and which arguments are required.

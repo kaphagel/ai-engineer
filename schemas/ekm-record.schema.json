@@ -498,26 +498,106 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "anchor": {},
-                  "bends_deg": {},
-                  "density_kg_m3": {},
-                  "description": {},
-                  "holes": {},
-                  "inner_radius_mm": {},
-                  "k_factor": {},
-                  "legs_measured": {},
-                  "legs_mm": {},
-                  "length_mm": {},
-                  "material": {},
-                  "name": {},
-                  "origin": {},
-                  "role": {},
-                  "thickness_mm": {},
-                  "x_axis": {},
-                  "y_axis": {},
-                  "zone": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "anchor": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {},
+                          "leg": {}
+                        }
+                      }
+                    },
+                    "bends_deg": {},
+                    "density_kg_m3": {},
+                    "description": {},
+                    "holes": {
+                      "if": {
+                        "type": "array"
+                      },
+                      "then": {
+                        "items": {
+                          "if": {
+                            "type": "object"
+                          },
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "across_mm": {
+                                "if": {
+                                  "type": "array"
+                                },
+                                "then": {
+                                  "items": {
+                                    "if": {
+                                      "type": "object"
+                                    },
+                                    "then": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "count": {},
+                                        "from": {},
+                                        "pitch": {},
+                                        "start": {},
+                                        "to": {}
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "corner_radius_mm": {},
+                              "diameter_mm": {},
+                              "leg": {},
+                              "size_mm": {},
+                              "u_mm": {
+                                "if": {
+                                  "type": "array"
+                                },
+                                "then": {
+                                  "items": {
+                                    "if": {
+                                      "type": "object"
+                                    },
+                                    "then": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "count": {},
+                                        "from": {},
+                                        "pitch": {},
+                                        "start": {},
+                                        "to": {}
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "inner_radius_mm": {},
+                    "k_factor": {},
+                    "legs_measured": {},
+                    "legs_mm": {},
+                    "length_mm": {},
+                    "material": {},
+                    "name": {},
+                    "origin": {},
+                    "role": {},
+                    "thickness_mm": {},
+                    "x_axis": {},
+                    "y_axis": {},
+                    "zone": {}
+                  }
                 }
               }
             }
@@ -537,30 +617,35 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "base_description": {},
-                  "base_name": {},
-                  "base_plate_mm": {},
-                  "base_role": {},
-                  "cap_description": {},
-                  "cap_name": {},
-                  "cap_offset_mm": {},
-                  "cap_plate_mm": {},
-                  "cap_role": {},
-                  "density_kg_m3": {},
-                  "description": {},
-                  "grid_x": {},
-                  "grid_y": {},
-                  "host": {},
-                  "length_mm": {},
-                  "mark_prefix": {},
-                  "material": {},
-                  "name": {},
-                  "profile": {},
-                  "role": {},
-                  "top_level_mm": {},
-                  "zone_label": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "base_description": {},
+                    "base_name": {},
+                    "base_plate_mm": {},
+                    "base_role": {},
+                    "cap_description": {},
+                    "cap_name": {},
+                    "cap_offset_mm": {},
+                    "cap_plate_mm": {},
+                    "cap_role": {},
+                    "density_kg_m3": {},
+                    "description": {},
+                    "grid_x": {},
+                    "grid_y": {},
+                    "host": {},
+                    "length_mm": {},
+                    "mark_prefix": {},
+                    "material": {},
+                    "name": {},
+                    "profile": {},
+                    "role": {},
+                    "top_level_mm": {},
+                    "zone_label": {}
+                  }
                 }
               }
             }
@@ -580,17 +665,22 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "corners": {},
-                  "description": {},
-                  "end_clearance_mm": {},
-                  "host": {},
-                  "mark_prefix": {},
-                  "name": {},
-                  "role": {},
-                  "section": {},
-                  "zone_label": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "corners": {},
+                    "description": {},
+                    "end_clearance_mm": {},
+                    "host": {},
+                    "mark_prefix": {},
+                    "name": {},
+                    "role": {},
+                    "section": {},
+                    "zone_label": {}
+                  }
                 }
               }
             }
@@ -610,19 +700,24 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "at": {},
-                  "description": {},
-                  "extensions": {},
-                  "host": {},
-                  "mark_prefix": {},
-                  "name": {},
-                  "orientation": {},
-                  "profiles": {},
-                  "role": {},
-                  "splits": {},
-                  "zone_label": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {},
+                    "description": {},
+                    "extensions": {},
+                    "host": {},
+                    "mark_prefix": {},
+                    "name": {},
+                    "orientation": {},
+                    "profiles": {},
+                    "role": {},
+                    "splits": {},
+                    "zone_label": {}
+                  }
                 }
               }
             }
@@ -642,18 +737,76 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "description": {},
-                  "extend_over": {},
-                  "host": {},
-                  "interrupt_margin_mm": {},
-                  "layouts": {},
-                  "mark_prefix": {},
-                  "min_length_mm": {},
-                  "name": {},
-                  "role": {},
-                  "zone_label": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {},
+                    "extend_over": {},
+                    "host": {},
+                    "interrupt_margin_mm": {},
+                    "layouts": {
+                      "if": {
+                        "type": "array"
+                      },
+                      "then": {
+                        "items": {
+                          "if": {
+                            "type": "object"
+                          },
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "bays": {},
+                              "bottom_clearance_mm": {},
+                              "clip_to_plate": {},
+                              "kind": {},
+                              "offsets": {},
+                              "plates": {},
+                              "position": {},
+                              "profiles": {},
+                              "spacing": {
+                                "if": {
+                                  "type": "object"
+                                },
+                                "then": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "fixed": {},
+                                    "fixed_profile": {},
+                                    "max_mm": {},
+                                    "profile": {}
+                                  }
+                                }
+                              },
+                              "stop_below": {
+                                "if": {
+                                  "type": "object"
+                                },
+                                "then": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "clearance_mm": {},
+                                    "element": {}
+                                  }
+                                }
+                              },
+                              "stops_mm": {},
+                              "tier": {},
+                              "top_extension_mm": {}
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "mark_prefix": {},
+                    "min_length_mm": {},
+                    "name": {},
+                    "role": {},
+                    "zone_label": {}
+                  }
                 }
               }
             }
@@ -673,19 +826,24 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "density_kg_m3": {},
-                  "description": {},
-                  "material": {},
-                  "name": {},
-                  "origin": {},
-                  "outline_mm": {},
-                  "role": {},
-                  "thickness_mm": {},
-                  "x_axis": {},
-                  "y_axis": {},
-                  "zone": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "density_kg_m3": {},
+                    "description": {},
+                    "material": {},
+                    "name": {},
+                    "origin": {},
+                    "outline_mm": {},
+                    "role": {},
+                    "thickness_mm": {},
+                    "x_axis": {},
+                    "y_axis": {},
+                    "zone": {}
+                  }
                 }
               }
             }
@@ -705,16 +863,21 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "density_kg_m3": {},
-                  "description": {},
-                  "host": {},
-                  "lap_mm": {},
-                  "material": {},
-                  "name": {},
-                  "role": {},
-                  "thickness_mm": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "density_kg_m3": {},
+                    "description": {},
+                    "host": {},
+                    "lap_mm": {},
+                    "material": {},
+                    "name": {},
+                    "role": {},
+                    "thickness_mm": {}
+                  }
                 }
               }
             }
@@ -734,20 +897,25 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "bend_profiles": {},
-                  "description": {},
-                  "end_clearance_mm": {},
-                  "host": {},
-                  "interrupt_margin_mm": {},
-                  "levels": {},
-                  "mark_prefix": {},
-                  "min_length_mm": {},
-                  "name": {},
-                  "profiles": {},
-                  "role": {},
-                  "zone_label": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bend_profiles": {},
+                    "description": {},
+                    "end_clearance_mm": {},
+                    "host": {},
+                    "interrupt_margin_mm": {},
+                    "levels": {},
+                    "mark_prefix": {},
+                    "min_length_mm": {},
+                    "name": {},
+                    "profiles": {},
+                    "role": {},
+                    "zone_label": {}
+                  }
                 }
               }
             }
@@ -767,20 +935,65 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "description": {},
-                  "length_mm": {},
-                  "mark_prefix": {},
-                  "name": {},
-                  "notches": {},
-                  "orientation": {},
-                  "origin": {},
-                  "role": {},
-                  "section": {},
-                  "x_axis": {},
-                  "y_axis": {},
-                  "zone": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {},
+                    "length_mm": {},
+                    "mark_prefix": {},
+                    "name": {},
+                    "notches": {
+                      "if": {
+                        "type": "array"
+                      },
+                      "then": {
+                        "items": {
+                          "if": {
+                            "type": "object"
+                          },
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "outline_mm": {},
+                              "u_mm": {
+                                "if": {
+                                  "type": "array"
+                                },
+                                "then": {
+                                  "items": {
+                                    "if": {
+                                      "type": "object"
+                                    },
+                                    "then": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "count": {},
+                                        "from": {},
+                                        "pitch": {},
+                                        "start": {},
+                                        "to": {}
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "width_mm": {}
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "orientation": {},
+                    "origin": {},
+                    "role": {},
+                    "section": {},
+                    "x_axis": {},
+                    "y_axis": {},
+                    "zone": {}
+                  }
                 }
               }
             }
@@ -800,16 +1013,21 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "axis": {},
-                  "centre_mm": {},
-                  "diameter_mm": {},
-                  "length_axis": {},
-                  "segments": {},
-                  "size_mm": {},
-                  "targets": {},
-                  "through_mm": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "axis": {},
+                    "centre_mm": {},
+                    "diameter_mm": {},
+                    "length_axis": {},
+                    "segments": {},
+                    "size_mm": {},
+                    "targets": {},
+                    "through_mm": {}
+                  }
                 }
               }
             }
@@ -829,24 +1047,74 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "base_centre_mm": {},
-                  "base_length_mm": {},
-                  "base_width_mm": {},
-                  "corner_members": {},
-                  "density_kg_m3": {},
-                  "description": {},
-                  "flange": {},
-                  "material": {},
-                  "name": {},
-                  "role": {},
-                  "seams": {},
-                  "seat": {},
-                  "segments_per_corner": {},
-                  "thickness_mm": {},
-                  "top_centre_mm": {},
-                  "top_diameter_mm": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "base_centre_mm": {},
+                    "base_length_mm": {},
+                    "base_width_mm": {},
+                    "corner_members": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "description": {},
+                          "end_clearance_mm": {},
+                          "mark_prefix": {},
+                          "name": {},
+                          "role": {},
+                          "section": {}
+                        }
+                      }
+                    },
+                    "density_kg_m3": {},
+                    "description": {},
+                    "flange": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "arc_segments": {},
+                          "description": {},
+                          "holes": {
+                            "if": {
+                              "type": "object"
+                            },
+                            "then": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "count": {},
+                                "diameter_mm": {},
+                                "pitch_diameter_mm": {},
+                                "segments": {},
+                                "start_deg": {}
+                              }
+                            }
+                          },
+                          "material": {},
+                          "name": {},
+                          "outer_diameter_mm": {},
+                          "thickness_mm": {}
+                        }
+                      }
+                    },
+                    "material": {},
+                    "name": {},
+                    "role": {},
+                    "seams": {},
+                    "seat": {},
+                    "segments_per_corner": {},
+                    "thickness_mm": {},
+                    "top_centre_mm": {},
+                    "top_diameter_mm": {}
+                  }
                 }
               }
             }
@@ -866,24 +1134,84 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "density_kg_m3": {},
-                  "description": {},
-                  "description_mixed": {},
-                  "divisions": {},
-                  "joint_gap_mm": {},
-                  "keep_out": {},
-                  "levels": {},
-                  "material": {},
-                  "mitre_with": {},
-                  "name_format": {},
-                  "role": {},
-                  "sections": {},
-                  "split_suffixes": {},
-                  "thickness_mm": {},
-                  "top_gap_mm": {},
-                  "walls": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "density_kg_m3": {},
+                    "description": {},
+                    "description_mixed": {},
+                    "divisions": {},
+                    "joint_gap_mm": {},
+                    "keep_out": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {},
+                          "inset_mm": {}
+                        }
+                      }
+                    },
+                    "levels": {},
+                    "material": {},
+                    "mitre_with": {},
+                    "name_format": {},
+                    "role": {},
+                    "sections": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "polygons": {},
+                          "rectangles": {
+                            "if": {
+                              "type": "object"
+                            },
+                            "then": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "centres_x": {},
+                                "centres_y": {},
+                                "lengths": {},
+                                "widths": {}
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "split_suffixes": {},
+                    "thickness_mm": {},
+                    "top_gap_mm": {},
+                    "walls": {
+                      "if": {
+                        "type": "array"
+                      },
+                      "then": {
+                        "items": {
+                          "if": {
+                            "type": "object"
+                          },
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "edge": {},
+                              "kind": {},
+                              "name": {},
+                              "when": {}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -903,70 +1231,77 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "at": {},
-                  "density_kg_m3": {},
-                  "description": {},
-                  "direction": {},
-                  "end_labels": {},
-                  "end_plate_description": {},
-                  "end_plate_role": {},
-                  "host": {},
-                  "mark_prefix": {},
-                  "material": {},
-                  "plate_description": {},
-                  "plate_role": {},
-                  "role": {},
-                  "strut_name": {},
-                  "struts": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "items": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "division": {},
-                            "end_plate_mm": {},
-                            "level_offset_mm": {},
-                            "overhang_mm": {},
-                            "plate_projection_mm": {},
-                            "profile": {}
-                          },
-                          "type": "object"
-                        },
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {},
+                    "density_kg_m3": {},
+                    "description": {},
+                    "direction": {},
+                    "end_labels": {},
+                    "end_plate_description": {},
+                    "end_plate_role": {},
+                    "host": {},
+                    "mark_prefix": {},
+                    "material": {},
+                    "plate_description": {},
+                    "plate_role": {},
+                    "role": {},
+                    "strut_name": {},
+                    "struts": {
+                      "if": {
                         "type": "array"
-                      }
-                    ]
-                  },
-                  "truss_name": {},
-                  "trusses": {
-                    "anyOf": [
-                      {
-                        "type": "string"
                       },
-                      {
+                      "then": {
                         "items": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "depth_mm": {},
-                            "end_clearance_mm": {},
-                            "end_plate_below_mm": {},
-                            "end_plate_thickness_mm": {},
-                            "profile": {},
-                            "upper_below_top_mm": {},
-                            "web_end_inset_mm": {},
-                            "web_thickness_mm": {}
+                          "if": {
+                            "type": "object"
                           },
-                          "type": "object"
-                        },
-                        "type": "array"
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "division": {},
+                              "end_plate_mm": {},
+                              "level_offset_mm": {},
+                              "overhang_mm": {},
+                              "plate_projection_mm": {},
+                              "profile": {}
+                            }
+                          }
+                        }
                       }
-                    ]
-                  },
-                  "zone": {}
+                    },
+                    "truss_name": {},
+                    "trusses": {
+                      "if": {
+                        "type": "array"
+                      },
+                      "then": {
+                        "items": {
+                          "if": {
+                            "type": "object"
+                          },
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "depth_mm": {},
+                              "end_clearance_mm": {},
+                              "end_plate_below_mm": {},
+                              "end_plate_thickness_mm": {},
+                              "profile": {},
+                              "upper_below_top_mm": {},
+                              "web_end_inset_mm": {},
+                              "web_thickness_mm": {}
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "zone": {}
+                  }
                 }
               }
             }
@@ -986,23 +1321,76 @@
           "then": {
             "properties": {
               "args": {
-                "additionalProperties": false,
-                "properties": {
-                  "columns": {},
-                  "density_kg_m3": {},
-                  "depth_mm": {},
-                  "description": {},
-                  "first_end": {},
-                  "half_width": {},
-                  "host": {},
-                  "keep_on_host": {},
-                  "layout": {},
-                  "material": {},
-                  "name": {},
-                  "plates": {},
-                  "role": {},
-                  "z_top_mm": {},
-                  "zone_roles": {}
+                "if": {
+                  "type": "object"
+                },
+                "then": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "columns": {},
+                    "density_kg_m3": {},
+                    "depth_mm": {},
+                    "description": {},
+                    "first_end": {},
+                    "half_width": {},
+                    "host": {},
+                    "keep_on_host": {},
+                    "layout": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": {
+                          "if": {
+                            "type": "object"
+                          },
+                          "then": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "a": {},
+                              "n": {},
+                              "size": {},
+                              "z": {}
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "material": {},
+                    "name": {},
+                    "plates": {
+                      "if": {
+                        "type": "object"
+                      },
+                      "then": {
+                        "additionalProperties": {
+                          "if": {
+                            "type": "array"
+                          },
+                          "then": {
+                            "items": {
+                              "if": {
+                                "type": "object"
+                              },
+                              "then": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "level_mm": {},
+                                  "quantity": {},
+                                  "role": {},
+                                  "size_mm": {},
+                                  "thickness_mm": {}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "role": {},
+                    "z_top_mm": {},
+                    "zone_roles": {}
+                  }
                 }
               }
             }
