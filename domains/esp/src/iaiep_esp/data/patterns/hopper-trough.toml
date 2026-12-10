@@ -6,9 +6,10 @@
 # a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
 # sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.6.0"
+version = "0.7.0"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
+joints_complete = true  # only declared joints join parts (ADR-0034); the joints are at the end of the file
 
 # Panel sub-assemblies are named after their panel ("{wall}-T{tier}", tier 1 at the bottom).
 
@@ -205,6 +206,133 @@ end_labels = ["L", "R"]
 truss_name = "Truss-{tag}-{part}"
 end_plate_role = "bracket plate"
 end_plate_description = "Truss connection plate"
+
+# --- joints (ADR-0034): which parts are welded to which. Each joint has a source; the engineering owner approves the
+# list (none approved yet) and marks up the reference hopper's joints to score it. Joints inside one element (truss
+# tubes to their end plates, a nozzle's pipe to its flange) are made by the capabilities. Contacts not declared here
+# are listed as warnings (model.undeclared_contacts): a joint to declare, or a modelling error. joints_complete is
+# at the top of this file (a key after the element tables would belong to the last of them).
+
+[[joints]]
+id = "panel-corners"
+between = ["shell", "shell"]
+roles = ["panel", "panel"]
+kind = "weld"
+source = "adjacent walls are welded at their corner seams (reference GA: typical plate joint at all corners)"
+
+[[joints]]
+id = "tier-beams"
+between = ["tier_beams", "shell"]
+kind = "weld"
+host = "zone"
+source = "a tier beam is welded on the top edge of the panel below it (reference GA, ADR-0004)"
+
+[[joints]]
+id = "panels-on-tier-beams"
+between = ["shell", "tier_beams"]
+kind = "weld"
+required = false
+source = "the panel above a tier joint is welded onto the tier beam (reference GA, ADR-0004)"
+
+[[joints]]
+id = "top-beams"
+between = ["top_beams", "shell"]
+kind = "weld"
+host = "zone"
+source = "the top beams are welded on the top panels' top edges (reference GA)"
+
+[[joints]]
+id = "top-beam-corners"
+between = ["top_beams", "top_beams"]
+kind = "weld"
+required = false
+source = "the top beams are welded together at the corners (reference GA)"
+
+[[joints]]
+id = "tier-beam-corners"
+between = ["tier_beams", "tier_beams"]
+kind = "weld"
+required = false
+source = "the tier beams are welded together at the corners (reference GA)"
+
+[[joints]]
+id = "stiffeners"
+between = ["stiffeners", "shell"]
+kind = "weld"
+host = "zone"
+source = "every stiffener is welded to the panel it stands on (reference panel drawings)"
+
+[[joints]]
+id = "stiffeners-tier-beams"
+between = ["stiffeners", "tier_beams"]
+kind = "weld"
+required = false
+source = "a stiffener running over a tier beam is welded to it (reference panel drawings)"
+
+[[joints]]
+id = "stiffeners-top-beams"
+between = ["stiffeners", "top_beams"]
+kind = "weld"
+required = false
+source = "a stiffener reaching the top beam is welded to it (reference panel drawings)"
+
+[[joints]]
+id = "stubs"
+between = ["supports", "top_beams"]
+roles = ["stub", "top_beam"]
+kind = "weld"
+required = false
+source = "a support stub is welded to the top beam it meets (reference top panel drawings); the corner stubs do not meet one and join through their brackets: for the engineering owner's markup"
+
+[[joints]]
+id = "column-plates"
+between = ["supports", "supports"]
+roles = ["column plate", "stub"]
+kind = "weld"
+source = "the column plates are welded to their stubs (reference top panel drawings)"
+
+[[joints]]
+id = "base-plates"
+between = ["supports", "supports"]
+roles = ["base plate", "stub"]
+kind = "weld"
+source = "the base plates are welded under their stubs (reference top panel drawings)"
+
+[[joints]]
+id = "column-plates-top-beams"
+between = ["supports", "top_beams"]
+roles = ["column plate", "top_beam"]
+kind = "weld"
+required = false
+source = "the column plates are welded to the top beams they meet (reference top panel drawings)"
+
+[[joints]]
+id = "brackets-plates"
+between = ["brackets", "brackets"]
+kind = "weld"
+required = false
+source = "the plates of a support bracket are welded together (reference top panel drawings, simplified bracket)"
+
+[[joints]]
+id = "brackets-wall"
+between = ["brackets", "shell"]
+kind = "weld"
+required = false
+source = "the bracket plates are welded to the wall panel they meet (reference top panel drawings)"
+
+[[joints]]
+id = "brackets-top-beams"
+between = ["brackets", "top_beams"]
+kind = "weld"
+required = false
+source = "the bracket plates are welded to the top beams they meet (reference top panel drawings)"
+
+[[joints]]
+id = "brackets-supports"
+between = ["brackets", "supports"]
+kind = "weld"
+required = false
+source = "the bracket plates are welded to the stubs and column plates they meet (reference top panel drawings)"
 
 # --- drawing (ADR-0007 step 3): the overview sheet's critical dimensions and notes as data ----------------
 # Dimension points must be model vertices (the worker attaches the dimension to them).

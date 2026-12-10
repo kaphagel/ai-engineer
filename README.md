@@ -148,7 +148,9 @@ uv run iaiep-system out/esp-checkout/system.json --out out/esp --build
 
 **One body** ([ADR-0033](doc/adr/0033-connectivity-check.md)): every build checks that its parts are joined
 (`model.connected`); the system's arrangement fails a part that touches nothing (`arrangement.model.connected.*`),
-certain from the plan's convex hulls, exact from the CAD model (worker template weldment 0.15.0).
+certain from the plan's convex hulls, exact from the CAD model. **Declared joints**
+([ADR-0034](doc/adr/0034-declared-joints.md)): patterns say which part is welded, bolted or resting on which
+(`[[joints]]`); `model.joint.*` and `model.joined` check them (worker template weldment 0.16.0).
 
 A part of a system is changed only through it; a part's own failing rule is traced to the values that could fix it;
 with `--suggest` (and in every incomplete proposal, as `suggested-request.toml`) the system suggests the follow-on

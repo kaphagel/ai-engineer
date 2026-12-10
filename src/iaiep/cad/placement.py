@@ -18,6 +18,7 @@ Every placement also reports the zone it occupies on the host's outer face (the 
 on the face), so that members standing on the face can be interrupted there.
 """
 
+import itertools
 import math
 from dataclasses import dataclass, field
 
@@ -67,6 +68,8 @@ class Placed:
     cuts: list[Cut] = field(default_factory=list)
     regions: list[Region] = field(default_factory=list)
     zone: Zone | None = None
+    # (label, part, partners (one of them), kind), ADR-0034
+    joints: list[tuple[str, str, tuple[str, ...], str]] = field(default_factory=list)
 
 
 def face_frame(plate: Plate) -> FaceFrame:
@@ -131,6 +134,7 @@ def place_surface(
         )
     )
     placed.zone = Zone(host.name, name, tuple(rect(host.thickness_mm)))
+    placed.joints.append(("mounting", name, (host.name,), "bolt"))
     return placed
 
 
@@ -183,6 +187,7 @@ def place_wall_opening(
             )
         )
     placed.zone = Zone(host.name, name, tuple(rect(env.width_mm, env.height_mm, t)))
+    placed.joints.append(("frame", name, (host.name,), "weld"))  # its frame welded round the opening
     return placed
 
 
@@ -310,8 +315,21 @@ def place_nozzle(
                 ],
             )
         )
+    placed.joints += [
+        ("pipe", f"{name}-pipe", (host.name,), "weld"),
+        ("flange", f"{name}-flange", (f"{name}-pipe",), "weld"),
+        ("instrument", name, (f"{name}-flange",), "bolt"),
+    ]
+    if inst.rod_length_mm is not None and inst.rod_diameter_mm is not None:
+        rod = f"{name}-instrument-rod"
+        placed.joints.append(("rod", rod, (name,), "weld"))  # part of the instrument
+        # It passes through the flange, the pipe and the wall's hole, joined to none of them.
+        placed.joints += [("rod-passage", rod, (p,), "contact") for p in (f"{name}-flange", f"{name}-pipe", host.name)]
     if item.shield is not None:
-        placed.plates += _shield(name, item, host, frame, inner, axis, zone)
+        legs = _shield(name, item, host, frame, inner, axis, zone)
+        placed.plates += legs
+        placed.joints += [("shield", leg.name, (host.name,), "weld") for leg in legs]
+        placed.joints += [("shield-ridge", a.name, (b.name,), "weld") for a, b in itertools.pairwise(legs)]
     # Zone on the outer face: the flange and the hole, projected along the face normal.
     hole = placed.cuts[0].outline or []
     corners = [_project(p, outer, n) for p in [*disc(pipe_end, flange.diameter_mm / 2), *hole]]

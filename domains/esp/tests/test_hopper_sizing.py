@@ -77,7 +77,7 @@ def test_the_sized_record_names_the_pattern_builds_and_asks_for_accessory_positi
     written = tmp_path / "ekm_record.json"
     written.write_text(json.dumps(outcome.record), encoding="utf-8")
     ekm = EkmRecord.load(written, CONTENT.patterns)  # as iaiep-build reads it
-    assert ekm.based_on == "esp.hopper-trough@0.6.0"
+    assert ekm.based_on == "esp.hopper-trough@0.7.0"
     assert plan_for(ekm, CONTENT)[1].parts
     assert any("level indicators" in i and "positions are not chosen" in i for i in outcome.open_issues)
 

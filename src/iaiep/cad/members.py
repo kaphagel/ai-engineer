@@ -71,6 +71,8 @@ class Context:
     component_zones: dict[str, list[ComponentZone]] = field(default_factory=dict)  # host plate -> placed items
     profiles: list[Profile | Tube] = field(default_factory=list)
     fittings: list[Plate] = field(default_factory=list)
+    # Joints the capability made between parts it built (ADR-0034): (label, part, partners (one of them), kind).
+    joints: list[tuple[str, str, tuple[str, ...], str]] = field(default_factory=list)
 
     def section(self, name: str) -> CatalogueSection:
         if name not in self.catalogue:
@@ -787,8 +789,9 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             zones.append(Zone(panel.name, along, min(zone_a), max(zone_a), z_bottom))
 
 
-def _panel_at(shell: Shell, point: Vec3) -> ShellPanel:
-    """The panel whose inner face holds the point (within its outline)."""
+def _panels_at(shell: Shell, point: Vec3, margin: float) -> list[ShellPanel]:
+    """The panels whose inner face plane holds the point and whose outline is within ``margin`` of it, nearest first."""
+    found = []
     for panel in shell.panels:
         n, p0 = panel.normal, panel.points[0]
         if abs(_dot(_sub(point, p0), n)) > 1.0:
@@ -801,9 +804,22 @@ def _panel_at(shell: Shell, point: Vec3) -> ShellPanel:
         for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1], strict=True):
             if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
                 inside = not inside
-        if inside:
-            return panel
-    raise ValueError(f"no panel's inner face holds the point {tuple(round(c, 1) for c in point)}")
+        distance = (
+            0.0
+            if inside
+            else min(_segment_distance((x, y), a, b) for a, b in zip(poly, poly[1:] + poly[:1], strict=True))
+        )
+        if distance <= margin:
+            found.append((distance, panel))
+    if not found:
+        raise ValueError(f"no panel's inner face is within {margin:g} mm of {tuple(round(c, 1) for c in point)}")
+    return [p for _, p in sorted(found, key=lambda f: f[0])]
+
+
+def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1.0)))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
 
 
 def clip_to_wall(polygon: list[tuple[float, float]], wall_n: Callable[[float], float]) -> list[tuple[float, float]]:
@@ -927,6 +943,12 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                     a0 = -half if end < 0 else half - length
                     label = str(args["end_labels"][0 if end > 0 else 1])
                     plate(f"{name}-{label}", s, a0, a0 + length, z - height / 2, z + height / 2, t, (length, height))
+                    on_wall = _add(_add(_scale(c, s), _scale(d, end * reach(s, z))), (0.0, 0.0, z))
+                    walls = tuple(p.name for p in _panels_at(shell, on_wall, height / 2))  # it may span a joint
+                    ctx.joints += [
+                        ("strut", f"{name}-{label}", (name,), "weld"),
+                        ("strut-wall", f"{name}-{label}", walls, "weld"),
+                    ]
         for truss in args.get("trusses", []):
             section = ctx.section(str(truss["profile"]))
             z_up = shell.levels[-1] - float(truss["upper_below_top_mm"])
@@ -940,7 +962,10 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             web_half = reach(s, z_low) - clearance - float(truss["web_end_inset_mm"])
             z0, z1 = z_low + section.depth_mm / 2, z_up - section.depth_mm / 2
             size = (round(2 * web_half, 1), round(z1 - z0, 1))
-            plate(str(args["truss_name"]).format(tag=tag, part="web"), s, -web_half, web_half, z0, z1, t, size)
+            web = str(args["truss_name"]).format(tag=tag, part="web")
+            upper, lower = (str(args["truss_name"]).format(tag=tag, part=p) for p in ("upper", "lower"))
+            plate(web, s, -web_half, web_half, z0, z1, t, size)
+            ctx.joints += [("truss-web", web, (upper,), "weld"), ("truss-web", web, (lower,), "weld")]
             # Connection plates (ADR-0033): from the web's end to the inner wall, following the wall through levels.
             top = shell.levels[-1]
             bottom = z_low - section.depth_mm / 2 - float(truss["end_plate_below_mm"])
@@ -953,11 +978,17 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                 length = max(abs(a) for a, _ in wall) - web_half
                 name = str(args["truss_name"]).format(tag=tag, part=f"end-{label}")
                 owner = None
+                z_mid = (bottom + top) / 2
+                on_wall = _add(_add(_scale(c, s), _scale(d, end * reach(s, z_mid))), (0.0, 0.0, z_mid))
+                panel = _panels_at(shell, on_wall, top - bottom)[0]
                 if "end_plate_role" in args:  # welded to the wall panel in the workshop: that panel's part
-                    z_mid = (bottom + top) / 2
-                    on_wall = _add(_add(_scale(c, s), _scale(d, end * reach(s, z_mid))), (0.0, 0.0, z_mid))
-                    panel = _panel_at(shell, on_wall)
                     owner = (panel.name, str(args["end_plate_role"]), str(args["end_plate_description"]))
+                ctx.joints += [
+                    ("truss-end", name, (upper,), "weld"),
+                    ("truss-end", name, (lower,), "weld"),
+                    ("truss-end", name, (web,), "weld"),
+                    ("truss-wall", name, (panel.name,), "weld"),
+                ]
                 polygon(name, s, section_az, t_end, (round(length, 1), round(top - bottom, 1)), owner)
 
 

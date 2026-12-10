@@ -212,6 +212,30 @@ class Subsystem(_Model):
     placement: SubsystemPlacement | None = None
 
 
+class JointSpec(_Model):
+    """A declared joint (ADR-0034): every part of ``between[0]`` (an element or component, only its parts with role
+    ``roles[0]`` if given) is joined to a part of ``between[1]`` (role ``roles[1]``); both may name the same element.
+    ``host = "zone"``: the partner is the part the first part's zone names (a stiffener's own panel), not any part
+    that happens to touch. ``bears_on``: the first part rests on the second by gravity, not a rigid joint;
+    ``contact``: a deliberate contact that is not a joint (nothing is required of it). Shop or site welding follows
+    from the sub-assemblies. ``source`` says where the joint is shown; the engineering owner approves it."""
+
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    between: tuple[str, str]
+    roles: tuple[str | None, str | None] = (None, None)
+    kind: Literal["weld", "bolt", "bears_on", "contact"]
+    host: Literal["any", "zone"] = "any"
+    # False: where parts of the two sides touch they are joined so, but not every part must touch (stiffeners welded
+    # to the beams they run over); their contacts are declared, nothing is required.
+    required: bool = True
+    source: str = Field(min_length=1)
+    approved: bool = False
+
+    @property
+    def rigid(self) -> bool:
+        return self.kind in ("weld", "bolt")
+
+
 class Interface(_Model):
     """An interface between subsystems (ADR-0020): constraints on their values, written as expressions with the
     subsystem ID as prefix (``hopper.top_length_outside_mm``) and the system's own values without one."""
@@ -398,6 +422,8 @@ class EkmRecord(_Model):
     build_frame: BuildFrame | None = None
     acceptance: AcceptanceSpec | None = None  # rule sets the design is checked against (ADR-0028)
     selections: list[Selection] = []  # catalogue rows the record's values are taken from (ADR-0031)
+    joints: list[JointSpec] = []  # declared joints between its elements and components (ADR-0034)
+    joints_complete: bool = False  # every joint is declared: only declared joints join parts (model.joined)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -411,6 +437,12 @@ class EkmRecord(_Model):
         declared = [a.id for a in self.assemblies]
         if len(declared) != len(set(declared)):
             errors.append("declared sub-assembly IDs must be unique")
+        joint_ids = [j.id for j in self.joints]
+        if len(joint_ids) != len(set(joint_ids)):
+            errors.append("joint IDs must be unique")
+        errors += [
+            f"joint {j.id}: no element or component {x!r}" for j in self.joints for x in j.between if x not in ids
+        ]
         elements = {e.id for e in self.elements}
         errors += [
             f"component {c.id}: no element {c.placement.element!r}"
@@ -511,7 +543,8 @@ class EkmRecord(_Model):
     def compose(cls, data: Mapping[str, Any], patterns: Mapping[str, "Pattern"] | None = None) -> "EkmRecord":
         """The record of ``data``. If it names a pattern, the pattern's elements, components, sub-assembly
         declarations and rule packages come before the record's own, its drawing layout applies unless the record has
-        one, its parameters are the defaults of the record's (a record value of the same name wins), and ``based_on``
+        one, its parameters are the defaults of the record's (a record value of the same name wins), its joints come
+        with the record's (one of the same ID replaces it), and ``based_on``
         records the pattern and its version. The composed record no longer names the pattern, so it reloads without
         it."""
         if PATTERN_KEY not in data:
@@ -526,6 +559,10 @@ class EkmRecord(_Model):
         merged["elements"] = [*p.elements, *data.get("elements", [])]
         merged["components"] = [*p.components, *data.get("components", [])]
         merged["assemblies"] = [*p.assemblies, *data.get("assemblies", [])]
+        # A record adds joints or replaces one of the pattern's by its ID; it cannot drop one silently (ADR-0034).
+        own = {str(j["id"]) if isinstance(j, Mapping) else j.id: j for j in data.get("joints", [])}
+        merged["joints"] = [own.pop(j.id, j) for j in p.joints] + list(own.values())
+        merged["joints_complete"] = data.get("joints_complete", p.joints_complete)
         merged["rule_packages"] = list(dict.fromkeys([*p.rule_packages, *data.get("rule_packages", [])]))
         defaults = {
             n: v.model_copy(update={"source": f"pattern {p.ref}: {v.source}"}) if v.source else v
@@ -565,6 +602,8 @@ class Pattern(_Model):
     elements: list[Element] = []
     components: list[Component] = []
     assemblies: list[AssemblySpec] = []
+    joints: list[JointSpec] = []
+    joints_complete: bool = False
     drawing_layout: DrawingLayout | None = None
 
     @property

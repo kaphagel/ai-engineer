@@ -33,6 +33,7 @@ One-page summary; the session sections below have the details.
 - **Structural check** (ADR-0021): wall stiffeners against the project load (`design_pressure_kpa`, `design_vacuum_kpa`) with the calculation service `iaiep.stiffener-bending@0.1.0`; NOT CHECKED without a load. Plates, dust load, buckling and sizing are open.
 - **Experimental MCP server** (ADR-0018): read-only and what-if on public records; what-ifs may change design-basis values.
 - **One body** (ADR-0033): every build and every system change is checked for parts joined to nothing; the synthetic ESP (782 parts) and the reference hopper are one body in the CAD model.
+- **Declared joints** (ADR-0034): the hopper declares which part is welded, bolted or resting on which (17 pattern joints, plus the capabilities' own); all pass in the CAD model; 33 contacts await the engineering owner's markup. Other patterns: `model.joined` inconclusive until declared.
 
 ### Before you start again
 
@@ -60,14 +61,14 @@ One-page summary; the session sections below have the details.
    ```bash
    export UV_LINK_MODE=copy
    uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
-   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.15.0
+   docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.16.0
    uv run pytest -m integration          # about 12 minutes
    uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
    uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected baseline: 288 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 64 checks without drawings, 0 failed, one body of 261 parts, geometry signature `3c572b9d…` (was `355e7a2c…` before the joints of ADR-0033).
+   Expected baseline: 292 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 89 checks without drawings, 0 failed, one body of 261 parts joined by declared joints (89 undeclared contacts, a warning), geometry signature `3c572b9d…` (was `355e7a2c…` before the joints of ADR-0033).
 
 ### Completed: collecting system slice 2 (commit `88d6d0f`)
 
@@ -159,9 +160,19 @@ Evidence is local (`data/evaluation/hopper-dry-run-2026-12-10/`, never committed
   panel bracket plates now match the reference in count (mass +2.5 %); bracing plates match in count (+4 %).
   Their size from our rule was within about 1 % of the reference without fitting.
 
+### Session 2026-12-10: declared joints (ADR-0034)
+
+- Chief-engineer review: go with changes (ten objections, all taken). Product owner: a missing declared joint is an
+  error; the engineering owner approves joint lists and marks up the reference hopper's joints; agents may propose
+  joint changes with a source; shop or site welding follows from the sub-assemblies.
+- `[[joints]]` in patterns and records (part by part, own host, optional joints), joints emitted by the capabilities
+  (`spans`, placements), checks `model.joint.*`, `model.joined`, `model.undeclared_contacts` (warning); worker
+  template weldment 0.16.0 measures declared pairs in full. Hopper pattern 0.7.0: all joints pass in the CAD model,
+  198 parts joined by declared joints; 33 contacts undeclared (questions in the markup template).
+
 ### Next work (in order)
 
-0. **Declared joints** (ADR-0033 limits): which part is welded or bolted to which, so "touching" is no longer taken for "joined". This changes the data model, so it needs a chief-engineer review first. Also trace gaps between subsystems.
+0. **Joint markup and scoring** (ADR-0034): the engineering owner marks up the reference hopper's joints ([joint-markup-template.md](joint-markup-template.md), local copy); then score the hopper's declarations and resolve the 33 undeclared contacts; then joints on the system interfaces (element map in the arrangement) and the other patterns as they are next worked on. Also trace gaps between subsystems (ADR-0033).
 0. **Workbench slice 3** (ADR-0028 decision 7): a CalculiX worker; a cantilever benchmark against the hand formula first, then simulation evidence (tied to the revision's design fingerprint) for TEST-STR on the bracket. Questions for it: mesh generation route (FreeCAD FEM with Gmsh or Netgen, or Gmsh directly), the load case and supports of the bracket (synthetic), and the benchmark tolerances.
 1. **Discharge rapping drive:** continue from ADR-0027 by replacing assumed envelopes with verified component geometry, modelling bearings and the drive arrangement, and checking placement relative to the hot roof and hammer/anvil. Resolve the support-frame corner joints; keep uncertain interfaces explicitly open.
 2. **Collecting system (paused):** resume the plan above when the rapping-drive slice is sufficiently scoped. Remaining slices include stabilizers, bearing frame, hinge guides, shock bars and washers, rapping, and cross-gas guides.

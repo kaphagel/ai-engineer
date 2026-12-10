@@ -36,6 +36,8 @@ class Built:
     bought_in: list[BoughtIn] = field(default_factory=list)
     shells: dict[str, Shell] = field(default_factory=dict)
     element_parts: dict[str, list[str]] = field(default_factory=dict)  # element ID -> part names
+    # Joints the capabilities and placements made (ADR-0034): (element or component, label, part, partner, kind).
+    joints: list[tuple[str, str, str, tuple[str, ...], str]] = field(default_factory=list)
     assemblies: list[Assembly] = field(default_factory=list)  # fabrication sub-assemblies, in parts-list order
     assembly_descriptions: dict[str, str] = field(default_factory=dict)  # from the elements' assembly_description
 
@@ -71,7 +73,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
         before = len(built.plates)
         own: list[Plate | BentPlate | FoldedPlate | Profile | Tube] = []
         for i, env in _instances(element, values):
-            ctx.profiles, ctx.fittings = [], []
+            ctx.profiles, ctx.fittings, ctx.joints = [], [], []
             start, start_bent, start_folded = len(built.plates), len(built.bent), len(built.folded)
             args = resolve_args(element.args, env, functions)
             designation = ekm.designation_of(element, Aspect.PRODUCT)
@@ -90,6 +92,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             built.bent[start_bent:] = _identify(built.bent[start_bent:], *owner)
             built.folded[start_folded:] = _identify(built.folded[start_folded:], *owner)
             ctx.profiles, ctx.fittings = _identify(ctx.profiles, *owner), _identify(ctx.fittings, *owner)
+            built.joints += [(element.id, label, a, b, kind) for label, a, b, kind in ctx.joints]
             sequence = element.sequence if element.sequence is not None else index
             staged.append((sequence, index, ctx.profiles, ctx.fittings))
             own += [*built.plates[start:], *built.bent[start_bent:], *built.folded[start_folded:]]
@@ -130,6 +133,7 @@ def build(ekm: EkmRecord, library: Mapping[str, LibraryItem] | None = None) -> B
             if placed.zone is not None:
                 ctx.component_zones.setdefault(placed.zone.host, []).append(placed.zone)
             built.element_parts[c.id] = [p.name for p in [*placed.bought_in, *placed.tubes, *placed.plates]]
+            built.joints += [(c.id, label, a, b, kind) for label, a, b, kind in placed.joints]
     for _, _, profiles, fittings in sorted(staged, key=lambda s: (s[0], s[1])):
         built.profiles += profiles
         built.fittings += fittings

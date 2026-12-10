@@ -250,6 +250,7 @@ class PlanGeometry:
     hulls: dict[str, list[Vec3]]
     boxes: dict[str, tuple[Vec3, Vec3]]
     candidates: list[tuple[str, str]]  # pairs whose hulls are within the joint tolerance
+    joint_gap_mm: float = 0.0
 
     @classmethod
     def of(cls, plan: Plan, joint_gap_mm: float) -> "PlanGeometry":
@@ -261,7 +262,7 @@ class PlanGeometry:
             for a, b in combinations(order, 2)
             if _box_gap(boxes[a], boxes[b]) <= joint_gap_mm and hull_distance(hulls[a], hulls[b]) <= joint_gap_mm
         ]
-        return cls(order, hulls, boxes, candidates)
+        return cls(order, hulls, boxes, candidates, joint_gap_mm)
 
     def bodies(
         self, joined: Iterable[tuple[str, str]], exact: bool, measured: Mapping[frozenset[str], float] | None = None
@@ -295,9 +296,15 @@ class PlanGeometry:
         return best
 
 
-def worker_request(geometry: PlanGeometry, joint_gap_mm: float) -> dict[str, Any]:
-    """What the CAD worker measures (ADR-0033): the candidate pairs, and the tolerance."""
-    return {"joint_gap_mm": joint_gap_mm, "pairs": [list(p) for p in geometry.candidates]}
+def worker_request(
+    geometry: PlanGeometry, joint_gap_mm: float, measure: Sequence[Sequence[str]] = ()
+) -> dict[str, Any]:
+    """What the CAD worker measures (ADR-0033): the candidate pairs (until joined), and the tolerance; ``measure``:
+    pairs measured in full whatever else joins them (declared joints, ADR-0034)."""
+    request: dict[str, Any] = {"joint_gap_mm": joint_gap_mm, "pairs": [list(p) for p in geometry.candidates]}
+    if measure:
+        request["measure"] = [list(p) for p in measure]
+    return request
 
 
 def gap_facts(bodies: Bodies) -> dict[str, float]:

@@ -10,17 +10,19 @@ from typing import Any
 import pytest
 
 from iaiep.cad import cli as build_cli
+from iaiep.cad import joints
 from iaiep.cad.arrangement import arrangement_plan
+from iaiep.cad.build import build
 from iaiep.cad.cli import plan_for
-from iaiep.cad.connectivity import JointGap, connectivity_checks
+from iaiep.cad.connectivity import JointGap, PlanGeometry, connectivity_checks
 from iaiep.cad.dependencies import check_inputs
-from iaiep.cad.plan import BoughtIn, FoldedPlate, Plate, Profile, Tube
+from iaiep.cad.plan import BoughtIn, FoldedPlate, Plan, Plate, Profile, Tube
 from iaiep.cad.plan_geometry import box, volume
 from iaiep.cad.structure import stiffener_checks
 from iaiep.cad.system import main, resolve_system
 from iaiep.cad.transform import Rigid, move_part
-from iaiep.checks import CheckStatus
-from iaiep.ekm.model import read_record
+from iaiep.checks import CheckResult, CheckStatus
+from iaiep.ekm.model import derive, read_record
 from iaiep_esp.content import esp_content
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
@@ -447,3 +449,61 @@ def test_a_joint_strip_too_narrow_for_the_gap_is_traced_to_its_lap() -> None:
     loose = next(c for c in checks if "Bottom-P2" in c.detail)
     names, note = check_inputs(loose.id, ekm, data, content, {})
     assert "outlet_joint_strip_lap_mm" in names and note == ""
+
+
+def _hopper_joints(mutate: Any = None) -> dict[str, CheckResult]:
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "hopper_synthetic.toml").read_text(encoding="utf-8"))
+    ekm, _ = derive(content.compose(data), content.packages)
+    built = build(ekm, content.library)
+    plan = build_cli.build_plan(ekm, built)
+    if mutate is not None:
+        plan = mutate(plan)
+    joint = JointGap.of(content.bases)
+    geometry = PlanGeometry.of(plan, joint.mm)
+    found = joints.resolve(ekm, built.element_parts, plan, geometry, built.joints)
+    return {c.id: c for c in joints.joint_checks(ekm, found, geometry, joint, None, CheckStatus.INCONCLUSIVE)}
+
+
+def test_the_hopper_declares_its_joints_and_none_is_certainly_missing() -> None:
+    """ADR-0034: declared joints part by part; from the plan a joint can only be shown missing (CAD passes it)."""
+    checks = _hopper_joints()
+    assert {"model.joint.stiffeners", "model.joint.bracing-truss-end", "model.joint.level_1-pipe"} <= set(checks)
+    assert not [c for c in checks.values() if c.failed]
+    assert checks["model.joined"].status is CheckStatus.NOT_RUN  # the pattern's joints are complete
+
+
+def test_a_stiffener_on_the_wrong_panel_fails_its_joint_though_it_touches_the_hopper() -> None:
+    """Moved onto the panel above, the stiffener still touches the hopper (one body) but not its own panel."""
+
+    def move(plan: Plan) -> Plan:
+        parts = {p.name: p for p in plan.parts}
+        lower, upper = parts["SideLeft-T1"], parts["SideLeft-T2"]
+        assert isinstance(lower, Plate) and isinstance(upper, Plate)
+        shift = [b - a for a, b in zip(lower.outline[0], upper.outline[0], strict=True)]
+        stiff = parts["Stiff-SideLeft-T1-03"]
+        assert isinstance(stiff, Profile)
+        moved = stiff.model_copy(update={"origin": tuple(o + s for o, s in zip(stiff.origin, shift, strict=True))})
+        return plan.model_copy(update={"parts": [moved if p.name == stiff.name else p for p in plan.parts]})
+
+    check = _hopper_joints(move)["model.joint.stiffeners"]
+    assert check.failed and "Stiff-SideLeft-T1-03" in check.detail
+
+
+def test_a_missing_truss_end_plate_fails_the_joints_it_was_part_of() -> None:
+    def drop(plan: Plan) -> Plan:
+        return plan.model_copy(update={"parts": [p for p in plan.parts if p.name != "Truss-1-end-L"]})
+
+    checks = _hopper_joints(drop)
+    assert checks["model.joint.bracing-truss-end"].failed and checks["model.joint.bracing-truss-wall"].failed
+    assert "Truss-1-end-L is not in the plan" in checks["model.joint.bracing-truss-end"].detail
+
+
+def test_a_record_replaces_a_pattern_joint_by_its_id_and_cannot_name_an_unknown_element() -> None:
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "hopper_synthetic.toml").read_text(encoding="utf-8"))
+    own = {"id": "stiffeners", "between": ["stiffeners", "shell"], "kind": "bolt", "source": "test"}
+    ekm = content.compose({**data, "joints": [own]})
+    assert [j.kind for j in ekm.joints if j.id == "stiffeners"] == ["bolt"] and ekm.joints_complete
+    with pytest.raises(ValueError, match="joint extra: no element or component 'nothing'"):
+        content.compose({**data, "joints": [{**own, "id": "extra", "between": ["stiffeners", "nothing"]}]})

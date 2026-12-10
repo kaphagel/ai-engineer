@@ -21,7 +21,7 @@ from iaiep_worker import panel as pnl
 from iaiep_worker import sheet as sm
 
 TEMPLATE_ID = "weldment"
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 
 V = App.Vector
 
@@ -190,8 +190,19 @@ def _measure(plates, profiles, fittings, regions, bent=(), folded=()):
 
 def _connectivity(shapes, request):
     """Exact distances between the solids of the candidate pairs the plan could not rule out (ADR-0033), skipping a
-    pair already joined through other parts. A solid wholly inside another counts as touching."""
+    pair already joined through other parts; the pairs of ``measure`` always (declared joints, ADR-0034). A solid
+    wholly inside another counts as touching."""
     tol = request["joint_gap_mm"]
+
+    def distance(a, b):
+        sa, sb = shapes[a], shapes[b]
+        d = sa.distToShape(sb)[0]
+        nested = sa.BoundBox.isInside(sb.BoundBox) or sb.BoundBox.isInside(sa.BoundBox)
+        if d > tol and nested and sa.common(sb).Volume > 1e-6:
+            d = 0.0
+        return round(d, 4)
+
+    known = {}
     parent = {name: name for name in shapes}
 
     def find(n):
@@ -204,17 +215,14 @@ def _connectivity(shapes, request):
     for a, b in request["pairs"]:
         if find(a) == find(b):
             continue
-        sa, sb = shapes[a], shapes[b]
-        d = sa.distToShape(sb)[0]
-        nested = sa.BoundBox.isInside(sb.BoundBox) or sb.BoundBox.isInside(sa.BoundBox)
-        if d > tol and nested and sa.common(sb).Volume > 1e-6:
-            d = 0.0
+        d = known.setdefault((a, b), distance(a, b))
         if d <= tol:
-            touching.append([a, b, round(d, 4)])
+            touching.append([a, b, d])
             parent[find(a)] = find(b)
         else:
-            apart.append([a, b, round(d, 4)])
-    return {"joint_gap_mm": tol, "touching": touching, "apart": apart}
+            apart.append([a, b, d])
+    measured = [[a, b, known[(a, b)] if (a, b) in known else distance(a, b)] for a, b in request.get("measure", [])]
+    return {"joint_gap_mm": tol, "touching": touching, "apart": apart, "measured": measured}
 
 
 def _inside(parts, region):

@@ -33,10 +33,15 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     out = tmp_path / "hopper"
     assert main([str(EXAMPLE), "--out", str(out), "--drawings"]) == 0
     report = json.loads((out / "report.json").read_text())
-    assert not [c for c in report["checks"] if c["status"] == "fail"]
+    assert not [c for c in report["checks"] if c["status"] == "fail" and c["severity"] == "error"]
     ids = {c["id"] for c in report["checks"]}
     assert {"key.valley_angle_deg", "rule.min-valley-angle@0.1.0.measured"} <= ids  # hopper verification ran
-    assert report["based_on"] == "esp.hopper-trough@0.6.0" and report["domain"]["key_values"]
+    status = {c["id"]: c["status"] for c in report["checks"]}
+    # ADR-0033/0034: one body, every declared joint touching in the CAD model, only declared joints joining the parts.
+    assert status["model.connected"] == status["model.joined"] == "pass"
+    assert all(v == "pass" for k, v in status.items() if k.startswith("model.joint."))
+    assert len([k for k in status if k.startswith("model.joint.")]) >= 20
+    assert report["based_on"] == "esp.hopper-trough@0.7.0" and report["domain"]["key_values"]
     assert {"P0000-HOP-0001.pdf", "hopper.step", "hopper.FCStd", "flat_P1.dxf"} <= set(report["files_sha256"])
     register = json.loads((out / "register.json").read_text())
     lower = register["drawings"][1]  # one drawing per scope; the bottom panels are nested in the lower part

@@ -31,6 +31,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from iaiep.acceptance import acceptance_checks, design_fingerprint, load_rule_sets, resolve
+from iaiep.cad import joints
 from iaiep.cad.build import Built, build
 from iaiep.cad.checks import designation_check, hidden_values_check, rule_checks, run_checks, selection_checks
 from iaiep.cad.connectivity import JointGap, PlanGeometry, connectivity_checks, worker_request
@@ -48,7 +49,7 @@ from iaiep.rules.engine import RuleError
 
 BUILDER_ID = "iaiep.ekm-build"
 BUILDER_VERSION = "0.13.0"
-WORKER_TEMPLATE = {"id": "weldment", "version": "0.15.0"}
+WORKER_TEMPLATE = {"id": "weldment", "version": "0.16.0"}
 JOB_SCHEMA_VERSION = 2
 
 
@@ -118,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         pinned = resolve(ekm.acceptance.rule_sets, rule_sets) if ekm.acceptance else []
         joint = JointGap.of(content.bases, ekm.project_basis)
         geometry = PlanGeometry.of(plan, joint.mm)
+        declared = joints.resolve(ekm, built.element_parts, plan, geometry, built.joints)
         verifier = verifier_for(ekm)
         if args.reference and verifier is None:
             raise ValueError(f"no domain verifier for {ekm.based_on or 'a record without a pattern'}: no --reference")
@@ -126,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     started = datetime.now(UTC)
-    job = worker_job(plan, args.drawings, worker_request(geometry, joint.mm))
+    measure = joints.worker_pairs(declared, geometry, ekm.joints_complete)
+    job = worker_job(plan, args.drawings, worker_request(geometry, joint.mm, measure))
     try:
         run = run_job(job, args.out, WorkerSettings.from_env())
     except WorkerError as exc:
@@ -150,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     measured = run.result.get("measurements", {}).get("connectivity")
     connected, bodies = connectivity_checks(plan, joint, measured, CheckStatus.INCONCLUSIVE, "this design")
     checks += connected
+    checks += joints.joint_checks(ekm, declared, geometry, joint, measured, CheckStatus.INCONCLUSIVE)
     (args.out / "ekm.json").write_text(ekm.model_dump_json(indent=2), encoding="utf-8")
     (args.out / "plan.json").write_text(plan.model_dump_json(indent=2), encoding="utf-8")
     report = {

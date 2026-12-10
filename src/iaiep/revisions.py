@@ -38,12 +38,13 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from iaiep.acceptance import CHECK_PREFIX, RuleSet, acceptance_checks, design_fingerprint
+from iaiep.cad import joints
 from iaiep.cad.arrangement import arrangement_plan
-from iaiep.cad.build import build
+from iaiep.cad.build import Built, build
 from iaiep.cad.checks import designation_check, hidden_values_check, rule_checks, selection_checks
 from iaiep.cad.cli import build_plan
 from iaiep.cad.connectivity import CHECK as CONNECTED
-from iaiep.cad.connectivity import JointGap, connectivity_checks
+from iaiep.cad.connectivity import JointGap, PlanGeometry, connectivity_checks
 from iaiep.cad.dependencies import check_inputs
 from iaiep.cad.plan import Plan
 from iaiep.cad.plan_geometry import volume
@@ -251,7 +252,8 @@ def assess(data: Mapping[str, Any], content: Content, rule_sets: Mapping[str, Ru
         ekm, evaluation = derive(content.compose(data), content.packages)
         if ekm.subsystems:
             raise ChangeError("a system record (it has subsystems): change its subsystem records")
-        plan = build_plan(ekm, build(ekm, content.library))
+        built = build(ekm, content.library)
+        plan = build_plan(ekm, built)
     except ChangeError:
         raise
     except ValueError as exc:
@@ -263,14 +265,23 @@ def assess(data: Mapping[str, Any], content: Content, rule_sets: Mapping[str, Ru
     checks += acceptance_checks(ekm, plan, rule_sets)
     joint = JointGap.of(content.bases, ekm.project_basis)
     checks += connectivity_checks(plan, joint, None, CheckStatus.INCONCLUSIVE, "this design")[0]
+    checks += _joint_checks(ekm, built, plan, joint)
     return Assessment(ekm, {"": plan}, checks, dict(ekm.parameters))
+
+
+def _joint_checks(ekm: EkmRecord, built: Built, plan: Plan, joint: JointGap) -> list[CheckResult]:
+    """The declared joints on the plan (ADR-0034): a joint whose parts are certainly apart fails before any CAD."""
+    geometry = PlanGeometry.of(plan, joint.mm)
+    declared = joints.resolve(ekm, built.element_parts, plan, geometry, built.joints)
+    return joints.joint_checks(ekm, declared, geometry, joint, None, CheckStatus.INCONCLUSIVE)
 
 
 def _assess_system(data: Mapping[str, Any], content: Content, rule_sets: Mapping[str, RuleSet]) -> Assessment:
     """All parts use the system's content (one domain per system in this slice, ADR-0030)."""
     try:
         result = resolve_system_data(data["system"], data["records"], lambda _domain: content)
-        plans = {sid: build_plan(s.ekm, build(s.ekm, content.library)) for sid, s in result.subsystems.items()}
+        builts = {sid: build(s.ekm, content.library) for sid, s in result.subsystems.items()}
+        plans = {sid: build_plan(s.ekm, builts[sid]) for sid, s in result.subsystems.items()}
     except ValueError as exc:
         raise ChangeError(f"the system cannot be resolved: {exc}") from exc
     checks = list(result.checks)
@@ -286,6 +297,7 @@ def _assess_system(data: Mapping[str, Any], content: Content, rule_sets: Mapping
             hidden_values_check(s.ekm),
             structure,
             *acceptance_checks(s.ekm, plans[sid], rule_sets),
+            *_joint_checks(s.ekm, builts[sid], plans[sid], JointGap.of(content.bases, s.ekm.project_basis)),
         ]
         checks += [c.model_copy(update={"id": f"{sid}.{c.id}"}) for c in own]
     if any(sub.placement is not None for sub in result.system.subsystems):
