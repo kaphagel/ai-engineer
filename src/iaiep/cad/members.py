@@ -787,6 +787,25 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             zones.append(Zone(panel.name, along, min(zone_a), max(zone_a), z_bottom))
 
 
+def _panel_at(shell: Shell, point: Vec3) -> ShellPanel:
+    """The panel whose inner face holds the point (within its outline)."""
+    for panel in shell.panels:
+        n, p0 = panel.normal, panel.points[0]
+        if abs(_dot(_sub(point, p0), n)) > 1.0:
+            continue
+        u = _unit(_sub(panel.points[1], p0))
+        v = _cross(n, u)
+        poly = [(_dot(_sub(q, p0), u), _dot(_sub(q, p0), v)) for q in panel.points]
+        x, y = _dot(_sub(point, p0), u), _dot(_sub(point, p0), v)
+        inside = False
+        for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1], strict=True):
+            if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+        if inside:
+            return panel
+    raise ValueError(f"no panel's inner face holds the point {tuple(round(c, 1) for c in point)}")
+
+
 def clip_to_wall(polygon: list[tuple[float, float]], wall_n: Callable[[float], float]) -> list[tuple[float, float]]:
     """Part of a polygon in (n, z) on or outside the wall face n = wall_n(z) (wall_n linear in z)."""
     inside = [n - wall_n(z) >= -TOL for n, z in polygon]
@@ -819,7 +838,8 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm,
     end_plate_thickness_mm, end_plate_below_mm: at each end a connection plate in the truss plane joins the truss to
     the wall, from the inner wall face to the web's end and from the shell's top to that far below the lower member;
-    the members are slotted over it, ADR-0033);
+    the members are slotted over it, ADR-0033); optional end_plate_role and end_plate_description: the connection
+    plates are then parts of the wall panel they are welded to (its zone and sub-assembly);
     zone (formats with {tag}, the position's number from 1 in ascending order: one zone per position), role,
     mark_prefix, description, plate_role, plate_description, material, density_kg_m3, names (formats with {tag},
     {division}, {end}, {part})."""
@@ -853,22 +873,31 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     ) -> None:
         polygon(name, s, [(a0, z0), (a1, z0), (a1, z1), (a0, z1)], t, size)
 
-    def polygon(name: str, s: float, section: list[tuple[float, float]], t: float, size: tuple[float, float]) -> None:
-        """A plate of thickness t centred on the plane at s on axis c, its outline given as (along d, z)."""
+    def polygon(
+        name: str,
+        s: float,
+        section: list[tuple[float, float]],
+        t: float,
+        size: tuple[float, float],
+        owner: tuple[str, str, str] | None = None,
+    ) -> None:
+        """A plate of thickness t centred on the plane at s on axis c, its outline given as (along d, z); ``owner``
+        (zone, role, description) when it belongs to another part than the element's zone."""
         base = _scale(c, s - t / 2)
         outline = [_add(_add(base, _scale(d, a)), (0.0, 0.0, z)) for a, z in section]
+        part_zone, role, description = owner or (zone, str(args["plate_role"]), str(args["plate_description"]))
         ctx.fittings.append(
             Plate(
                 name=name,
-                role=str(args["plate_role"]),
-                zone=zone,
+                role=role,
+                zone=part_zone,
                 inside_allowed=True,
                 outline=outline,
                 extrude=_scale(c, t),
                 thickness_mm=t,
                 material=str(args["material"]),
                 density_kg_m3=float(args["density_kg_m3"]),
-                description=str(args["plate_description"]),
+                description=description,
                 bom_size_mm=(size[0], size[1], t),
             )
         )
@@ -923,7 +952,13 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                 section_az = section_az if end > 0 else section_az[::-1]
                 length = max(abs(a) for a, _ in wall) - web_half
                 name = str(args["truss_name"]).format(tag=tag, part=f"end-{label}")
-                polygon(name, s, section_az, t_end, (round(length, 1), round(top - bottom, 1)))
+                owner = None
+                if "end_plate_role" in args:  # welded to the wall panel in the workshop: that panel's part
+                    z_mid = (bottom + top) / 2
+                    on_wall = _add(_add(_scale(c, s), _scale(d, end * reach(s, z_mid))), (0.0, 0.0, z_mid))
+                    panel = _panel_at(shell, on_wall)
+                    owner = (panel.name, str(args["end_plate_role"]), str(args["end_plate_description"]))
+                polygon(name, s, section_az, t_end, (round(length, 1), round(top - bottom, 1)), owner)
 
 
 # --- sections and helpers -------------------------------------------------------------------------------

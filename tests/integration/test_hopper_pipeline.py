@@ -36,7 +36,7 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     assert not [c for c in report["checks"] if c["status"] == "fail"]
     ids = {c["id"] for c in report["checks"]}
     assert {"key.valley_angle_deg", "rule.min-valley-angle@0.1.0.measured"} <= ids  # hopper verification ran
-    assert report["based_on"] == "esp.hopper-trough@0.5.1" and report["domain"]["key_values"]
+    assert report["based_on"] == "esp.hopper-trough@0.6.0" and report["domain"]["key_values"]
     assert {"P0000-HOP-0001.pdf", "hopper.step", "hopper.FCStd", "flat_P1.dxf"} <= set(report["files_sha256"])
     register = json.loads((out / "register.json").read_text())
     lower = register["drawings"][1]  # one drawing per scope; the bottom panels are nested in the lower part

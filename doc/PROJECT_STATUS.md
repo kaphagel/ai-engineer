@@ -67,7 +67,7 @@ One-page summary; the session sections below have the details.
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected baseline: 288 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 64 checks without drawings, 0 failed, one body of 261 parts, geometry signature `2f3e4e4a…` (was `355e7a2c…` before the joints of ADR-0033).
+   Expected baseline: 288 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 64 checks without drawings, 0 failed, one body of 261 parts, geometry signature `3c572b9d…` (was `355e7a2c…` before the joints of ADR-0033).
 
 ### Completed: collecting system slice 2 (commit `88d6d0f`)
 
@@ -153,10 +153,11 @@ Evidence is local (`data/evaluation/hopper-dry-run-2026-12-10/`, never committed
   (interface-checked column values), hinges seated on their pipes, and the level probe's rod hung from the instrument.
 - A change that keeps every interface equation true but moves the suspension pipes off the girder stiffeners is no
   longer "closed" (test). Two scenario tests now use 90 mm instead of 150 mm for that reason.
-- **Open finding (reference, local):** the truss end plates count under "bracing plates" (+40 % plates, +56 % mass against
-  the reference item), while the reference's top side panels have about 6 % more bracket plates (+10 % mass). The real
-  plates are probably on the top side panel's drawing, and their thickness is assumed. A person or the DWG should
-  settle which drawing owns them and their size.
+- **Truss end plates settled against the reference (local):** the top side panel drawing lists them as its own
+  plates (welded in the workshop). They are now parts of the wall panel they are welded to (`spans`
+  `end_plate_role`, hopper pattern 0.6.0), with the reference thickness and height in the local record. Top side
+  panel bracket plates now match the reference in count (mass +2.5 %); bracing plates match in count (+4 %).
+  Their size from our rule was within about 1 % of the reference without fitting.
 
 ### Next work (in order)
 

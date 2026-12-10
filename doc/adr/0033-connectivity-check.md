@@ -34,7 +34,8 @@ modelled) but never a part that touches nothing. A bounding-box comparison was i
    declare unmodelled joints. Each follows the reference drawings:
    - **Hopper truss ends** (`spans`, new truss values `end_plate_thickness_mm`, `end_plate_below_mm`): a connection
      plate in the truss plane from the inner wall face to the web's end, from the shell's top to below the lower
-     member; the tubes are slotted over it (the reference GA's detail: site welds, slotted tubes).
+     member; the tubes are slotted over it (the reference GA's detail: site welds, slotted tubes). The plate is a part
+     of the wall panel it is welded to (`end_plate_role`), as the reference's top side panel drawing lists it.
    - **Primary-structure diagonals** (rule `gussets`, values `structure_gusset_thickness_mm` 12, `structure_gusset_lap_mm`):
      a gusset at each diagonal end across the brace gap (reference portals: diagonals bolted to gussets).
    - **Outlet nozzle panel joints** (new general capability `joint_strips`): a strip on the outer face over every

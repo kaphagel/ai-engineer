@@ -6,7 +6,7 @@
 # a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
 # sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.5.1"
+version = "0.6.0"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 
@@ -203,6 +203,8 @@ density_kg_m3 = "=material_density_kg_m3"
 strut_name = "Strut-{tag}-J{division}"
 end_labels = ["L", "R"]
 truss_name = "Truss-{tag}-{part}"
+end_plate_role = "bracket plate"
+end_plate_description = "Truss connection plate"
 
 # --- drawing (ADR-0007 step 3): the overview sheet's critical dimensions and notes as data ----------------
 # Dimension points must be model vertices (the worker attaches the dimension to them).
