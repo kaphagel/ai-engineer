@@ -146,6 +146,15 @@ uv run iaiep-change checkout 17b4236d-eaea-4904-b789-29081d293308 --out out/esp-
 uv run iaiep-system out/esp-checkout/system.json --out out/esp --build
 ```
 
+**Build the whole ESP** (every modelled subsystem, the general arrangement as one model, all checks):
+
+```bash
+scripts/build-esp.sh                 # about 2 min; --drawings for the PDFs, --standalone for the inlet screen and rapping drive
+```
+
+Results: `out/esp/system.md` (all checks), `out/esp/arrangement/esp_synthetic.step` (the whole ESP). If the ESP is
+baselined in the revision store, the script builds its current revision.
+
 **Writing the files** ([ADR-0035](doc/adr/0035-authoring-standard.md)): records, patterns, rule packages and
 the other authored files follow [doc/authoring-standard.md](doc/authoring-standard.md); JSON Schemas in `schemas/`
 (editor validation with the *Even Better TOML* extension) and the build refuse arguments a capability does not take.

@@ -63,7 +63,7 @@ One-page summary; the session sections below have the details.
    uv sync --locked && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
    docker build --build-arg UID=$(id -u) -t iaiep-freecad-worker:dev workers/freecad   # worker template weldment 0.16.0
    uv run pytest -m integration          # about 12 minutes
-   uv run iaiep-system domains/esp/examples/esp_synthetic.toml --out out/esp-synthetic --build
+   scripts/build-esp.sh --standalone     # the whole ESP (or the store's revision) and the standalone subsystems
    uv run iaiep-build data/reference/esp-project/hopper_record.toml --library data/reference/library \
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
