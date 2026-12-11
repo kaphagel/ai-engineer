@@ -141,7 +141,7 @@ columns = "supports"
 depth_mm = "=bracket_depth_mm"
 z_top_mm = "=height_mm"
 plates = { side = "=bracket_plates_side", end = "=bracket_plates_corner" }
-half_width = "row_back / 2 if row_back else max_t_gusset / 2"
+half_width = "row_back / 2 if row_back else (row_side_back_near if row_side_back_near else max_t_gusset / 2)"
 first_end = "-sign(a_col) if host_kind == 'end' else -1"
 keep_on_host = "host_kind == 'end'"
 zone_roles = ["gusset", "back", "side"]
@@ -157,6 +157,13 @@ back = { a = "row", n = ["n_stub - t", "n_stub"], z = ["z_top - l2", "z_top"] }
 side = { a = "ends", n = ["n_stub - l1", "n_stub"], z = ["z_top - l2", "z_top"] }
 bottom = { a = "row", n = ["n_stub - l2", "n_stub"], z = ["z_bottom - t", "z_bottom"] }
 bar = { a = "beside", n = ["wall(z_bottom + level)", "wall(z_bottom + level) + l2"], z = ["z_bottom + level", "z_bottom + level + t"] }
+# The side bracket (ADR-0036): the truss connection plate passes through the wall on the column line (spans); on
+# each side of the column a back plate against the column's wall-side face (u from the column's side faces, the far
+# side mirrored by w_stub) and a seat plate from the through plate (d2: half its thickness) along the wall.
+side_back_near = { plane = "u_z", range = ["n_stub", "n_stub + t"], outline = [["0", "z_stub"], ["0", "z_stub + l2"], ["l1", "z_stub + l2"], ["d0", "z_stub + level"], ["d1", "z_stub"]] }
+side_back_far = { plane = "u_z", range = ["n_stub", "n_stub + t"], outline = [["-w_stub", "z_stub"], ["-w_stub", "z_stub + l2"], ["-w_stub - l1", "z_stub + l2"], ["-w_stub - d0", "z_stub + level"], ["-w_stub - d1", "z_stub"]] }
+side_seat_near = { plane = "u_n", range = ["z_stub + level - t", "z_stub + level"], outline = [["d2 - w_stub / 2", "n_stub"], ["d2 - w_stub / 2 + d0", "n_stub"], ["d2 - w_stub / 2 + l1", "n_stub - d1"], ["d2 - w_stub / 2 + l1", "wall(z_stub + level)"], ["d2 - w_stub / 2", "wall(z_stub + level)"]] }
+side_seat_far = { plane = "u_n", range = ["z_stub + level - t", "z_stub + level"], outline = [["-d2 - w_stub / 2", "n_stub"], ["-d2 - w_stub / 2 - d0", "n_stub"], ["-d2 - w_stub / 2 - l1", "n_stub - d1"], ["-d2 - w_stub / 2 - l1", "wall(z_stub + level)"], ["-d2 - w_stub / 2", "wall(z_stub + level)"]] }
 # The corner bracket (ADR-0036): a box between the end wall's end and the corner column, hanging on the column: u from
 # the column's face towards the wall; n out of the end wall; z up from the stub's bottom (z_stub), the seat level_mm
 # above it. Sizes are the plate rows' size_mm (l1, l2), t and dims_mm (d0, d1).

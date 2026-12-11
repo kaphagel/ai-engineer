@@ -68,7 +68,7 @@ One-page summary; the session sections below have the details.
        --reference data/reference/esp-project/hopper_reference.toml --out out/hopper-reference
    ```
 
-   Expected baseline: 304 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 95 checks without drawings, 2 failed on purpose until the side bracket and the owner's answer (ADR-0036: `model.keep_out_free` on the corner cap plates, `bom.fittings_mass` from the side bracket's plates), one body of 261 parts joined by declared joints.
+   Expected baseline: 305 default unit/domain/worker tests and 7 FreeCAD integration tests; ESP 125 system checks, 0 failed, `arrangement.model.connected` pass (782 parts, about 1.7 min); reference hopper 95 checks without drawings, 1 failed until the owner answers (ADR-0036: `model.keep_out_free` on the corner cap plates) and the unplaced corner plate inconclusive; every declared joint passes.
 
 ### Completed: collecting system slice 2 (commit `88d6d0f`)
 
@@ -183,11 +183,12 @@ Evidence is local (`data/evaluation/hopper-dry-run-2026-12-10/`, never committed
 - Levels corrected from the drawings: cap plates flush with the top beams, beams' web underside at the hopper top with
   the top gap below it (the old "+25" was a workaround). Reference: `model.keep_out_free` now fails on the corner cap
   plates (a few mm, also in the reference geometry): question 7 of the joint markup template.
-- Found: the side bracket is wrong in a way that cancelled out (through-wall truss plate, shaped back plates). Next.
+- Side bracket rebuilt from its DWG: the truss plate passes through the wall and is the bracket's central plate
+  (`spans` through-wall mode); back plates either side of the column, seat plates along the wall. Plate count as the
+  parts list, panel +2.0 %, welded side panel +1.1 %; `bom.fittings_mass` passes again.
 
 ### Next work (in order)
 
-0. **Side bracket from its DWG** (ADR-0036 "Not yet"): the truss plate through the wall, the shaped plates, full side plates; then the parts-list count in the local comparison.
 0. **Joint markup and scoring** (ADR-0034): the engineering owner marks up the reference hopper's joints ([joint-markup-template.md](joint-markup-template.md), local copy); then score the hopper's declarations and resolve the 33 undeclared contacts; then joints on the system interfaces (element map in the arrangement) and the other patterns as they are next worked on. Also trace gaps between subsystems (ADR-0033).
 0. **Workbench slice 3** (ADR-0028 decision 7): a CalculiX worker; a cantilever benchmark against the hand formula first, then simulation evidence (tied to the revision's design fingerprint) for TEST-STR on the bracket. Questions for it: mesh generation route (FreeCAD FEM with Gmsh or Netgen, or Gmsh directly), the load case and supports of the bracket (synthetic), and the benchmark tolerances.
 1. **Discharge rapping drive:** continue from ADR-0027 by replacing assumed envelopes with verified component geometry, modelling bearings and the drive arrangement, and checking placement relative to the hot roof and hammer/anvil. Resolve the support-frame corner joints; keep uncertain interfaces explicitly open.

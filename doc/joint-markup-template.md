@@ -34,6 +34,8 @@ maps them to the model's elements and roles.
 8. **The corner bracket's small bottom plate** (top end panel parts list, the one 10 mm plate the sections do not
    show): where is it, and what is it welded to? The same for the two smallest corner plates (one end has an extra
    one in the parts list).
+9. **Truss plate through the side wall** (ADR-0036): is the slot in the wall plate shown on a drawing, and how is the
+   wall stiffener on the column line joined where the truss plate passes it outside the wall (stopped, notched)?
 
 ## What the assistant does with it
 

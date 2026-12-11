@@ -681,13 +681,13 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
 
     Local frame per column: ``a`` along the host wall (horizontal, towards +x, or +y for a wall facing x), ``n`` out
     of the wall (horizontal), ``z`` up. Variables in the layout expressions: a_col (column line), n_stub (face of
-    the stub towards the wall), z_stub (bottom of the stub), z_top, z_bottom (= z_top - depth_mm), t, l1, l2, level
-    (of the plate), host_kind, row_<role> (total length of a row of plates of that role), max_t_<role>; function
-    ``wall(z)``: the outer wall face at height z. Arguments: columns (element); depth_mm; z_top_mm; plates by
-    host kind (role, thickness_mm, size_mm, quantity, level_mm); layout by role: ``a`` one of "centred"
-    (thickness t on a_c), "row" (side by side, centred on a_c), "ends" (alternately at both ends of the half
-    width, the first towards ``first_end``), "beside" (alternately left and right outside the half width), and
-    ``n``, ``z`` (two expressions each), ``size`` ("shape": from the trimmed outline; otherwise [l1, l2]);
+    the stub towards the wall), z_stub (bottom of the stub), w_stub (its width along the wall), z_top, z_bottom (=
+    z_top - depth_mm), t, l1, l2, level (of the plate), host_kind, row_<role> (total length of a row of plates of
+    that role), max_t_<role>; function ``wall(z)``: the outer wall face at height z. Arguments: columns (element);
+    depth_mm; z_top_mm; plates by host kind (role, thickness_mm, size_mm, quantity, level_mm); layout by role: ``a``
+    one of "centred" (thickness t on a_c), "row" (side by side, centred on a_c), "ends" (alternately at both ends of
+    the half width, the first towards ``first_end``), "beside" (alternately left and right outside the half width),
+    and ``n``, ``z`` (two expressions each), ``size`` ("shape": from the trimmed outline; otherwise [l1, l2]);
     half_width, first_end, keep_on_host (expressions); zone_roles (roles that form the zone others stop below);
     role, description, material, density_kg_m3, name (format with {tag}, {k}).
 
@@ -716,7 +716,8 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
         n_stub = _dot((point.x, point.y, 0.0), out) - extent / 2
         along_stub = [_dot((u, v, 0.0), along) for u, v in stub_outline]
         toward = -1.0 if a_col > 0 else 1.0  # from the column towards the middle of the wall
-        face_a = a_col + toward * (max(along_stub) - min(along_stub)) / 2
+        w_stub = max(along_stub) - min(along_stub)
+        face_a = a_col + toward * w_stub / 2
         plates = args["plates"][panel.kind]
         env: dict[str, Any] = {
             "a_col": a_col,
@@ -724,6 +725,7 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             "z_top": z_top,
             "z_bottom": z_bottom,
             "z_stub": point.z_stub,
+            "w_stub": w_stub,
             "host_kind": panel.kind,
         }
         for role in layouts:
@@ -922,7 +924,9 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     trusses (each: profile, upper_below_top_mm, depth_mm, end_clearance_mm, web_thickness_mm, web_end_inset_mm,
     end_plate_thickness_mm, end_plate_below_mm: at each end a connection plate in the truss plane joins the truss to
     the wall, from the inner wall face to the web's end and from the shell's top to that far below the lower member;
-    the members are slotted over it, ADR-0033); optional end_plate_role and end_plate_description: the connection
+    the members are slotted over it, ADR-0033; or, with end_plate_width_mm, end_plate_height_mm and
+    end_plate_above_top_mm, a rectangle through a slot in the wall from the wall's outer face at the shell's top,
+    its top that far above the shell's top, ADR-0036); optional end_plate_role and end_plate_description: the connection
     plates are then parts of the wall panel they are welded to (its zone and sub-assembly);
     zone (formats with {tag}, the position's number from 1 in ascending order: one zone per position), role,
     mark_prefix, description, plate_role, plate_description, material, density_kg_m3, names (formats with {tag},
@@ -1040,15 +1044,31 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             levels = [bottom, *(lv for lv in shell.levels if bottom < lv < top), top]
             t_end = float(truss["end_plate_thickness_mm"])
             for end, label in ((-1.0, str(args["end_labels"][1])), (1.0, str(args["end_labels"][0]))):
-                wall = [(end * reach(s, z), z) for z in levels]
-                section_az = [(end * web_half, bottom), *wall, (end * web_half, top)]
+                if "end_plate_width_mm" in truss:
+                    # A rectangle through a slot in the wall: from the wall's outer face at the top inwards.
+                    k_slope = reach(s, top) - reach(s, top - 1.0)
+                    outer = reach(s, top) + shell.thickness * math.hypot(1.0, k_slope)
+                    plate_top = top + float(truss["end_plate_above_top_mm"])
+                    plate_bottom = plate_top - float(truss["end_plate_height_mm"])
+                    inner = outer - float(truss["end_plate_width_mm"])
+                    section_az = [
+                        (end * inner, plate_bottom),
+                        (end * outer, plate_bottom),
+                        (end * outer, plate_top),
+                        (end * inner, plate_top),
+                    ]
+                    length = outer - inner
+                else:
+                    plate_bottom, plate_top = bottom, top
+                    wall = [(end * reach(s, z), z) for z in levels]
+                    section_az = [(end * web_half, bottom), *wall, (end * web_half, top)]
+                    length = max(abs(a) for a, _ in wall) - web_half
                 section_az = section_az if end > 0 else section_az[::-1]
-                length = max(abs(a) for a, _ in wall) - web_half
                 name = str(args["truss_name"]).format(tag=tag, part=f"end-{label}")
                 owner = None
-                z_mid = (bottom + top) / 2
+                z_mid = (plate_bottom + min(plate_top, top)) / 2
                 on_wall = _add(_add(_scale(c, s), _scale(d, end * reach(s, z_mid))), (0.0, 0.0, z_mid))
-                panel = _panels_at(shell, on_wall, top - bottom)[0]
+                panel = _panels_at(shell, on_wall, plate_top - plate_bottom)[0]
                 if "end_plate_role" in args:  # welded to the wall panel in the workshop: that panel's part
                     owner = (panel.name, str(args["end_plate_role"]), str(args["end_plate_description"]))
                 ctx.joints += [
@@ -1057,7 +1077,8 @@ def spans(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                     ("truss-end", name, (web,), "weld"),
                     ("truss-wall", name, (panel.name,), "weld"),
                 ]
-                polygon(name, s, section_az, t_end, (round(length, 1), round(top - bottom, 1)), owner)
+                size = (round(length, 1), round(plate_top - plate_bottom, 1))
+                polygon(name, s, section_az, t_end, size, owner)
 
 
 # --- sections and helpers -------------------------------------------------------------------------------

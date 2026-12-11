@@ -1189,8 +1189,11 @@
                             "properties": {
                               "depth_mm": {},
                               "end_clearance_mm": {},
+                              "end_plate_above_top_mm": {},
                               "end_plate_below_mm": {},
+                              "end_plate_height_mm": {},
                               "end_plate_thickness_mm": {},
+                              "end_plate_width_mm": {},
                               "profile": {},
                               "upper_below_top_mm": {},
                               "web_end_inset_mm": {},

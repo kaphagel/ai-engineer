@@ -574,3 +574,26 @@ def test_a_corner_bracket_given_as_plate_outlines_hangs_on_its_column() -> None:
             assert volume(part) == pytest.approx(areas[k] * part.thickness_mm, rel=1e-9), name
     _, bodies = connectivity_checks(plan, JointGap(1.0, "test", False), None, CheckStatus.FAIL, "the hopper")
     assert not [b for b in bodies.separate if any(n in corner for n in b)]  # no corner plate floats
+
+
+def test_a_truss_end_plate_through_the_wall_is_a_rectangle_of_its_given_size() -> None:
+    """ADR-0036: with end_plate_width_mm the truss plate passes through the wall from its outer face at the top
+    (synthetic sizes); it belongs to the wall panel it is welded into and joins the truss to the hopper."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "hopper_synthetic.toml").read_text(encoding="utf-8"))
+    ekm = content.compose(data)
+    trusses = ekm.values()["bracing_trusses"]
+    assert isinstance(trusses, list)
+    through = {**trusses[0], "end_plate_width_mm": 350, "end_plate_height_mm": 550, "end_plate_above_top_mm": 5}
+    data["parameters"]["bracing_trusses"] = {"value": [through], "status": "specified", "source": "synthetic test"}
+    _, plan = plan_for(content.compose(data), content)
+    ends = [p for p in plan.parts if p.name.startswith("Truss-") and "-end-" in p.name]
+    assert len(ends) == 4
+    top = max(q[2] for p in plan.parts if isinstance(p, Plate) and p.role == "panel" for q in p.outline)
+    for p in ends:
+        assert isinstance(p, Plate) and p.bom_size_mm == (350, 550, p.thickness_mm)
+        assert volume(p) == pytest.approx(350 * 550 * p.thickness_mm, rel=1e-9)
+        assert max(q[2] for q in p.outline) == pytest.approx(ekm.values()["height_mm"] + 5)  # type: ignore[operator]
+        assert max(q[2] for q in p.outline) > top and p.zone.endswith("-T3")
+    _, bodies = connectivity_checks(plan, JointGap(1.0, "test", False), None, CheckStatus.FAIL, "the hopper")
+    assert not [b for b in bodies.separate if any(p.name in b for p in ends)]

@@ -134,7 +134,8 @@ ARGUMENTS: dict[str, dict[str, Spec | None]] = {
         ),
         "trusses": ListOf(
             table("profile", "upper_below_top_mm", "depth_mm", "end_clearance_mm", "web_thickness_mm",
-                  "web_end_inset_mm", "end_plate_thickness_mm", "end_plate_below_mm")
+                  "web_end_inset_mm", "end_plate_thickness_mm", "end_plate_below_mm", "end_plate_width_mm",
+                  "end_plate_height_mm", "end_plate_above_top_mm")
         ),
     },
     "wall_brackets": {

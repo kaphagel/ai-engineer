@@ -1,7 +1,7 @@
 # ADR-0036: Corner brackets as measured plate outlines, and the hopper's top-edge levels
 
 - **Status:** Accepted (product owner, 10–11 Dec 2026: "extend the capability", "continue: levels and side bracket",
-  "model the gap and ask"); corner bracket and levels implemented; side bracket in progress
+  "model the gap and ask"); implemented
 - **Date:** 2026-12-11
 - **Related:** ADR-0004 (simplified brackets), ADR-0007, ADR-0033 (one body), ADR-0034 (joints), ADR-0035 (arguments)
 - **Code:** `wall_brackets` and `edge_members` in `src/iaiep/cad/members.py` (plate outlines, `z_stub`,
@@ -24,7 +24,8 @@ column flange running past the end wall's line, and two seat plates; the box rea
    column's frame (`n_z` across the wall, `u_z` parallel to it, `u_n` horizontal) and its `range` across that plane.
    `u` runs from the column's face towards the wall, so both ends of a wall mirror; these plates are not clipped to the
    wall and are not moved onto the host. A plate row may give `dims_mm` (`d0`, `d1`, …) for further sizes, so every
-   number stays named in the record (ADR-0032). Existing layouts are unchanged.
+   number stays named in the record (ADR-0032); `w_stub` (the stub's width along the wall) lets plates sit on both
+   sides of a column. Existing layouts are unchanged.
 2. **The corner box hangs on its column:** heights from the stub's bottom (`z_stub`, the base plate's top) and the
    seat `level_mm` above it, as the reference dimensions it.
 3. **Levels at the top edge, measured on both top panels:** the column cap plates are flush with the top beams' top
@@ -32,6 +33,12 @@ column flange running past the end wall's line, and two seat plates; the box rea
    top beams' web underside is the hopper top with the wall plates ending the top gap below it (the beams used to rest
    on the plates). Rule `support-top-level` 0.2.0: `height_mm` + the side top beam's web thickness; `edge_members`
    gets `underside_level_mm`. In the synthetic hopper only the top beams move (by the top gap).
+
+4. **The side bracket is built around the truss plate:** the truss connection plate passes through a slot in the wall
+   on the column line (`spans` trusses: `end_plate_width_mm`, `end_plate_height_mm`, `end_plate_above_top_mm`: a
+   rectangle from the wall's outer face at the top, its top flush with the top beam), and is the bracket's central
+   plate; back plates either side of the column (the same shaped part as the corner's face plate) and seat plates
+   from it along the wall. The separate side gusset is gone.
 
 ## Findings (reference, local; percentages only)
 
@@ -43,12 +50,17 @@ column flange running past the end wall's line, and two seat plates; the box rea
 - The end panel parts list has one plate of the corner bracket whose position no view shows; it is left
   where the old layout puts it and is reported as joined to nothing (`inconclusive`), not placed by guess. Two small
   plates of the corner bracket still use the old layouts.
-- **The side bracket is modelled wrongly too** (its +2.5 % match came from errors cancelling): its central plate is the
-  truss connection plate passing through a slot in the wall (one rectangular plate), not a separate gusset; its
-  large back plates are the same shaped part as the corner's face plate; its side plates are full, not clipped. The
-  parts list sums to two plates fewer than the local reference comparison said. In progress.
+- The side bracket's earlier +2.5 % came from errors cancelling (a phantom gusset, rectangular back plates, clipped
+  side plates). Rebuilt from the side panel's DWG (Detail F, Section J-J): the plate count now equals the parts list
+  (the local comparison had counted two plates too many: corrected), each measured plate within about 1.5 % of its
+  item, the panel's bracket plates +2.0 % (the rest from the small unmeasured plates), the welded side panel +1.1 %.
+  `bom.fittings_mass` passes: same-size plates are now the same shaped part.
+- Every declared joint passes; the hopper is one body. The truss plate's slot and the stiffener it meets outside the
+  wall are not modelled (connection overlaps, question 9 of the markup template).
 
 ## Not yet
 
-- The side bracket from its DWG (Detail F, Sections G-G and J-J), including the through-wall truss plate.
-- The owner's answers on the corner cap overlap and the unplaced corner plate (joint markup template).
+- The owner's answers (joint markup template, questions 7 to 9): the corner cap plates, the unplaced corner plate, the
+  stiffener at the truss plate.
+- The small bracket plates still on the old layouts (bars, the small bottom plates); the synthetic hopper's brackets
+  keep the old layouts (its examples are synthetic, not measured).
