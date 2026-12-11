@@ -3,7 +3,7 @@
 # example a support grid read from a drawing) always wins over the rule.
 schema_version = 1
 id = "esp.hopper-structure"
-version = "0.2.0"
+version = "0.3.0"
 sub_assembly = "Hopper structure"
 description = "Support grid and column lines, top beam splits, bracing positions and tier beam end extensions."
 source = "prototype draft rule (ADR-0007), construction of ADR-0004"
@@ -68,11 +68,12 @@ expression = "[tier_beam_end_extension_mm] * len(tier_joints_mm)"
 
 [[rules]]
 id = "support-top-level"
+version = "0.2.0"
 type = "equation"
-description = "Top of the column plates, above the hopper top."
+description = "Top of the column plates: flush with the top of the side top beams, whose web underside is the hopper top (the reference top panels: cap plate and beam top level)."
 output = "support_top_level_mm"
 unit = "mm"
-expression = "height_mm + column_plate_top_above_top_mm"
+expression = "height_mm + section(top_beam_side_profile, 'web_thickness_mm')"
 
 [[rules]]
 id = "tier-beam-extensions-per-joint"

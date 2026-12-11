@@ -537,3 +537,40 @@ def test_an_argument_a_capability_does_not_take_is_refused_with_the_nearest_one(
     without = {k: v for k, v in trusses[0].items() if k != "depth_mm"}
     with pytest.raises(ValueError, match="spans needs the argument 'depth_mm'"):
         build(with_args({"trusses": [without]}), content.library)
+
+
+def test_a_corner_bracket_given_as_plate_outlines_hangs_on_its_column() -> None:
+    """ADR-0036: bracket plates given as outlines in the column's frame (synthetic sizes): each has the area of its
+    outline and the thickness of its row, both corners mirror, and the box is joined to the hopper."""
+    content = esp_content()
+    data = tomllib.loads((EXAMPLES / "hopper_synthetic.toml").read_text(encoding="utf-8"))
+    rows = [
+        {"role": "corner_face", "thickness_mm": 12, "size_mm": [400, 500], "dims_mm": [300, 50], "level_mm": 80},
+        {"role": "corner_web", "thickness_mm": 12, "size_mm": [400, 420], "dims_mm": [10, 250], "level_mm": 80},
+        {"role": "corner_lap", "thickness_mm": 8, "size_mm": [350, 400], "level_mm": 80},
+        {"role": "corner_seat", "thickness_mm": 12, "size_mm": [350, 250], "dims_mm": [100], "level_mm": 80},
+        {"role": "corner_bar", "thickness_mm": 12, "size_mm": [500, 100], "dims_mm": [350], "level_mm": 80},
+    ]
+    data["parameters"]["bracket_plates_corner"] = {"value": rows, "status": "specified", "source": "synthetic test"}
+    _, plan = plan_for(content.compose(data), content)
+    corner = {p.name: p for p in plan.parts if p.role == "bracket plate" and p.zone.startswith("End")}
+    assert len(corner) == 4 * len(rows)  # four corner columns
+
+    def area(points: list[tuple[float, float]]) -> float:
+        return (
+            abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1], strict=True))) / 2
+        )
+
+    areas = {  # the rows' outlines written out with their sizes (face: n back from the column, z up from the stub)
+        "01": area([(0, 0), (0, 500), (400, 500), (300, 80), (50, 0)]),
+        "02": area([(0, 0), (250, 0), (400, 420), (0, 420)]),
+        "04": area([(0, 0), (350, 0), (350, 100), (0, 250)]),
+        "05": area([(0, 0), (500, 0), (500, 100), (0, 100)]),
+    }
+    for name, part in corner.items():
+        assert isinstance(part, Plate)
+        k = name.rsplit("-", 1)[1]
+        if k in areas:
+            assert volume(part) == pytest.approx(areas[k] * part.thickness_mm, rel=1e-9), name
+    _, bodies = connectivity_checks(plan, JointGap(1.0, "test", False), None, CheckStatus.FAIL, "the hopper")
+    assert not [b for b in bodies.separate if any(n in corner for n in b)]  # no corner plate floats

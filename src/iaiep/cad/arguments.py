@@ -66,7 +66,7 @@ ARGUMENTS: dict[str, dict[str, Spec | None]] = {
     ),
     "edge_members": dict.fromkeys(
         ["at", "description", "extensions", "host", "mark_prefix", "name", "orientation", "profiles", "role",
-         "splits", "zone_label"]
+         "splits", "underside_level_mm", "zone_label"]
     ),
     "face_pattern": {
         **dict.fromkeys(
@@ -142,8 +142,8 @@ ARGUMENTS: dict[str, dict[str, Spec | None]] = {
             ["columns", "density_kg_m3", "depth_mm", "description", "first_end", "half_width", "host",
              "keep_on_host", "material", "name", "role", "z_top_mm", "zone_roles"]
         ),
-        "layout": PerKey(table("a", "n", "z", "size")),
-        "plates": PerKey(ListOf(table("role", "thickness_mm", "size_mm", "level_mm", "quantity"))),
+        "layout": PerKey(table("a", "n", "z", "size", "plane", "outline", "range")),
+        "plates": PerKey(ListOf(table("role", "thickness_mm", "size_mm", "level_mm", "quantity", "dims_mm"))),
     },
 }  # fmt: skip
 

@@ -615,6 +615,7 @@
                     "profiles": {},
                     "role": {},
                     "splits": {},
+                    "underside_level_mm": {},
                     "zone_label": {}
                   }
                 }
@@ -1248,6 +1249,9 @@
                             "properties": {
                               "a": {},
                               "n": {},
+                              "outline": {},
+                              "plane": {},
+                              "range": {},
                               "size": {},
                               "z": {}
                             }
@@ -1274,6 +1278,7 @@
                               "then": {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "dims_mm": {},
                                   "level_mm": {},
                                   "quantity": {},
                                   "role": {},

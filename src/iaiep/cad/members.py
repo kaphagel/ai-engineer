@@ -44,6 +44,7 @@ class Point:
     x: float
     y: float
     host: ShellPanel
+    z_stub: float = 0.0  # bottom of the column stub standing there (top of its base plate)
 
 
 @dataclass(frozen=True)
@@ -100,7 +101,8 @@ def edge_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     the member from its middle), each by plate kind; role, mark_prefix, description, name (format with {wall},
     {tier}, {suffix}), zone_label (format with {kind}, {tier}); orientation of the section (default "web_up";
     "leg_up" for an angle frame on a sloping edge: a leg in the edge plane outwards and a leg standing up at the
-    inner edge, clear of the plate below, ADR-0023)."""
+    inner edge, clear of the plate below, ADR-0023); for "top" optionally underside_level_mm: the member's web
+    underside at that level instead of on the plate's top edge (a gap above the plate, ADR-0036)."""
     shell = ctx.shell(args["host"])
     t = shell.thickness
     hosts = ctx.member_hosts.setdefault(eid, set())
@@ -142,9 +144,15 @@ def edge_members(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             outward, horizontal = _outward(panel)
             corner = _add(_scale(_add(edge[0], edge[1]), 0.5), _scale(outward, t / horizontal))
             bounds = [-half, *cuts, half]
+            # On the plate's top edge, or with the web's underside at a given level (a gap above the plate).
+            lift = section.web_thickness_mm
+            if "underside_level_mm" in args:
+                lift = float(args["underside_level_mm"]) - corner[2] + section.web_thickness_mm
+                if lift < section.web_thickness_mm - TOL:
+                    raise ValueError(f"{eid}: underside_level_mm is below the top edge of {panel.name}")
             for k, (a, b) in enumerate(itertools.pairwise(bounds), start=1):
                 suffix = "" if len(bounds) == 2 else f"-{k}"
-                origin = _add(_add(corner, _scale(along, a)), (0.0, 0.0, section.web_thickness_mm))
+                origin = _add(_add(corner, _scale(along, a)), (0.0, 0.0, lift))
                 _add_member(ctx, args, panel, name, origin, along, outward, b - a, suffix)
             hosts.add(panel.name)
     else:
@@ -609,11 +617,11 @@ def column_stubs(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                 tops.values(), key=lambda p: _facing(p, x - centre[0], y - centre[1])
             )
             tag = f"{rows[y]}{numbers[x]}"
-            points.append(Point(tag, x, y, host))
             cap = [float(v) for v in args["cap_plate_mm"][host.kind]]
             shift = _scale(_outward(host)[0], float(args.get("cap_offset_mm", {}).get(host.kind, 0.0)))
             stub_top = top_level - cap[2]
             stub_bottom = stub_top - length
+            points.append(Point(tag, x, y, host, stub_bottom))
             cap_centre = (x + shift[0], y + shift[1], stub_top)
             _box(ctx, args, str(args["cap_name"]).format(tag=tag), host, "cap", cap_centre, cap)
             ctx.profiles.append(
@@ -671,17 +679,25 @@ def _box(
 def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
     """Plates between the column stubs of ``columns`` and their host plates.
 
-    Local frame per column: ``a`` along the host wall (horizontal, towards +x, or +y for a wall facing x),
-    ``n`` out of the wall (horizontal), ``z`` up. Variables in the layout expressions: a_col (column line),
-    n_stub (face of the stub towards the wall), z_top, z_bottom (= z_top - depth_mm), t, l1, l2, level (of the
-    plate), host_kind, row_<role> (total length of a row of plates of that role), max_t_<role>; function
+    Local frame per column: ``a`` along the host wall (horizontal, towards +x, or +y for a wall facing x), ``n`` out
+    of the wall (horizontal), ``z`` up. Variables in the layout expressions: a_col (column line), n_stub (face of
+    the stub towards the wall), z_stub (bottom of the stub), z_top, z_bottom (= z_top - depth_mm), t, l1, l2, level
+    (of the plate), host_kind, row_<role> (total length of a row of plates of that role), max_t_<role>; function
     ``wall(z)``: the outer wall face at height z. Arguments: columns (element); depth_mm; z_top_mm; plates by
     host kind (role, thickness_mm, size_mm, quantity, level_mm); layout by role: ``a`` one of "centred"
     (thickness t on a_c), "row" (side by side, centred on a_c), "ends" (alternately at both ends of the half
     width, the first towards ``first_end``), "beside" (alternately left and right outside the half width), and
     ``n``, ``z`` (two expressions each), ``size`` ("shape": from the trimmed outline; otherwise [l1, l2]);
     half_width, first_end, keep_on_host (expressions); zone_roles (roles that form the zone others stop below);
-    role, description, material, density_kg_m3, name (format with {tag}, {k})."""
+    role, description, material, density_kg_m3, name (format with {tag}, {k}).
+
+    A layout may instead give a plate's ``outline`` (pairs of expressions) in one of three planes and its ``range``
+    across it (two expressions): ``plane`` "n_z" (outline in n and z, the plate across the wall, range in u),
+    "u_z" (outline in u and z, parallel to the wall, range in n) or "u_n" (outline in u and n, horizontal, range in
+    z). ``u`` is measured from the column's face towards the wall (so both ends of a wall mirror), with ``a_col``
+    the column itself (not moved by keep_on_host); such plates are not clipped to the wall (a corner bracket reaches
+    past the host wall's end, ADR-0036). A plate row may give ``dims_mm``: further sizes, ``d0``, ``d1``, … in the
+    expressions."""
     shell = ctx.shell(args["host"])
     t_wall = shell.thickness
     stub = ctx.stub_section(args["columns"])
@@ -698,12 +714,16 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
         across_stub = [_dot((u, v, 0.0), out) for u, v in stub_outline]
         extent = max(across_stub) - min(across_stub)
         n_stub = _dot((point.x, point.y, 0.0), out) - extent / 2
+        along_stub = [_dot((u, v, 0.0), along) for u, v in stub_outline]
+        toward = -1.0 if a_col > 0 else 1.0  # from the column towards the middle of the wall
+        face_a = a_col + toward * (max(along_stub) - min(along_stub)) / 2
         plates = args["plates"][panel.kind]
         env: dict[str, Any] = {
             "a_col": a_col,
             "n_stub": n_stub,
             "z_top": z_top,
             "z_bottom": z_bottom,
+            "z_stub": point.z_stub,
             "host_kind": panel.kind,
         }
         for role in layouts:
@@ -735,7 +755,26 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
             l1, l2 = (float(v) for v in (spec.get("size_mm") or [0.0, 0.0]))
             local = {**env, "t": t, "l1": l1, "l2": l2, "level": float(spec.get("level_mm", 0.0))}
             left, right = a_c - half, a_c + half
+            local |= {f"d{i}": float(v) for i, v in enumerate(spec.get("dims_mm", []))}
             for q in range(int(spec.get("quantity", 1))):
+                if "plane" in lay:
+                    k += 1
+                    outline, extrude = _bracket_plate(lay, local, functions, along, out, face_a, toward)
+                    ctx.fittings.append(
+                        Plate(
+                            name=str(args["name"]).format(tag=point.tag, k=f"{k:02d}"),
+                            role=str(args["role"]),
+                            zone=panel.name,
+                            outline=outline,
+                            extrude=extrude,
+                            thickness_mm=t,
+                            material=str(args["material"]),
+                            density_kg_m3=float(args["density_kg_m3"]),
+                            description=str(args["description"]),
+                            bom_size_mm=(l1, l2, t),
+                        )
+                    )
+                    continue
                 if lay["a"] == "centred":
                     a0, a1 = a_c - t / 2, a_c + t / 2
                 elif lay["a"] == "row":
@@ -787,6 +826,35 @@ def wall_brackets(eid: str, args: Mapping[str, Any], ctx: Context) -> None:
                     zone_a += [a0, a1]
         if zone_a:
             zones.append(Zone(panel.name, along, min(zone_a), max(zone_a), z_bottom))
+
+
+def _bracket_plate(
+    lay: Mapping[str, Any],
+    env: Mapping[str, Any],
+    functions: Mapping[str, Callable[..., Any]],
+    along: Vec3,
+    out: Vec3,
+    face_a: float,
+    toward: float,
+) -> tuple[list[Vec3], Vec3]:
+    """A bracket plate given by its outline in one plane of the column's frame and its range across it."""
+
+    def value(e: Any) -> float:
+        return float(evaluate(str(e), dict(env), functions))  # type: ignore[arg-type]
+
+    def at(u: float, n: float, z: float) -> Vec3:
+        return _add(_add(_scale(along, face_a + toward * u), _scale(out, n)), (0.0, 0.0, z))
+
+    pts = [(value(p), value(q)) for p, q in lay["outline"]]
+    r0, r1 = (value(e) for e in lay["range"])
+    plane = lay["plane"]
+    if plane == "n_z":
+        return [at(r0, n, z) for n, z in pts], _scale(along, toward * (r1 - r0))
+    if plane == "u_z":
+        return [at(u, r0, z) for u, z in pts], _scale(out, r1 - r0)
+    if plane == "u_n":
+        return [at(u, n, r0) for u, n in pts], (0.0, 0.0, r1 - r0)
+    raise ValueError(f"bracket plate: unknown plane {plane!r} (n_z, u_z or u_n)")
 
 
 def _panels_at(shell: Shell, point: Vec3, margin: float) -> list[ShellPanel]:

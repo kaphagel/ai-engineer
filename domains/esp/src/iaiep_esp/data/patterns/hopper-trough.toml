@@ -6,7 +6,7 @@
 # a part stands on), and every bracing frame. The bottom tier's panels are welded into one lower part (nested
 # sub-assembly, ADR-0016 D-15), delivered as one piece and drawn with its own drawing.
 id = "esp.hopper-trough"
-version = "0.7.0"
+version = "0.8.0"
 description = "Trough hopper from wall panels in tiers, with tier and top beams, stiffeners, support stubs, brackets and bracing"
 rule_packages = ["esp.hopper-shell", "esp.hopper-structure"]
 joints_complete = true  # only declared joints join parts (ADR-0034); the joints are at the end of the file
@@ -83,6 +83,7 @@ when = "has_top_beams"
 
 [elements.args]
 host = "shell"
+underside_level_mm = "=height_mm"  # the hopper top is the beams' underside; the plates stop top_gap_mm below
 at = "top"
 profiles = { side = "=top_beam_side_profile", end = "=top_beam_end_profile" }
 extensions = { side = "=top_beam_side_extension_mm", end = "=top_beam_end_extension_mm" }
@@ -156,6 +157,15 @@ back = { a = "row", n = ["n_stub - t", "n_stub"], z = ["z_top - l2", "z_top"] }
 side = { a = "ends", n = ["n_stub - l1", "n_stub"], z = ["z_top - l2", "z_top"] }
 bottom = { a = "row", n = ["n_stub - l2", "n_stub"], z = ["z_bottom - t", "z_bottom"] }
 bar = { a = "beside", n = ["wall(z_bottom + level)", "wall(z_bottom + level) + l2"], z = ["z_bottom + level", "z_bottom + level + t"] }
+# The corner bracket (ADR-0036): a box between the end wall's end and the corner column, hanging on the column: u from
+# the column's face towards the wall; n out of the end wall; z up from the stub's bottom (z_stub), the seat level_mm
+# above it. Sizes are the plate rows' size_mm (l1, l2), t and dims_mm (d0, d1).
+corner_face = { plane = "n_z", range = ["-t", "0"], outline = [["n_stub", "z_stub"], ["n_stub", "z_stub + l2"], ["n_stub - l1", "z_stub + l2"], ["n_stub - d0", "z_stub + level"], ["n_stub - d1", "z_stub"]] }
+corner_web = { plane = "u_z", range = ["n_stub + d0", "n_stub + d0 + t"], outline = [["0", "z_stub + level"], ["d1", "z_stub + level"], ["l1", "z_stub + level + l2"], ["0", "z_stub + level + l2"]] }
+corner_lap = { plane = "n_z", range = ["0", "l1"], outline = [["wall(z_stub + level)", "z_stub + level"], ["wall(z_stub + level) + t", "z_stub + level"], ["wall(z_stub + level + l2 / hypot(1, wall(z_stub + level + 1) - wall(z_stub + level))) + t", "z_stub + level + l2 / hypot(1, wall(z_stub + level + 1) - wall(z_stub + level))"], ["wall(z_stub + level + l2 / hypot(1, wall(z_stub + level + 1) - wall(z_stub + level)))", "z_stub + level + l2 / hypot(1, wall(z_stub + level + 1) - wall(z_stub + level))"]] }
+corner_seat = { plane = "u_n", range = ["z_stub + level - t", "z_stub + level"], outline = [["0", "wall(z_stub + level)"], ["l1", "wall(z_stub + level)"], ["l1", "wall(z_stub + level) + d0"], ["0", "wall(z_stub + level) + l2"]] }
+corner_shelf = { plane = "u_n", range = ["z_stub + level - t", "z_stub + level"], outline = [["l2", "wall(z_stub + level)"], ["0", "wall(z_stub + level)"], ["0", "wall(z_stub + level) - d0"], ["d1", "wall(z_stub + level) - l1"], ["l2", "wall(z_stub + level) - l1"]] }
+corner_bar = { plane = "u_n", range = ["z_stub + level - t", "z_stub + level"], outline = [["d0", "wall(z_stub + level)"], ["d0 + l1", "wall(z_stub + level)"], ["d0 + l1", "wall(z_stub + level) + l2"], ["d0", "wall(z_stub + level) + l2"]] }
 
 [[elements]]
 id = "stiffeners"

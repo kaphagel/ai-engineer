@@ -41,7 +41,7 @@ def test_synthetic_hopper_end_to_end(tmp_path: Path) -> None:
     assert status["model.connected"] == status["model.joined"] == "pass"
     assert all(v == "pass" for k, v in status.items() if k.startswith("model.joint."))
     assert len([k for k in status if k.startswith("model.joint.")]) >= 20
-    assert report["based_on"] == "esp.hopper-trough@0.7.0" and report["domain"]["key_values"]
+    assert report["based_on"] == "esp.hopper-trough@0.8.0" and report["domain"]["key_values"]
     assert {"P0000-HOP-0001.pdf", "hopper.step", "hopper.FCStd", "flat_P1.dxf"} <= set(report["files_sha256"])
     register = json.loads((out / "register.json").read_text())
     lower = register["drawings"][1]  # one drawing per scope; the bottom panels are nested in the lower part

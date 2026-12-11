@@ -29,6 +29,11 @@ maps them to the model's elements and roles.
    plate, web to plate), and is the plate shop-welded to the top panel?
 6. **Doors and level indicators:** door frames welded or bolted into the opening? Level indicator nozzle pipe
    welded through the wall, instrument bolted to the flange?
+7. **Corner column plates at the top edge** (ADR-0036): flush with the top beam, the corner cap plates reach a few
+   millimetres below the wall plates' top edge and over the hopper's inside. Are they notched, packed, or a clash?
+8. **The corner bracket's small bottom plate** (top end panel parts list, the one 10 mm plate the sections do not
+   show): where is it, and what is it welded to? The same for the two smallest corner plates (one end has an extra
+   one in the parts list).
 
 ## What the assistant does with it
 

@@ -93,11 +93,6 @@ description = "Top beam extension beyond the end panel edge"
 unit = "mm"
 value = 5
 
-[values.column_plate_top_above_top_mm]
-description = "Top of the column plates above the hopper top"
-unit = "mm"
-value = 8.5
-
 [values.row_beam_extension_mm]
 description = "Casing row beam extension at every row joint"
 unit = "mm"
